@@ -1,0 +1,72 @@
+# Core
+python-dotenv==1.1.0
+pydantic==2.10.3
+pydantic-settings==2.7.0
+pydantic-extra-types==2.9.0
+
+# Honeypots (installed per-service in Dockerfiles)
+flask==3.1.0
+pyftpdlib==2.0.0
+
+# Async
+aiofiles==24.1.0
+asyncio==3.4.3
+
+# Database
+asyncpg==0.30.0
+sqlalchemy[asyncio]==2.0.36
+psycopg2-binary==2.9.10
+
+# Redis
+redis[hiredis]==5.2.1
+
+# ML
+scikit-learn==1.6.1
+joblib==1.4.2
+pandas==2.2.3
+numpy==2.2.0
+shap==0.46.0
+
+# API
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+websockets==14.1
+slowapi==0.1.9
+prometheus-client==0.21.1
+python-multipart==0.0.18
+
+# Threat Intel
+stix2==3.0.1
+
+# GeoIP
+geoip2==5.0.1
+maxminddb==2.6.2
+
+# Utilities
+requests[socks]==2.32.3
+httpx[socks]==0.28.1
+aiohttp[socks]==3.11.11
+lru-dict==1.3.0
+
+# Blocklist
+ipaddress==1.0.23
+
+# Testing
+pytest==8.3.4
+pytest-asyncio==0.24.0
+pytest-cov==6.0.0
+httpx==0.28.1
+ruff==0.8.4
+
+# Forecasting
+statsmodels==0.14.4
+
+# Payload Scanning
+yara-python==4.5.1
+
+# Federation
+aiohttp[socks]==3.11.11
+
+# Monitoring
+structlog==24.4.0
+orjson==3.10.12

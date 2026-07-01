@@ -1,0 +1,11 @@
+FROM python:3.11-slim
+RUN pip install --no-cache-dir flask redis hiredis && \
+    useradd -m honeypot
+WORKDIR /app
+COPY http/app.py session_helper.py .
+RUN mkdir -p templates
+COPY http/templates/login.html templates/
+RUN chown -R honeypot:honeypot /app
+USER honeypot
+EXPOSE 8080
+CMD ["python", "app.py"]

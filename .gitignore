@@ -1,0 +1,36 @@
+# Secrets
+.env
+
+# Internal docs & agent files (not for public view)
+AGENTS.md
+MEMORY.md
+DEMO_GUIDE.md
+guide.md
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+*.egg
+
+# Node
+dashboard/node_modules/
+dashboard/dist/
+
+# ML models (trained artifacts, regenerated with `make train`)
+ml/models/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+.docker/

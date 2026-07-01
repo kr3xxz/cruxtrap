@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/logo.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <meta name="description" content="CruXTrap — Multi-protocol deception, ML classification, real-time WAF" />
+    <meta name="theme-color" content="#0a0a0f" />
+    <meta property="og:title" content="CruXTrap" />
+    <meta property="og:description" content="Multi-protocol deception platform with ML-powered threat detection" />
+    <meta property="og:image" content="/og-image.svg" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="CruXTrap" />
+    <meta name="twitter:description" content="Multi-protocol deception platform with ML-powered threat detection" />
+    <title>CruXTrap</title>
+    <style>
+      body { margin: 0; background: #0a0a0f; }
+      .splash {
+        display: flex; align-items: center; justify-content: center;
+        height: 100vh; flex-direction: column; gap: 16px;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      .splash img { width: 80px; height: 80px; animation: pulse 2s ease-in-out infinite; }
+      .splash h1 { color: #e5e7eb; font-size: 1.25rem; font-weight: 600; }
+      .splash p { color: #6b7280; font-size: 0.875rem; }
+      @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+    </style>
+  </head>
+  <body class="bg-dark-900 text-gray-100">
+    <div id="root">
+      <div class="splash">
+        <img src="/logo.svg" alt="CruXTrap" />
+        <h1>CruXTrap</h1>
+        <p>Loading dashboard...</p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
