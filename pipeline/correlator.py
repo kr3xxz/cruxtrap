@@ -1,11 +1,12 @@
 """Cross-honeypot attacker correlation -> campaign objects."""
+
 import os
 import json
 import uuid
 import logging
 import asyncio
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional
 from collections import defaultdict
 
 import redis.asyncio as aioredis
@@ -32,8 +33,13 @@ _CAMPAIGN_CACHE_PREFIX = "campaign:active:"
 SEVERITY_ORDER = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
 
 _LIST_FIELDS = [
-    "honeypots_touched", "techniques_used", "mitre_techniques",
-    "event_ids", "timeline", "attack_types", "tools_detected",
+    "honeypots_touched",
+    "techniques_used",
+    "mitre_techniques",
+    "event_ids",
+    "timeline",
+    "attack_types",
+    "tools_detected",
 ]
 
 
@@ -83,23 +89,25 @@ class AttackerCorrelator:
             )
             for row in rows:
                 cid = row["id"]
-                self._active_campaigns[cid] = _normalize_campaign({
-                    "id": cid,
-                    "attacker_ip": row["attacker_ip"],
-                    "start_time": row["start_time"],
-                    "end_time": row["end_time"],
-                    "honeypots_touched": row.get("honeypots_touched") or [],
-                    "event_count": row["event_count"],
-                    "techniques_used": row.get("techniques_used") or [],
-                    "mitre_techniques": row.get("mitre_techniques") or [],
-                    "severity_score": row["severity_score"],
-                    "severity": row["severity"],
-                    "event_ids": row.get("event_ids") or [],
-                    "timeline": row.get("timeline") or [],
-                    "attack_types": row.get("attack_types") or [],
-                    "tools_detected": row.get("tools_detected") or [],
-                    "is_active": row["is_active"],
-                })
+                self._active_campaigns[cid] = _normalize_campaign(
+                    {
+                        "id": cid,
+                        "attacker_ip": row["attacker_ip"],
+                        "start_time": row["start_time"],
+                        "end_time": row["end_time"],
+                        "honeypots_touched": row.get("honeypots_touched") or [],
+                        "event_count": row["event_count"],
+                        "techniques_used": row.get("techniques_used") or [],
+                        "mitre_techniques": row.get("mitre_techniques") or [],
+                        "severity_score": row["severity_score"],
+                        "severity": row["severity"],
+                        "event_ids": row.get("event_ids") or [],
+                        "timeline": row.get("timeline") or [],
+                        "attack_types": row.get("attack_types") or [],
+                        "tools_detected": row.get("tools_detected") or [],
+                        "is_active": row["is_active"],
+                    }
+                )
             if rows:
                 logger.info(f"Restored {len(rows)} active campaigns from DB")
         except Exception as e:
@@ -172,7 +180,11 @@ class AttackerCorrelator:
 
             timestamp_str = event.get("timestamp", "")
             try:
-                ts = datetime.fromisoformat(timestamp_str) if timestamp_str else datetime.utcnow()
+                ts = (
+                    datetime.fromisoformat(timestamp_str)
+                    if timestamp_str
+                    else datetime.utcnow()
+                )
                 timestamp = ts.replace(tzinfo=None) if ts.tzinfo is not None else ts
             except ValueError:
                 timestamp = datetime.utcnow()
@@ -184,19 +196,23 @@ class AttackerCorrelator:
             tool_name = event.get("tool_name")
             event_id = event.get("id", msg_id)
 
-            self._ip_event_cache[ip].append({
-                "id": event_id,
-                "timestamp": timestamp,
-                "honeypot": honeypot,
-                "event_type": event_type,
-                "attack_type": attack_type,
-                "tool_name": tool_name,
-                "data": event.get("data", {}),
-            })
+            self._ip_event_cache[ip].append(
+                {
+                    "id": event_id,
+                    "timestamp": timestamp,
+                    "honeypot": honeypot,
+                    "event_type": event_type,
+                    "attack_type": attack_type,
+                    "tool_name": tool_name,
+                    "data": event.get("data", {}),
+                }
+            )
             if len(self._ip_event_cache[ip]) > 50:
                 self._ip_event_cache[ip] = self._ip_event_cache[ip][-50:]
 
-            campaign = await self._find_or_create_campaign(ip, timestamp, honeypot, event_type)
+            campaign = await self._find_or_create_campaign(
+                ip, timestamp, honeypot, event_type
+            )
 
             if campaign:
                 campaign_id = campaign["id"]
@@ -220,20 +236,24 @@ class AttackerCorrelator:
                     if tool_name not in td_list:
                         td_list.append(tool_name)
 
-                campaign["timeline"].append({
-                    "timestamp": timestamp.isoformat(),
-                    "event_id": event_id,
-                    "honeypot": honeypot,
-                    "event_type": event_type,
-                    "attack_type": attack_type,
-                    "tool_name": tool_name,
-                })
+                campaign["timeline"].append(
+                    {
+                        "timestamp": timestamp.isoformat(),
+                        "event_id": event_id,
+                        "honeypot": honeypot,
+                        "event_type": event_type,
+                        "attack_type": attack_type,
+                        "tool_name": tool_name,
+                    }
+                )
 
                 if event_id not in campaign["event_ids"]:
                     campaign["event_ids"].append(event_id)
 
                 campaign["severity_score"] = self._calculate_severity(campaign)
-                campaign["severity"] = self._score_to_severity(campaign["severity_score"])
+                campaign["severity"] = self._score_to_severity(
+                    campaign["severity_score"]
+                )
 
                 event["campaign_id"] = campaign_id
                 event["severity"] = campaign["severity"]
@@ -272,23 +292,26 @@ class AttackerCorrelator:
                         "SELECT * FROM attacker_campaigns WHERE id = $1", cid
                     )
                     if full:
-                        campaign = _normalize_campaign({
-                            "id": full["id"],
-                            "attacker_ip": full["attacker_ip"],
-                            "start_time": full["start_time"],
-                            "end_time": full["end_time"],
-                            "honeypots_touched": full.get("honeypots_touched") or [],
-                            "event_count": full["event_count"],
-                            "techniques_used": full.get("techniques_used") or [],
-                            "mitre_techniques": full.get("mitre_techniques") or [],
-                            "severity_score": full["severity_score"],
-                            "severity": full["severity"],
-                            "event_ids": full.get("event_ids") or [],
-                            "timeline": full.get("timeline") or [],
-                            "attack_types": full.get("attack_types") or [],
-                            "tools_detected": full.get("tools_detected") or [],
-                            "is_active": full["is_active"],
-                        })
+                        campaign = _normalize_campaign(
+                            {
+                                "id": full["id"],
+                                "attacker_ip": full["attacker_ip"],
+                                "start_time": full["start_time"],
+                                "end_time": full["end_time"],
+                                "honeypots_touched": full.get("honeypots_touched")
+                                or [],
+                                "event_count": full["event_count"],
+                                "techniques_used": full.get("techniques_used") or [],
+                                "mitre_techniques": full.get("mitre_techniques") or [],
+                                "severity_score": full["severity_score"],
+                                "severity": full["severity"],
+                                "event_ids": full.get("event_ids") or [],
+                                "timeline": full.get("timeline") or [],
+                                "attack_types": full.get("attack_types") or [],
+                                "tools_detected": full.get("tools_detected") or [],
+                                "is_active": full["is_active"],
+                            }
+                        )
                         self._active_campaigns[cid] = campaign
                         return campaign
                 except Exception as e:
@@ -324,16 +347,25 @@ class AttackerCorrelator:
         score += min(campaign["event_count"], 100) * 0.5
 
         high_sev_techniques = {
-            "sql_injection", "ntlm_capture", "canary_access", "ransomware_probe",
-            "code_execution", "data_exfiltration", "payload_delivery",
+            "sql_injection",
+            "ntlm_capture",
+            "canary_access",
+            "ransomware_probe",
+            "code_execution",
+            "data_exfiltration",
+            "payload_delivery",
         }
         for t in campaign.get("techniques_used", []):
             if t in high_sev_techniques:
                 score += 25
 
         high_sev_attacks = {
-            "sql_injection", "ransomware_probe", "data_exfiltration",
-            "code_execution", "payload_delivery", "privilege_escalation",
+            "sql_injection",
+            "ransomware_probe",
+            "data_exfiltration",
+            "code_execution",
+            "payload_delivery",
+            "privilege_escalation",
             "credential_stuffing",
         }
         for at in campaign.get("attack_types", []):
@@ -485,7 +517,8 @@ class AttackerCorrelator:
             try:
                 now = datetime.utcnow()
                 stale = [
-                    cid for cid, c in self._active_campaigns.items()
+                    cid
+                    for cid, c in self._active_campaigns.items()
                     if now - c["end_time"] > CAMPAIGN_WINDOW
                 ]
                 for cid in stale:
@@ -493,7 +526,6 @@ class AttackerCorrelator:
                     await self._update_campaign_db(self._active_campaigns[cid])
                     del self._active_campaigns[cid]
 
-                cutoff = now - timedelta(hours=24)
                 self._ip_event_cache = defaultdict(list)
                 logger.info(f"Cleaned {len(stale)} stale campaigns, cleared IP cache")
             except Exception as e:

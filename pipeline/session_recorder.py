@@ -3,6 +3,7 @@
 Reads from honeypot:session:{honeypot}:{session_id} Redis streams,
 compresses action sequences, detects tools, and stores in PostgreSQL.
 """
+
 import os
 import json
 import gzip
@@ -10,25 +11,33 @@ import uuid
 import logging
 import asyncio
 from datetime import datetime, timedelta
-from typing import Optional, Any
+from typing import Optional
 
 import redis.asyncio as aioredis
 import asyncpg
 from prometheus_client import Counter, REGISTRY
 
 from pipeline.session_events import (
-    SESSION_STREAM_PREFIX, ActionType, deserialize_event,
-    make_session_event, session_stream_key,
+    SESSION_STREAM_PREFIX,
+    deserialize_event,
 )
 
 try:
-    SESSION_ACTIONS = Counter("session_actions_total", "Session actions processed", ["honeypot"])
+    SESSION_ACTIONS = Counter(
+        "session_actions_total", "Session actions processed", ["honeypot"]
+    )
 except ValueError:
     SESSION_ACTIONS = REGISTRY._names_to_collectors["session_actions_total"]
 try:
-    SESSION_TOOL_DETECTIONS = Counter("session_tool_detections_total", "Tool signatures detected in sessions", ["tool"])
+    SESSION_TOOL_DETECTIONS = Counter(
+        "session_tool_detections_total",
+        "Tool signatures detected in sessions",
+        ["tool"],
+    )
 except ValueError:
-    SESSION_TOOL_DETECTIONS = REGISTRY._names_to_collectors["session_tool_detections_total"]
+    SESSION_TOOL_DETECTIONS = REGISTRY._names_to_collectors[
+        "session_tool_detections_total"
+    ]
 
 logger = logging.getLogger("pipeline.session_recorder")
 
@@ -167,11 +176,15 @@ class ToolDetector:
                         if self._match(pattern, path):
                             score += 2
                     elif indicator_type == "command":
-                        cmd = action_data.get("command", "") or action_data.get("cmd", "")
+                        cmd = action_data.get("command", "") or action_data.get(
+                            "cmd", ""
+                        )
                         if self._match(pattern, cmd):
                             score += 2
                     elif indicator_type == "payload":
-                        body = action_data.get("body", "") or action_data.get("payload", "")
+                        body = action_data.get("body", "") or action_data.get(
+                            "payload", ""
+                        )
                         if self._match(pattern, body):
                             score += 2
                     elif indicator_type == "query_params":
@@ -179,7 +192,9 @@ class ToolDetector:
                         if self._match(pattern, query):
                             score += 1
                     elif indicator_type == "http_query":
-                        query = action_data.get("query", "") or action_data.get("query_string", "")
+                        query = action_data.get("query", "") or action_data.get(
+                            "query_string", ""
+                        )
                         if self._match(pattern, query):
                             score += 2
                     elif indicator_type == "http_header":
@@ -196,23 +211,40 @@ class ToolDetector:
                             score += 2
                     elif indicator_type == "connection_order":
                         if action.get("type") == "connection" and len(actions) >= 3:
-                            sources = set(a.get("data", {}).get("src_port", 0) for a in actions if a.get("type") == "connection")
+                            sources = set(
+                                a.get("data", {}).get("src_port", 0)
+                                for a in actions
+                                if a.get("type") == "connection"
+                            )
                             if len(sources) >= 3:
                                 score += 2
                     elif indicator_type == "path_404_ratio":
                         if len(actions) >= 10:
-                            not_found = sum(1 for a in actions if a.get("type") == "http_response" and action_data.get("status") in (404, 403))
+                            not_found = sum(
+                                1
+                                for a in actions
+                                if a.get("type") == "http_response"
+                                and action_data.get("status") in (404, 403)
+                            )
                             if not_found / len(actions) > 0.5:
                                 score += 2
                     elif indicator_type == "login_count":
                         threshold = int(pattern)
-                        login_actions = [a for a in actions if a.get("type") in ("auth", "login")]
+                        login_actions = [
+                            a for a in actions if a.get("type") in ("auth", "login")
+                        ]
                         if len(login_actions) >= threshold:
                             score += 2
                     elif indicator_type == "login_failure_ratio":
-                        auth_actions = [a for a in actions if a.get("type") in ("auth", "login")]
+                        auth_actions = [
+                            a for a in actions if a.get("type") in ("auth", "login")
+                        ]
                         if auth_actions:
-                            failures = sum(1 for a in auth_actions if not action_data.get("success", False))
+                            failures = sum(
+                                1
+                                for a in auth_actions
+                                if not action_data.get("success", False)
+                            )
                             if failures / len(auth_actions) > 0.8:
                                 score += 2
                     elif indicator_type == "credential_count":
@@ -235,6 +267,7 @@ class ToolDetector:
 
     def _match(self, pattern: str, text: str) -> bool:
         import re
+
         if not isinstance(text, str):
             text = str(text) if text is not None else ""
         if pattern not in self._regex_cache:
@@ -244,7 +277,9 @@ class ToolDetector:
     def _get_actions(self, session: dict) -> list:
         if session.get("actions_compressed"):
             try:
-                return json.loads(gzip.decompress(session["actions_compressed"]).decode())
+                return json.loads(
+                    gzip.decompress(session["actions_compressed"]).decode()
+                )
             except Exception:
                 return []
         if session.get("actions"):
@@ -264,7 +299,9 @@ class SessionRecorder:
 
     async def connect(self):
         self._redis = aioredis.Redis(
-            host=REDIS_HOST, port=REDIS_PORT, decode_responses=True,
+            host=REDIS_HOST,
+            port=REDIS_PORT,
+            decode_responses=True,
         )
         self._pg = await asyncpg.create_pool(PG_DSN, min_size=2, max_size=5)
 
@@ -298,7 +335,9 @@ class SessionRecorder:
 
                 await self._flush_completed()
 
-                if datetime.utcnow() - self._last_flush > timedelta(seconds=FLUSH_INTERVAL):
+                if datetime.utcnow() - self._last_flush > timedelta(
+                    seconds=FLUSH_INTERVAL
+                ):
                     await self._flush_all()
                     self._last_flush = datetime.utcnow()
 
@@ -335,10 +374,13 @@ class SessionRecorder:
                 return
 
             if action_type in ("command", "command_failed"):
-                cmd = event.get("data", {}).get("command",
-                    event.get("data", {}).get("input",
-                    event.get("data", {}).get("message",
-                    event.get("raw", ""))))
+                cmd = event.get("data", {}).get(
+                    "command",
+                    event.get("data", {}).get(
+                        "input",
+                        event.get("data", {}).get("message", event.get("raw", "")),
+                    ),
+                )
                 if cmd not in session["commands_list"]:
                     session["commands_list"].append(cmd)
                 session["command_count"] += 1
@@ -361,7 +403,8 @@ class SessionRecorder:
                 cred = {
                     "username": username,
                     "password": password,
-                    "timestamp": event.get("action_ts", "") or event.get("timestamp", ""),
+                    "timestamp": event.get("action_ts", "")
+                    or event.get("timestamp", ""),
                     "success": action_type == "login_success",
                 }
                 session.setdefault("credentials_captured", []).append(cred)
@@ -444,12 +487,21 @@ class SessionRecorder:
             session["tool_name"] = tool_name
 
             malicious_keywords = [
-                "exploit", "payload", "shell", "exec", "eval", "base64",
-                "drop_table", "union_select", "etc_passwd",
+                "exploit",
+                "payload",
+                "shell",
+                "exec",
+                "eval",
+                "base64",
+                "drop_table",
+                "union_select",
+                "etc_passwd",
             ]
             raw_text = json.dumps(session.get("actions", [])).lower()
             session["is_malicious"] = any(kw in raw_text for kw in malicious_keywords)
-            session["has_c2_beacon"] = "c2_beacon" in [a.get("type") for a in session.get("actions", [])]
+            session["has_c2_beacon"] = "c2_beacon" in [
+                a.get("type") for a in session.get("actions", [])
+            ]
             session["has_payloads"] = any(
                 a.get("type") in ("file_upload", "payload_delivery")
                 for a in session.get("actions", [])
@@ -507,13 +559,20 @@ class SessionRecorder:
                            attack_types = EXCLUDED.attack_types,
                            tool_name = COALESCE(EXCLUDED.tool_name, session_replays.tool_name),
                            updated_at = NOW()""",
-                    str(uuid.uuid4()), session["session_id"],
-                    session["honeypot"], session["src_ip"], session["src_port"],
-                    session["start_time"], session["end_time"],
+                    str(uuid.uuid4()),
+                    session["session_id"],
+                    session["honeypot"],
+                    session["src_ip"],
+                    session["src_port"],
+                    session["start_time"],
+                    session["end_time"],
                     (session["end_time"] - session["start_time"]).total_seconds()
-                    if session["end_time"] and session["start_time"] else 0,
-                    session["action_count"], session["command_count"],
-                    session["keystroke_count"], session["file_transfers"],
+                    if session["end_time"] and session["start_time"]
+                    else 0,
+                    session["action_count"],
+                    session["command_count"],
+                    session["keystroke_count"],
+                    session["file_transfers"],
                     session["credential_count"],
                     actions_compressed,
                     json.dumps(session.get("commands_list", [])),
@@ -536,7 +595,8 @@ class SessionRecorder:
                 try:
                     tools_json = json.dumps(session.get("tools_detected", []))
                     tags_json = json.dumps(session.get("tags", []))
-                    await conn.execute("""
+                    await conn.execute(
+                        """
                         INSERT INTO attacker_profiles
                         (id, ip, unique_honeypots, total_sessions, total_actions,
                          first_seen, last_seen, tools_detected, tags)
@@ -567,7 +627,9 @@ class SessionRecorder:
                         tags_json,
                     )
                 except Exception as ap_err:
-                    logger.warning(f"Failed to update attacker profile for {session['src_ip']}: {ap_err}")
+                    logger.warning(
+                        f"Failed to update attacker profile for {session['src_ip']}: {ap_err}"
+                    )
 
             self._action_buffers[session_id] = []
 
@@ -612,7 +674,8 @@ class SessionRecorder:
     async def _flush_completed(self):
         now = datetime.utcnow()
         expired = [
-            sid for sid, s in self._active_sessions.items()
+            sid
+            for sid, s in self._active_sessions.items()
             if s["end_time"] and (now - s["end_time"]) > SESSION_TIMEOUT
         ]
         for sid in expired:

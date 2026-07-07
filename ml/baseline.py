@@ -1,6 +1,6 @@
 """Rule-based baseline classifier for comparison against ML model."""
-from typing import Dict, Any, Tuple, Optional
-import math
+
+from typing import Dict, Any
 
 
 class BaselineClassifier:
@@ -59,7 +59,10 @@ class BaselineClassifier:
             return "data_exfiltration"
 
         # Credential stuffing (many usernames/passwords with different patterns)
-        if features.get("username_is_common", 0) > 0 and features.get("password_length", 0) > 8:
+        if (
+            features.get("username_is_common", 0) > 0
+            and features.get("password_length", 0) > 8
+        ):
             return "credential_stuffing"
 
         # Botnet beacon (regular intervals, night activity)

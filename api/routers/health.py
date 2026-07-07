@@ -9,11 +9,26 @@ from api.dependencies import deps
 router = APIRouter(prefix="/api/health", tags=["health"])
 
 SERVICES = [
-    "postgres", "redis", "ml", "intelligence",
-    "cruxtrap-ssh", "cruxtrap-http", "cruxtrap-ftp", "cruxtrap-mysql",
-    "cruxtrap-telnet", "cruxtrap-rdp", "cruxtrap-smb", "cruxtrap-redis",
-    "cruxtrap-es", "cruxtrap-conpot", "cruxtrap-docker-api", "cruxtrap-smtp",
-    "waf", "pipeline", "api", "dashboard",
+    "postgres",
+    "redis",
+    "ml",
+    "intelligence",
+    "cruxtrap-ssh",
+    "cruxtrap-http",
+    "cruxtrap-ftp",
+    "cruxtrap-mysql",
+    "cruxtrap-telnet",
+    "cruxtrap-rdp",
+    "cruxtrap-smb",
+    "cruxtrap-redis",
+    "cruxtrap-es",
+    "cruxtrap-conpot",
+    "cruxtrap-docker-api",
+    "cruxtrap-smtp",
+    "waf",
+    "pipeline",
+    "api",
+    "dashboard",
 ]
 
 INTERNAL_SERVICES = {
@@ -49,6 +64,7 @@ async def readiness():
 @router.get("")
 async def detailed_health():
     import api.main as _main
+
     internal = _internal_status()
     return {
         "status": "ok",
@@ -71,5 +87,7 @@ async def service_status():
     return {
         "services": external_statuses,
         "total": len(SERVICES),
-        "available": sum(1 for s in external_statuses.values() if s in ("connected", "loaded")),
+        "available": sum(
+            1 for s in external_statuses.values() if s in ("connected", "loaded")
+        ),
     }

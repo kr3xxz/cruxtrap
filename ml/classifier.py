@@ -1,4 +1,5 @@
 """Online inference using trained ML models (XGBoost + SHAP)."""
+
 import os
 import json
 import logging
@@ -42,7 +43,9 @@ class MLClassifier:
         explainer_path = os.path.join(self.model_dir, "shap_explainer.pkl")
 
         if not os.path.exists(xgb_path):
-            logger.warning(f"XGBoost model not found at {xgb_path}. Train first with ml/train.py")
+            logger.warning(
+                f"XGBoost model not found at {xgb_path}. Train first with ml/train.py"
+            )
             return
 
         try:
@@ -64,7 +67,9 @@ class MLClassifier:
         except Exception as e:
             logger.error(f"Failed to load models: {e}")
 
-    def predict(self, event: Dict[str, Any], history: List[Dict] = None) -> Dict[str, Any]:
+    def predict(
+        self, event: Dict[str, Any], history: List[Dict] = None
+    ) -> Dict[str, Any]:
         if not self._loaded:
             self.load_models()
 
@@ -101,10 +106,14 @@ class MLClassifier:
             logger.error(f"ML prediction failed: {e}")
             return self._fallback_prediction(event)
 
-    def predict_batch(self, events: List[Dict], history: List[Dict] = None) -> List[Dict]:
+    def predict_batch(
+        self, events: List[Dict], history: List[Dict] = None
+    ) -> List[Dict]:
         return [self.predict(evt, history) for evt in events]
 
-    def explain(self, event: Dict[str, Any], history: List[Dict] = None) -> List[Dict[str, Any]]:
+    def explain(
+        self, event: Dict[str, Any], history: List[Dict] = None
+    ) -> List[Dict[str, Any]]:
         if not self._loaded:
             self.load_models()
 
@@ -114,6 +123,7 @@ class MLClassifier:
         if self.explainer is None:
             try:
                 import shap
+
                 self.explainer = shap.TreeExplainer(self.xgb)
             except Exception as e:
                 logger.error(f"Failed to create SHAP explainer: {e}")
@@ -130,19 +140,25 @@ class MLClassifier:
             shap_values = self.explainer.shap_values(feature_2d)
 
             if isinstance(shap_values, list):
-                shap_vals = shap_values[self.xgb.classes_.tolist().index(
-                    self.label_encoder.transform([self.xgb.predict(feature_2d)[0]])[0]
-                )][0]
+                shap_vals = shap_values[
+                    self.xgb.classes_.tolist().index(
+                        self.label_encoder.transform([self.xgb.predict(feature_2d)[0]])[
+                            0
+                        ]
+                    )
+                ][0]
             else:
                 shap_vals = shap_values[0]
 
             result = []
             for i, name in enumerate(self.feature_names):
-                result.append({
-                    "feature": name,
-                    "value": float(feature_vector[i]),
-                    "impact": float(shap_vals[i]),
-                })
+                result.append(
+                    {
+                        "feature": name,
+                        "value": float(feature_vector[i]),
+                        "impact": float(shap_vals[i]),
+                    }
+                )
 
             result.sort(key=lambda x: abs(x["impact"]), reverse=True)
             return result
@@ -159,7 +175,6 @@ class MLClassifier:
             return []
 
         try:
-            import shap
             dummy = np.zeros((1, len(self.feature_names)), dtype=np.float64)
             shap_values = self.explainer.shap_values(dummy)
 
@@ -171,17 +186,21 @@ class MLClassifier:
 
             importance = []
             for i, name in enumerate(self.feature_names):
-                importance.append({
-                    "feature": name,
-                    "mean_abs_shap": float(global_importance[i]),
-                })
+                importance.append(
+                    {
+                        "feature": name,
+                        "mean_abs_shap": float(global_importance[i]),
+                    }
+                )
 
             importance.sort(key=lambda x: x["mean_abs_shap"], reverse=True)
             return importance
         except Exception:
             return []
 
-    def _prepare_feature_vector(self, features: Dict[str, float]) -> Optional[np.ndarray]:
+    def _prepare_feature_vector(
+        self, features: Dict[str, float]
+    ) -> Optional[np.ndarray]:
         try:
             vector = []
             for name in self.feature_names:
@@ -193,6 +212,7 @@ class MLClassifier:
 
     def _fallback_prediction(self, event: Dict) -> Dict[str, Any]:
         from ml.baseline import BaselineClassifier
+
         baseline = BaselineClassifier()
         features = extract_features(event)
         return baseline.predict(features)

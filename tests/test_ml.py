@@ -1,11 +1,10 @@
 """Tests for ML components."""
-import pytest
-import numpy as np
 
 
 class TestFeatures:
     def test_extract_features(self):
         from ml.features import extract_features
+
         event = {
             "timestamp": "2024-01-15T12:00:00",
             "honeypot": "ssh",
@@ -26,6 +25,7 @@ class TestFeatures:
 
     def test_extract_features_sql_injection(self):
         from ml.features import extract_features
+
         event = {
             "timestamp": "2024-01-15T03:00:00",
             "honeypot": "http",
@@ -44,6 +44,7 @@ class TestFeatures:
 
     def test_extract_features_normal(self):
         from ml.features import extract_features
+
         event = {
             "timestamp": "2024-01-15T14:30:00",
             "honeypot": "ssh",
@@ -64,6 +65,7 @@ class TestFeatures:
 class TestBaseline:
     def test_baseline_classifier(self):
         from ml.baseline import BaselineClassifier
+
         clf = BaselineClassifier()
 
         features_sqli = {"sql_keyword_count": 5}
@@ -79,6 +81,7 @@ class TestBaseline:
 class TestDataset:
     def test_generate_dataset(self):
         from ml.dataset import generate_dataset
+
         events = generate_dataset(100)
         assert len(events) == 100
         for event in events:
@@ -89,6 +92,7 @@ class TestDataset:
 
     def test_generate_dataset_with_features(self):
         from ml.dataset import generate_dataset_with_features
+
         df = generate_dataset_with_features(50)
         assert len(df) == 50
         assert "attack_type" in df.columns

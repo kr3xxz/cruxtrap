@@ -1,4 +1,5 @@
 """Playbook: Block attacker IP via iptables."""
+
 import logging
 import subprocess
 
@@ -9,9 +10,22 @@ async def block_ip(ip: str, duration_hours: int = 24) -> bool:
     """Add iptables rule to block an IP address."""
     try:
         subprocess.run(
-            ["iptables", "-A", "INPUT", "-s", ip, "-j", "DROP", "-m", "comment",
-             "--comment", f"CRUXTRAP auto-block {duration_hours}h"],
-            check=True, capture_output=True, timeout=10
+            [
+                "iptables",
+                "-A",
+                "INPUT",
+                "-s",
+                ip,
+                "-j",
+                "DROP",
+                "-m",
+                "comment",
+                "--comment",
+                f"CRUXTRAP auto-block {duration_hours}h",
+            ],
+            check=True,
+            capture_output=True,
+            timeout=10,
         )
         logger.info(f"Blocked IP {ip} for {duration_hours}h")
         return True

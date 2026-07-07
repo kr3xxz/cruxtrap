@@ -1,4 +1,5 @@
 """Sigma-style rule evaluation engine for CRUXTRAP alerting."""
+
 import os
 import yaml
 import glob
@@ -30,7 +31,9 @@ class RuleEngine:
                     rule = yaml.safe_load(f)
                     if rule and rule.get("title"):
                         self.rules.append(rule)
-                        logger.info(f"Loaded rule: {rule['title']} ({rule.get('id', '?')})")
+                        logger.info(
+                            f"Loaded rule: {rule['title']} ({rule.get('id', '?')})"
+                        )
             except Exception as e:
                 logger.warning(f"Failed to load rule {path}: {e}")
         logger.info(f"Loaded {len(self.rules)} rules")
@@ -49,8 +52,6 @@ class RuleEngine:
         detection = rule.get("detection", {})
         selection = detection.get("selection", {})
         condition = detection.get("condition", "selection")
-        timeframe = detection.get("timeframe", "60s")
-
         # Check logsource filter
         logsource = rule.get("logsource", {})
         if logsource.get("honeypot"):
@@ -149,7 +150,8 @@ class RuleEngine:
     def _parse_threshold(self, condition: str) -> int:
         """Parse threshold from condition string like 'count(src_ip) > 5'."""
         import re
-        m = re.search(r'>\s*(\d+)', condition)
+
+        m = re.search(r">\s*(\d+)", condition)
         if m:
             return int(m.group(1))
         return 1

@@ -1,15 +1,16 @@
 """Train XGBoost + Isolation Forest with SHAP explainability."""
+
 import os
 import json
 import logging
-from typing import Dict, Any, Tuple
+from typing import Dict, Any
 
-import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import (
-    classification_report, confusion_matrix, accuracy_score,
-    precision_recall_fscore_support
+    classification_report,
+    accuracy_score,
+    precision_recall_fscore_support,
 )
 from sklearn.preprocessing import LabelEncoder
 from sklearn.ensemble import IsolationForest
@@ -18,7 +19,9 @@ import joblib
 
 from ml.dataset import generate_dataset_with_features
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 logger = logging.getLogger("ml.train")
 
 MODEL_DIR = os.path.join(os.path.dirname(__file__), "models")
@@ -37,9 +40,9 @@ def train_models(data_path: str = None, n_samples: int = 10000) -> Dict[str, Any
     logger.info(f"Attack distribution:\n{df['attack_type'].value_counts()}")
 
     # Prepare features
-    feature_cols = [c for c in df.columns if c not in (
-        "attack_type", "event_id", "src_ip"
-    )]
+    feature_cols = [
+        c for c in df.columns if c not in ("attack_type", "event_id", "src_ip")
+    ]
     X = df[feature_cols].fillna(0).values
     le = LabelEncoder()
     y = le.fit_transform(df["attack_type"].values)
@@ -66,14 +69,14 @@ def train_models(data_path: str = None, n_samples: int = 10000) -> Dict[str, Any
         random_state=42,
     )
     xgb_model.fit(
-        X_train, y_train,
+        X_train,
+        y_train,
         eval_set=[(X_test, y_test)],
         verbose=False,
     )
 
     y_pred = xgb_model.predict(X_test)
     accuracy = accuracy_score(y_test, y_pred)
-    report = classification_report(y_test, y_pred, target_names=le.classes_, output_dict=True)
 
     logger.info(f"XGBoost Accuracy: {accuracy:.4f}")
     logger.info("\n" + classification_report(y_test, y_pred, target_names=le.classes_))
@@ -120,6 +123,7 @@ def train_models(data_path: str = None, n_samples: int = 10000) -> Dict[str, Any
     logger.info("Calculating SHAP values...")
     try:
         import shap
+
         explainer = shap.TreeExplainer(xgb_model, model_output="raw")
         sample_X = X_test[:100]
         shap_values = explainer.shap_values(sample_X)
@@ -143,8 +147,7 @@ def train_models(data_path: str = None, n_samples: int = 10000) -> Dict[str, Any
         "per_class_metrics": per_class,
         "feature_names": feature_cols,
         "feature_importance": [
-            {"name": n, "importance": float(i)}
-            for n, i in feature_importance
+            {"name": n, "importance": float(i)} for n, i in feature_importance
         ],
         "n_classes": len(le.classes_),
         "classes": le.classes_.tolist(),

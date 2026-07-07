@@ -1,10 +1,10 @@
 """Seed 1000+ synthetic attacks into the pipeline for testing."""
+
 import os
 import sys
 import json
 import asyncio
 import random
-import uuid
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -77,13 +77,19 @@ async def seed_events(redis_host: str = "localhost", redis_port: int = 6379):
     # Also add to enriched stream for direct pipeline consumption
     print("Adding events to enriched stream...")
     for event in events[:200]:
-        country = random.choice(["US", "CN", "RU", "BR", "IN", "DE", "GB", "NG", "VN", "IR"])
-        event.update({
-            "country": country,
-            "city": random.choice(["Unknown", "Beijing", "Moscow", "Sao Paulo", "New York", "London"]),
-            "latitude": random.uniform(-60, 60),
-            "longitude": random.uniform(-180, 180),
-        })
+        country = random.choice(
+            ["US", "CN", "RU", "BR", "IN", "DE", "GB", "NG", "VN", "IR"]
+        )
+        event.update(
+            {
+                "country": country,
+                "city": random.choice(
+                    ["Unknown", "Beijing", "Moscow", "Sao Paulo", "New York", "London"]
+                ),
+                "latitude": random.uniform(-60, 60),
+                "longitude": random.uniform(-180, 180),
+            }
+        )
         stream_event = {}
         for k, v in event.items():
             if isinstance(v, (dict, list)):

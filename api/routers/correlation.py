@@ -1,10 +1,10 @@
 """Campaign API routes — now backed by campaign_clusters (enterprise clusters)."""
+
 import json
 import logging
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from api.dependencies import get_pg
-from api.schemas import CampaignResponse
 
 logger = logging.getLogger("api.correlation")
 router = APIRouter(prefix="/api/campaigns", tags=["campaigns"])
@@ -46,7 +46,9 @@ async def list_campaigns(pg=Depends(get_pg)):
             item = {
                 "id": row["id"],
                 "attacker_ip": row["attacker_ip"],
-                "start_time": row["start_time"].isoformat() if row["start_time"] else "",
+                "start_time": row["start_time"].isoformat()
+                if row["start_time"]
+                else "",
                 "end_time": row["end_time"].isoformat() if row["end_time"] else "",
                 "honeypots_touched": _parse_json_field(row["honeypots_touched"]),
                 "event_count": row["event_count"],

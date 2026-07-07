@@ -1,4 +1,5 @@
 """API key authentication middleware + dependency."""
+
 import os
 import secrets
 import logging
@@ -44,7 +45,14 @@ async def verify_api_key(
         raise HTTPException(status_code=403, detail="Invalid API key")
 
 
-EXCLUDED_PATHS = {"/api/health", "/api/metrics", "/ws", "/docs", "/openapi.json", "/redoc"}
+EXCLUDED_PATHS = {
+    "/api/health",
+    "/api/metrics",
+    "/ws",
+    "/docs",
+    "/openapi.json",
+    "/redoc",
+}
 EXCLUDED_PREFIXES = {"/metrics"}
 
 

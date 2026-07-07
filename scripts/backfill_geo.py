@@ -45,13 +45,15 @@ async def main():
         event_id, ip = row["id"], row["src_ip"]
         try:
             response = reader.city(ip)
-            updates.append((
-                event_id,
-                response.country.name or response.country.iso_code,
-                response.city.name,
-                response.location.latitude,
-                response.location.longitude,
-            ))
+            updates.append(
+                (
+                    event_id,
+                    response.country.name or response.country.iso_code,
+                    response.city.name,
+                    response.location.latitude,
+                    response.location.longitude,
+                )
+            )
         except Exception:
             errors += 1
 
@@ -62,7 +64,11 @@ async def main():
         for event_id, country, city, lat, lon in batch:
             await conn.execute(
                 "UPDATE attack_events SET country=$2, city=$3, latitude=$4, longitude=$5 WHERE id=$1",
-                event_id, country, city, lat, lon,
+                event_id,
+                country,
+                city,
+                lat,
+                lon,
             )
         print(f"[INFO] Updated {min(i + BATCH_SIZE, len(updates))}/{len(updates)}")
 

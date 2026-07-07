@@ -1,4 +1,5 @@
 """Event enrichment — GeoIP, Tor, ASN, scanner/proxy detection."""
+
 import os
 import json
 import logging
@@ -32,6 +33,7 @@ def _attack_type_to_severity(attack_type: str) -> str:
     }
     return mapping.get(attack_type, "info")
 
+
 logger = logging.getLogger("pipeline.enricher")
 
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
@@ -55,6 +57,7 @@ class GeoIPResolver:
         # Try to use geoip2 with a local DB file
         try:
             import geoip2.database
+
             db_path = "/var/lib/GeoIP/GeoLite2-City.mmdb"
             if os.path.exists(db_path):
                 self._reader = geoip2.database.Reader(db_path)
@@ -70,6 +73,7 @@ class GeoIPResolver:
     def _is_private_ip(ip: str) -> bool:
         """Check if IP is private (RFC 1918, loopback, etc)."""
         import ipaddress
+
         try:
             return ipaddress.ip_address(ip).is_private
         except ValueError:
@@ -102,7 +106,9 @@ class GeoIPResolver:
         # API-based lookup (free ip-api.com)
         try:
             async with aiohttp.ClientSession() as session:
-                async with session.get(f"http://ip-api.com/json/{ip}", timeout=5) as resp:
+                async with session.get(
+                    f"http://ip-api.com/json/{ip}", timeout=5
+                ) as resp:
                     if resp.status == 200:
                         data = await resp.json()
                         if data.get("status") == "success":
@@ -165,7 +171,9 @@ class TorExitNodeChecker:
         # Skip private IPs immediately
         if GeoIPResolver._is_private_ip(ip):
             return False
-        if not self._exit_nodes or (datetime.utcnow().timestamp() - self._last_fetch > 3600):
+        if not self._exit_nodes or (
+            datetime.utcnow().timestamp() - self._last_fetch > 3600
+        ):
             await self._refresh_list()
         return ip in self._exit_nodes
 

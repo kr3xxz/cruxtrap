@@ -1,10 +1,9 @@
 """Graph-based cross-honeypot attacker correlation engine."""
-import os
+
 import json
 import hashlib
 import logging
 from datetime import datetime, timedelta, timezone
-from collections import defaultdict
 from typing import Optional
 
 import networkx as nx
@@ -25,6 +24,7 @@ WEIGHTS = {
 
 THRESHOLD = 0.35  # minimum score to link sessions
 TIME_WINDOW = timedelta(hours=4)  # max time gap between linked sessions
+
 
 class CorrelationGraph:
     """Builds and queries a graph of correlated attacker sessions."""
@@ -73,7 +73,11 @@ class CorrelationGraph:
         subnet = self._subnet_from_ip(src_ip)
         payload = event.get("raw_payload", "")
         payload_hash = self._payload_hash(payload)
-        credentials = event.get("extra", {}).get("username_tried", "") + ":" + event.get("extra", {}).get("password_tried", "")
+        credentials = (
+            event.get("extra", {}).get("username_tried", "")
+            + ":"
+            + event.get("extra", {}).get("password_tried", "")
+        )
         user_agent = event.get("extra", {}).get("user_agent", "")
         asn = event.get("geoip", {}).get("asn", None)
         timestamp = event.get("timestamp", datetime.now(timezone.utc).isoformat())
@@ -81,7 +85,8 @@ class CorrelationGraph:
         event_type = event.get("event_type", "unknown")
 
         # Add session node with metadata
-        self.graph.add_node(session_node, 
+        self.graph.add_node(
+            session_node,
             session_id=session_id,
             src_ip=src_ip,
             timestamp=timestamp,
@@ -111,7 +116,9 @@ class CorrelationGraph:
             score = self._similarity_score(event, data)
             if score >= THRESHOLD:
                 candidate_id = data["session_id"]
-                self.graph.add_edge(session_node, node, weight=score, signal="correlation")
+                self.graph.add_edge(
+                    session_node, node, weight=score, signal="correlation"
+                )
                 candidates.append({"session_id": candidate_id, "score": score})
 
         # If links found, extract campaign info
@@ -122,11 +129,13 @@ class CorrelationGraph:
                 "session_id": session_id,
                 "linked_sessions": candidates,
                 "ip": src_ip,
-                "honeypots_involved": list(set(
-                    self.graph.nodes[n].get("honeypot", "?")
-                    for n in nx.node_connected_component(self.graph, session_node)
-                    if self.graph.nodes[n].get("session_id")
-                )),
+                "honeypots_involved": list(
+                    set(
+                        self.graph.nodes[n].get("honeypot", "?")
+                        for n in nx.node_connected_component(self.graph, session_node)
+                        if self.graph.nodes[n].get("session_id")
+                    )
+                ),
             }
         return None
 
@@ -141,7 +150,12 @@ class CorrelationGraph:
         # 2. Same /24 subnet
         subnet_a = self._subnet_from_ip(event_a.get("src_ip", ""))
         subnet_b = node_b_data.get("subnet")
-        if subnet_a and subnet_b and subnet_a == subnet_b and event_a.get("src_ip") != node_b_data.get("src_ip"):
+        if (
+            subnet_a
+            and subnet_b
+            and subnet_a == subnet_b
+            and event_a.get("src_ip") != node_b_data.get("src_ip")
+        ):
             score += WEIGHTS["same_subnet"]
 
         # 3. Same ASN
@@ -151,7 +165,11 @@ class CorrelationGraph:
             score += WEIGHTS["same_asn"]
 
         # 4. Same credentials
-        creds_a = (event_a.get("extra", {}).get("username_tried", "") or "") + ":" + (event_a.get("extra", {}).get("password_tried", "") or "")
+        creds_a = (
+            (event_a.get("extra", {}).get("username_tried", "") or "")
+            + ":"
+            + (event_a.get("extra", {}).get("password_tried", "") or "")
+        )
         creds_b = node_b_data.get("credentials", "")
         if creds_a and creds_b and creds_a == creds_b:
             score += WEIGHTS["same_credentials"]
@@ -203,23 +221,21 @@ class CorrelationGraph:
             sessions = [n for n in comp if self.graph.nodes[n].get("session_id")]
             if not sessions:
                 continue
-            ips = list(set(
-                self.graph.nodes[n].get("src_ip")
-                for n in sessions
-            ))
-            honeypots = list(set(
-                self.graph.nodes[n].get("honeypot")
-                for n in sessions
-            ))
-            seed = "|".join(sorted([self.graph.nodes[n]["session_id"] for n in sessions]))
+            ips = list(set(self.graph.nodes[n].get("src_ip") for n in sessions))
+            honeypots = list(set(self.graph.nodes[n].get("honeypot") for n in sessions))
+            seed = "|".join(
+                sorted([self.graph.nodes[n]["session_id"] for n in sessions])
+            )
             campaign_id = hashlib.sha256(seed.encode()).hexdigest()[:16]
-            campaigns.append({
-                "campaign_id": campaign_id,
-                "session_count": len(sessions),
-                "unique_ips": len(ips),
-                "honeypots": honeypots,
-                "ips": ips,
-            })
+            campaigns.append(
+                {
+                    "campaign_id": campaign_id,
+                    "session_count": len(sessions),
+                    "unique_ips": len(ips),
+                    "honeypots": honeypots,
+                    "ips": ips,
+                }
+            )
         return campaigns
 
     async def persist_campaign(self, campaign_info: dict):
@@ -227,7 +243,8 @@ class CorrelationGraph:
         if not self.pg_pool:
             return
         async with self.pg_pool.acquire() as conn:
-            await conn.execute("""
+            await conn.execute(
+                """
                 INSERT INTO attacker_campaigns (campaign_id, session_ids, ips, honeypots, first_seen, last_seen, score, linked_sessions)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                 ON CONFLICT (campaign_id) DO UPDATE SET
@@ -235,11 +252,16 @@ class CorrelationGraph:
                     last_seen = $6, score = $7, linked_sessions = $8
             """,
                 campaign_info["campaign_id"],
-                json.dumps([s["session_id"] for s in campaign_info.get("linked_sessions", [])]),
+                json.dumps(
+                    [s["session_id"] for s in campaign_info.get("linked_sessions", [])]
+                ),
                 json.dumps([campaign_info.get("ip")]),
                 json.dumps(campaign_info.get("honeypots_involved", [])),
                 datetime.now(timezone.utc),
                 datetime.now(timezone.utc),
-                max(s["score"] for s in campaign_info.get("linked_sessions", [{"score": 0}])),
+                max(
+                    s["score"]
+                    for s in campaign_info.get("linked_sessions", [{"score": 0}])
+                ),
                 json.dumps(campaign_info.get("linked_sessions", [])),
             )

@@ -3,13 +3,14 @@
 Self-contained — no external dependencies. Each honeypot Dockerfile
 must COPY this file alongside the honeypot script so the import works.
 """
+
 import os
 import json
 import uuid
 import logging
 from enum import Enum
 from datetime import datetime
-from typing import Optional, Any
+from typing import Optional
 
 import redis.asyncio as aioredis
 
@@ -129,7 +130,9 @@ def make_session_event(
         "src_ip": src_ip,
         "src_port": src_port or 0,
         "action_seq": action_seq,
-        "action_type": action_type.value if isinstance(action_type, ActionType) else action_type,
+        "action_type": action_type.value
+        if isinstance(action_type, ActionType)
+        else action_type,
         "data": json.dumps(data),
         "raw": raw,
         "direction": direction.value if isinstance(direction, Direction) else direction,
@@ -175,7 +178,9 @@ class SessionEmitter:
             except Exception:
                 self._redis = None
         self._redis = aioredis.Redis(
-            host=REDIS_HOST, port=REDIS_PORT, decode_responses=True,
+            host=REDIS_HOST,
+            port=REDIS_PORT,
+            decode_responses=True,
         )
 
     async def emit(
@@ -199,12 +204,16 @@ class SessionEmitter:
             src_port=self.src_port,
         )
         try:
-            await self._redis.xadd(self._stream_key, serialize_event(event), maxlen=10000)
+            await self._redis.xadd(
+                self._stream_key, serialize_event(event), maxlen=10000
+            )
         except Exception as e:
             logger.warning(f"Session emit failed: {e}")
 
     async def emit_connection(self, **extra_data):
-        await self.emit(ActionType.CONNECTION, extra_data, f"Connection from {self.src_ip}")
+        await self.emit(
+            ActionType.CONNECTION, extra_data, f"Connection from {self.src_ip}"
+        )
 
     async def emit_disconnection(self, reason: str = ""):
         await self.emit(
@@ -231,7 +240,12 @@ class SessionEmitter:
         )
 
     async def emit_keystroke(self, key: str, **extra_data):
-        await self.emit(ActionType.KEYSTROKE, {"key": key, **extra_data}, key, direction=Direction.OUTBOUND)
+        await self.emit(
+            ActionType.KEYSTROKE,
+            {"key": key, **extra_data},
+            key,
+            direction=Direction.OUTBOUND,
+        )
 
     async def emit_file_upload(self, filename: str, size: int = 0, **extra_data):
         await self.emit(
@@ -249,7 +263,14 @@ class SessionEmitter:
             direction=Direction.OUTBOUND,
         )
 
-    async def emit_request(self, method: str, path: str, headers: dict, body: str, direction: Direction = Direction.INBOUND):
+    async def emit_request(
+        self,
+        method: str,
+        path: str,
+        headers: dict,
+        body: str,
+        direction: Direction = Direction.INBOUND,
+    ):
         await self.emit(
             ActionType.REQUEST,
             {"method": method, "path": path, "headers": headers, "body": body},
@@ -285,10 +306,17 @@ class SessionEmitter:
             f"Probe: {probe_type}",
         )
 
-    async def emit_credential_capture(self, service: str, username: str, password: str, **extra_data):
+    async def emit_credential_capture(
+        self, service: str, username: str, password: str, **extra_data
+    ):
         await self.emit(
             ActionType.CREDENTIAL_CAPTURE,
-            {"service": service, "username": username, "password": password, **extra_data},
+            {
+                "service": service,
+                "username": username,
+                "password": password,
+                **extra_data,
+            },
             f"Credential capture: {service} -> {username}:{password}",
         )
 

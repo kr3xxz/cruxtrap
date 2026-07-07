@@ -1,4 +1,5 @@
 """MITRE ATT&CK TTP mapping for honeypot events."""
+
 from typing import Dict, List, Optional, Any
 
 # MITRE ATT&CK mappings
@@ -231,12 +232,14 @@ def get_mitre_matrix() -> Dict[str, List[Dict[str, Any]]]:
             # Find the matching technique
             for event_type, mapping in ATTACK_MAP.items():
                 if mapping["technique_id"] == tech_id:
-                    matrix[tactic].append({
-                        "technique_id": tech_id,
-                        "technique_name": mapping["technique_name"],
-                        "tactic": tactic,
-                        "count": 0,
-                    })
+                    matrix[tactic].append(
+                        {
+                            "technique_id": tech_id,
+                            "technique_name": mapping["technique_name"],
+                            "tactic": tactic,
+                            "count": 0,
+                        }
+                    )
                     break
     return matrix
 

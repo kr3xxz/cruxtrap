@@ -1,13 +1,10 @@
 """STIX 2.1 bundle generator for threat intelligence sharing."""
+
 import uuid
 from datetime import datetime
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 
-from stix2 import (
-    Bundle, Indicator, ObservedData, Identity, AttackPattern,
-    Campaign, ThreatActor, Relationship, IPv4Address, DomainName,
-    URL, NetworkTraffic, File
-)
+from stix2 import Bundle, Indicator, ObservedData, Identity, AttackPattern, Relationship
 
 CRUXTRAP_UUID = uuid.uuid5(uuid.NAMESPACE_DNS, "cruxtrap.io")
 IDENTITY = Identity(
@@ -29,7 +26,6 @@ def create_stix_bundle(events: List[Dict[str, Any]]) -> Bundle:
         event_type = event.get("event_type", "unknown")
         honeypot = event.get("honeypot", "unknown")
         timestamp = event.get("timestamp", datetime.utcnow().isoformat())
-        data = event.get("data", {})
 
         # Create indicator for IP
         if ip and ip not in seen_ips:
@@ -85,7 +81,9 @@ def create_stix_bundle(events: List[Dict[str, Any]]) -> Bundle:
     )
 
 
-def create_stix_indicator(ip: str, event_type: str, honeypot: str, timestamp: str) -> Indicator:
+def create_stix_indicator(
+    ip: str, event_type: str, honeypot: str, timestamp: str
+) -> Indicator:
     return Indicator(
         name=f"Honeypot Detected: {ip}",
         description=f"IP {ip} detected by {honeypot} honeypot performing {event_type}",

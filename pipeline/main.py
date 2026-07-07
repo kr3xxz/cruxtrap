@@ -1,7 +1,7 @@
 """Pipeline entrypoint — runs enricher, correlator, alerting, scorer, and session recording."""
+
 import os
 import sys
-import logging
 import asyncio
 import signal
 
@@ -13,11 +13,14 @@ logger = get_logger("pipeline.main")
 
 
 async def _run_migrations():
-    import subprocess, sys
+    import subprocess
+
     try:
         result = subprocess.run(
             [sys.executable, "-m", "scripts.run_migrations"],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True,
+            text=True,
+            timeout=60,
         )
         if result.returncode == 0:
             logger.info("database schema is up to date")

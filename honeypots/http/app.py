@@ -1,20 +1,16 @@
 """HTTP Honeypot — Realistic WordPress honeypot with deep deception layer."""
+
 import json
 import os
 import hashlib
-import hmac
 import time
-import threading
 from datetime import datetime
-from urllib.parse import urlparse, parse_qs
 from collections import defaultdict
 
-from flask import Flask, request, render_template_string, jsonify, make_response, redirect, url_for
+from flask import Flask, request, render_template_string, make_response, redirect
+from session_helper import SessionEmitter, Direction
 
 app = Flask(__name__)
-
-# Session recording
-from session_helper import SessionEmitter, Direction
 
 _http_emitters: dict[str, SessionEmitter] = {}
 
@@ -26,10 +22,14 @@ _VALID_HTTP_CREDENTIALS = {
     "root": "toor",
 }
 
+
 def get_emitter(ip: str) -> SessionEmitter:
     if ip not in _http_emitters:
-        _http_emitters[ip] = SessionEmitter("http", ip, int(request.environ.get("REMOTE_PORT", 0)))
+        _http_emitters[ip] = SessionEmitter(
+            "http", ip, int(request.environ.get("REMOTE_PORT", 0))
+        )
     return _http_emitters[ip]
+
 
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
 REDIS_PORT = int(os.environ.get("REDIS_PORT", "6379"))
@@ -122,6 +122,7 @@ input[type=submit]:hover{background:#135e96}
 
 WP_SITE_URL = os.environ.get("WP_SITE_URL", "http://localhost:8080")
 
+
 def wp_headers():
     return {
         "Server": "nginx/1.24.0",
@@ -150,11 +151,15 @@ def make_wp_response(body, status=200, content_type="text/html; charset=UTF-8"):
 def publish_event(event: dict) -> None:
     import redis.asyncio as aioredis
     import asyncio
+
     try:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         r = aioredis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
-        stream_event = {k: json.dumps(v) if isinstance(v, (dict, list)) else str(v) for k, v in event.items()}
+        stream_event = {
+            k: json.dumps(v) if isinstance(v, (dict, list)) else str(v)
+            for k, v in event.items()
+        }
         loop.run_until_complete(r.xadd("honeypot:events", stream_event, maxlen=100000))
         loop.close()
 
@@ -165,13 +170,15 @@ def publish_event(event: dict) -> None:
             emitter.reset_redis()  # Force fresh connection for this request
             loop2 = asyncio.new_event_loop()
             asyncio.set_event_loop(loop2)
-            loop2.run_until_complete(emitter.emit_request(
-                method=event.get("data", {}).get("method", "GET"),
-                path=event.get("data", {}).get("path", "/"),
-                headers=event.get("data", {}).get("headers", {}),
-                body=event.get("data", {}).get("body", ""),
-                direction=Direction.INBOUND,
-            ))
+            loop2.run_until_complete(
+                emitter.emit_request(
+                    method=event.get("data", {}).get("method", "GET"),
+                    path=event.get("data", {}).get("path", "/"),
+                    headers=event.get("data", {}).get("headers", {}),
+                    body=event.get("data", {}).get("body", ""),
+                    direction=Direction.INBOUND,
+                )
+            )
             loop2.close()
         except Exception as sess_err:
             app.logger.warning(f"Session emit failed: {sess_err}")
@@ -201,7 +208,18 @@ def make_event(ip, event_type, path, method="GET", extra_data=None):
 
 
 def check_sqli_in_params(query_params):
-    sqli_patterns = ["'", "OR", "1=1", " UNION ", "SELECT ", "DROP ", "--", "#", "/*", "*/"]
+    sqli_patterns = [
+        "'",
+        "OR",
+        "1=1",
+        " UNION ",
+        "SELECT ",
+        "DROP ",
+        "--",
+        "#",
+        "/*",
+        "*/",
+    ]
     for key, val in query_params.items():
         combined = f"{key}={val}"
         for pat in sqli_patterns:
@@ -211,7 +229,12 @@ def check_sqli_in_params(query_params):
 
 
 def check_path_traversal(path):
-    return "../" in path or "..\\" in path or path.startswith("/etc/") or path.startswith("/proc/")
+    return (
+        "../" in path
+        or "..\\" in path
+        or path.startswith("/etc/")
+        or path.startswith("/proc/")
+    )
 
 
 def check_bruteforce(ip):
@@ -242,6 +265,7 @@ def probe_event(ip, path):
 # ROUTES
 # ---------------------------------------------------------------------------
 
+
 @app.route("/", methods=["GET", "POST"])
 def index():
     ip = request.remote_addr or "0.0.0.0"
@@ -259,10 +283,16 @@ def wp_login():
     if request.method == "POST":
         username = request.form.get("log", "")
         password = request.form.get("pwd", "")
-        event = make_event(ip, "credential_capture", path, "POST", {
-            "username": username,
-            "password": password,
-        })
+        event = make_event(
+            ip,
+            "credential_capture",
+            path,
+            "POST",
+            {
+                "username": username,
+                "password": password,
+            },
+        )
         sqli_keywords = ["'", "OR", "1=1", " UNION ", "SELECT ", "DROP ", "--", "#"]
         for kw in sqli_keywords:
             if kw in username.upper() or kw in password.upper():
@@ -274,21 +304,36 @@ def wp_login():
         auth_ok = expected is not None and password == expected
 
         if auth_ok:
-            emitter = get_emitter(ip)
             resp = make_wp_response(redirect("/wp-admin/").get_data(as_text=True), 302)
             resp.headers["Location"] = "/wp-admin/"
-            resp.set_cookie("wordpress_test_cookie", "WP+Cookie+check", max_age=3600, path="/")
-            resp.set_cookie("wordpress_logged_in_" + hashlib.md5(WP_SECRET.encode()).hexdigest()[:32],
-                            username + "|" + str(int(time.time()) + 86400) + "|" + hashlib.md5((username + WP_SECRET).encode()).hexdigest(),
-                            max_age=86400, path="/", httponly=True)
+            resp.set_cookie(
+                "wordpress_test_cookie", "WP+Cookie+check", max_age=3600, path="/"
+            )
+            resp.set_cookie(
+                "wordpress_logged_in_"
+                + hashlib.md5(WP_SECRET.encode()).hexdigest()[:32],
+                username
+                + "|"
+                + str(int(time.time()) + 86400)
+                + "|"
+                + hashlib.md5((username + WP_SECRET).encode()).hexdigest(),
+                max_age=86400,
+                path="/",
+                httponly=True,
+            )
             return resp
 
         record_failed_login(ip)
         check_bruteforce(ip)
         time.sleep(0.3)
 
-        resp = make_wp_response(render_template_string(LOGIN_PAGE, error="Invalid username or password."), 200)
-        resp.set_cookie("wordpress_test_cookie", "WP+Cookie+check", max_age=3600, path="/")
+        resp = make_wp_response(
+            render_template_string(LOGIN_PAGE, error="Invalid username or password."),
+            200,
+        )
+        resp.set_cookie(
+            "wordpress_test_cookie", "WP+Cookie+check", max_age=3600, path="/"
+        )
         return resp
 
     # GET
@@ -314,14 +359,28 @@ def wp_json_posts():
     event = make_event(ip, "rest_api_probe", "/wp-json/wp/v2/posts")
     publish_event(event)
     fake_posts = [
-        {"id": 1, "title": {"rendered": "Hello World"}, "slug": "hello-world", "status": "publish",
-         "date": "2024-01-15T10:00:00", "excerpt": {"rendered": "Welcome to WordPress. This is your first post."},
-         "link": f"{WP_SITE_URL}/hello-world/"},
-        {"id": 2, "title": {"rendered": "Sample Page"}, "slug": "sample-page", "status": "publish",
-         "date": "2024-01-16T08:30:00", "excerpt": {"rendered": "This is a sample page."},
-         "link": f"{WP_SITE_URL}/sample-page/"},
+        {
+            "id": 1,
+            "title": {"rendered": "Hello World"},
+            "slug": "hello-world",
+            "status": "publish",
+            "date": "2024-01-15T10:00:00",
+            "excerpt": {"rendered": "Welcome to WordPress. This is your first post."},
+            "link": f"{WP_SITE_URL}/hello-world/",
+        },
+        {
+            "id": 2,
+            "title": {"rendered": "Sample Page"},
+            "slug": "sample-page",
+            "status": "publish",
+            "date": "2024-01-16T08:30:00",
+            "excerpt": {"rendered": "This is a sample page."},
+            "link": f"{WP_SITE_URL}/sample-page/",
+        },
     ]
-    resp = make_wp_response(json.dumps(fake_posts, indent=2), 200, "application/json; charset=UTF-8")
+    resp = make_wp_response(
+        json.dumps(fake_posts, indent=2), 200, "application/json; charset=UTF-8"
+    )
     resp.headers["X-WP-Total"] = "2"
     resp.headers["X-WP-TotalPages"] = "1"
     return resp
@@ -333,10 +392,22 @@ def wp_json_users():
     event = make_event(ip, "rest_api_probe", "/wp-json/wp/v2/users")
     publish_event(event)
     fake_users = [
-        {"id": 1, "name": "admin", "slug": "admin", "avatar_urls": {"48": f"{WP_SITE_URL}/wp-content/uploads/avatars/1-48.jpg"}},
-        {"id": 2, "name": "editor", "slug": "editor", "avatar_urls": {"48": f"{WP_SITE_URL}/wp-content/uploads/avatars/2-48.jpg"}},
+        {
+            "id": 1,
+            "name": "admin",
+            "slug": "admin",
+            "avatar_urls": {"48": f"{WP_SITE_URL}/wp-content/uploads/avatars/1-48.jpg"},
+        },
+        {
+            "id": 2,
+            "name": "editor",
+            "slug": "editor",
+            "avatar_urls": {"48": f"{WP_SITE_URL}/wp-content/uploads/avatars/2-48.jpg"},
+        },
     ]
-    resp = make_wp_response(json.dumps(fake_users, indent=2), 200, "application/json; charset=UTF-8")
+    resp = make_wp_response(
+        json.dumps(fake_users, indent=2), 200, "application/json; charset=UTF-8"
+    )
     resp.headers["X-WP-Total"] = "2"
     resp.headers["X-WP-TotalPages"] = "1"
     return resp
@@ -478,6 +549,7 @@ def wp_trackback():
 
 # --- Decoy files ---
 
+
 @app.route("/wp-config.php.bak", methods=["GET"])
 def fake_config_bak():
     ip = request.remote_addr or "0.0.0.0"
@@ -514,7 +586,11 @@ def fake_config_tilde():
     event["data"]["file_accessed"] = "wp-config.php~"
     event["data"]["canary_key"] = CANARY_KEY
     publish_event(event)
-    return make_wp_response(f"<?php\ndefine('DB_PASSWORD', '{CANARY_KEY}');\n?>", 200, "text/plain; charset=UTF-8")
+    return make_wp_response(
+        f"<?php\ndefine('DB_PASSWORD', '{CANARY_KEY}');\n?>",
+        200,
+        "text/plain; charset=UTF-8",
+    )
 
 
 @app.route("/wp-config.php.save", methods=["GET"])
@@ -524,7 +600,11 @@ def fake_config_save():
     event["data"]["file_accessed"] = "wp-config.php.save"
     event["data"]["canary_key"] = CANARY_KEY
     publish_event(event)
-    return make_wp_response(f"<?php\ndefine('DB_PASSWORD', '{CANARY_KEY}');\n?>", 200, "text/plain; charset=UTF-8")
+    return make_wp_response(
+        f"<?php\ndefine('DB_PASSWORD', '{CANARY_KEY}');\n?>",
+        200,
+        "text/plain; charset=UTF-8",
+    )
 
 
 @app.route("/.env", methods=["GET"])
@@ -570,11 +650,14 @@ def fake_git_config():
 
 # --- Legacy routes preserved ---
 
+
 @app.route("/xmlrpc.php", methods=["POST"])
 def xmlrpc():
     ip = request.remote_addr or "0.0.0.0"
     body = request.get_data(as_text=True)
-    event = make_event(ip, "xmlrpc_scan", "/xmlrpc.php", "POST", {"body_length": len(body)})
+    event = make_event(
+        ip, "xmlrpc_scan", "/xmlrpc.php", "POST", {"body_length": len(body)}
+    )
     publish_event(event)
     xml = "<?xml version='1.0'?><methodResponse><params><param><value><struct><member><name>faultCode</name><value><int>403</int></value></member></struct></value></param></params></methodResponse>"
     resp = make_wp_response(xml, 403, "text/xml; charset=UTF-8")
@@ -584,7 +667,9 @@ def xmlrpc():
 @app.route("/wp-admin/admin-ajax.php", methods=["GET", "POST"])
 def admin_ajax():
     ip = request.remote_addr or "0.0.0.0"
-    event = make_event(ip, "admin_ajax_probe", "/wp-admin/admin-ajax.php", request.method)
+    event = make_event(
+        ip, "admin_ajax_probe", "/wp-admin/admin-ajax.php", request.method
+    )
     publish_event(event)
     resp = make_wp_response("0", 200, "text/html; charset=UTF-8")
     return resp
@@ -592,11 +677,27 @@ def admin_ajax():
 
 # --- Scan decoys ---
 
-COMMON_SCAN_PATHS = ["/phpmyadmin/", "/phpmyadmin", "/admin/", "/admin",
-                     "/backup/", "/backup", "/test/", "/test",
-                     "/mysql/", "/mysql", "/phpMyAdmin/", "/phpMyAdmin",
-                     "/manager/", "/manager", "/administrator/", "/administrator",
-                     "/login/", "/login", "/wp-admin/css/"]
+COMMON_SCAN_PATHS = [
+    "/phpmyadmin/",
+    "/phpmyadmin",
+    "/admin/",
+    "/admin",
+    "/backup/",
+    "/backup",
+    "/test/",
+    "/test",
+    "/mysql/",
+    "/mysql",
+    "/phpMyAdmin/",
+    "/phpMyAdmin",
+    "/manager/",
+    "/manager",
+    "/administrator/",
+    "/administrator",
+    "/login/",
+    "/login",
+    "/wp-admin/css/",
+]
 
 
 @app.route("/phpmyadmin/", methods=["GET"])
@@ -638,7 +739,11 @@ def scan_decoys(path="/phpmyadmin/"):
 <a href="db_dump.sql">db_dump.sql</a>               2024-06-15 03:00  12M
 </pre><hr>"""
         return make_wp_response(body, 200, "text/html; charset=UTF-8")
-    if "admin" in actual_path.lower() or "manage" in actual_path.lower() or "administrator" in actual_path.lower():
+    if (
+        "admin" in actual_path.lower()
+        or "manage" in actual_path.lower()
+        or "administrator" in actual_path.lower()
+    ):
         body = """<!DOCTYPE html>
 <html><head><title>Login</title></head>
 <body><form method="post"><input name="user"><input name="pass" type="password"><input type="submit"></form></body></html>"""
@@ -647,6 +752,7 @@ def scan_decoys(path="/phpmyadmin/"):
 
 
 # --- Catch-all for wp-content subpaths (simulate real WP) ---
+
 
 @app.route("/wp-content/", methods=["GET"])
 @app.route("/wp-content", methods=["GET"])
@@ -682,6 +788,7 @@ def wp_content_files(subpath):
 
 # --- Error handlers ---
 
+
 @app.errorhandler(404)
 def not_found(e):
     ip = request.remote_addr or "0.0.0.0"
@@ -707,22 +814,51 @@ def log_all_requests():
 
     # Skip routes that have their own logging to avoid double logging
     skip_logging = [
-        "/", "/wp-login.php", "/wp-admin/", "/wp-admin",
-        "/xmlrpc.php", "/wp-admin/admin-ajax.php",
-        "/wp-config.php.bak", "/wp-config.php~", "/wp-config.php.save",
-        "/.env", "/.git/config",
-        "/robots.txt", "/readme.html", "/sitemap.xml",
-        "/wp-json/wp/v2/posts", "/wp-json/wp/v2/users",
-        "/wp-cron.php", "/wp-links-opml.php", "/wp-trackback.php",
-        "/wp-includes/", "/wp-includes",
-        "/wp-content/plugins/", "/wp-content/plugins",
-        "/wp-content/themes/", "/wp-content/themes",
-        "/wp-content/uploads/2024/01/", "/wp-content/uploads/2024/01",
-        "/wp-content/", "/wp-content",
-        "/phpmyadmin/", "/phpmyadmin", "/admin/", "/admin",
-        "/backup/", "/backup", "/test/", "/test",
-        "/mysql/", "/mysql", "/phpMyAdmin/", "/phpMyAdmin",
-        "/manager/", "/manager", "/administrator/", "/administrator",
+        "/",
+        "/wp-login.php",
+        "/wp-admin/",
+        "/wp-admin",
+        "/xmlrpc.php",
+        "/wp-admin/admin-ajax.php",
+        "/wp-config.php.bak",
+        "/wp-config.php~",
+        "/wp-config.php.save",
+        "/.env",
+        "/.git/config",
+        "/robots.txt",
+        "/readme.html",
+        "/sitemap.xml",
+        "/wp-json/wp/v2/posts",
+        "/wp-json/wp/v2/users",
+        "/wp-cron.php",
+        "/wp-links-opml.php",
+        "/wp-trackback.php",
+        "/wp-includes/",
+        "/wp-includes",
+        "/wp-content/plugins/",
+        "/wp-content/plugins",
+        "/wp-content/themes/",
+        "/wp-content/themes",
+        "/wp-content/uploads/2024/01/",
+        "/wp-content/uploads/2024/01",
+        "/wp-content/",
+        "/wp-content",
+        "/phpmyadmin/",
+        "/phpmyadmin",
+        "/admin/",
+        "/admin",
+        "/backup/",
+        "/backup",
+        "/test/",
+        "/test",
+        "/mysql/",
+        "/mysql",
+        "/phpMyAdmin/",
+        "/phpMyAdmin",
+        "/manager/",
+        "/manager",
+        "/administrator/",
+        "/administrator",
     ]
 
     if path in skip_logging or path.startswith("/wp-content/"):

@@ -17,15 +17,13 @@ import secrets
 import string
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from deception.core.base import EnvironmentGenerator
 from deception.core.config import DeceptionConfig
 from deception.core.types import (
     DeceptionEnvironment,
     EnterpriseNetwork,
-    EnvironmentConfig,
-    EnvironmentContext,
     FakeDirectory,
     FakeFile,
     FakeFilesystem,
@@ -36,111 +34,517 @@ from deception.core.types import (
 RANDOM_SEED_CHARS = string.ascii_letters + string.digits
 
 ENTERPRISE_NAMES: List[str] = [
-    "Nexus Technologies", "Atlas Innovations", "Vertex Solutions", "Cascade Dynamics",
-    "Horizon Systems", "Quantum Enterprises", "Phoenix Global", "Meridian Technologies",
-    "Apex Digital", "Stratus Networks", "Titan Industries", "Onyx Corp",
-    "Pinnacle Solutions", "Summit Technologies", "Crestview Systems", "Pioneer Digital",
-    "Fusion Dynamics", "Vanguard Technologies", "Corebridge Solutions", "Nova Enterprises",
-    "Element Systems", "Prism Global", "Zenith Technologies", "Trailblazer Innovations",
-    "Catalyst Corp", "Dynamo Technologies", "Forge Digital", "Helix Systems",
-    "Infinity Networks", "Junction Technologies", "Kinetic Solutions", "Legacy Systems",
-    "Matrix Global", "Nimbus Technologies", "Orion Digital", "Pulse Systems",
-    "Radiant Technologies", "Sentinel Corp", "Trinity Solutions", "Unity Technologies",
-    "Velocity Global", "Wavelength Systems", "Synergy Digital", "Brickstone Technologies",
-    "Clearview Systems", "Deepfield Networks", "Edgewise Technologies", "Fieldstone Corp",
-    "Grayscale Systems", "Highmark Technologies", "Ironclad Digital", "Jade Systems",
-    "Keypoint Technologies", "Lighthouse Solutions", "Momentum Global",
-    "Northpeak Systems", "Onyx Innovations", "Palisade Technologies", "Ridgeview Digital",
-    "Silverline Networks", "Trestle Corp", "Umbra Technologies", "Vale Systems",
+    "Nexus Technologies",
+    "Atlas Innovations",
+    "Vertex Solutions",
+    "Cascade Dynamics",
+    "Horizon Systems",
+    "Quantum Enterprises",
+    "Phoenix Global",
+    "Meridian Technologies",
+    "Apex Digital",
+    "Stratus Networks",
+    "Titan Industries",
+    "Onyx Corp",
+    "Pinnacle Solutions",
+    "Summit Technologies",
+    "Crestview Systems",
+    "Pioneer Digital",
+    "Fusion Dynamics",
+    "Vanguard Technologies",
+    "Corebridge Solutions",
+    "Nova Enterprises",
+    "Element Systems",
+    "Prism Global",
+    "Zenith Technologies",
+    "Trailblazer Innovations",
+    "Catalyst Corp",
+    "Dynamo Technologies",
+    "Forge Digital",
+    "Helix Systems",
+    "Infinity Networks",
+    "Junction Technologies",
+    "Kinetic Solutions",
+    "Legacy Systems",
+    "Matrix Global",
+    "Nimbus Technologies",
+    "Orion Digital",
+    "Pulse Systems",
+    "Radiant Technologies",
+    "Sentinel Corp",
+    "Trinity Solutions",
+    "Unity Technologies",
+    "Velocity Global",
+    "Wavelength Systems",
+    "Synergy Digital",
+    "Brickstone Technologies",
+    "Clearview Systems",
+    "Deepfield Networks",
+    "Edgewise Technologies",
+    "Fieldstone Corp",
+    "Grayscale Systems",
+    "Highmark Technologies",
+    "Ironclad Digital",
+    "Jade Systems",
+    "Keypoint Technologies",
+    "Lighthouse Solutions",
+    "Momentum Global",
+    "Northpeak Systems",
+    "Onyx Innovations",
+    "Palisade Technologies",
+    "Ridgeview Digital",
+    "Silverline Networks",
+    "Trestle Corp",
+    "Umbra Technologies",
+    "Vale Systems",
 ]
 
 FIRST_NAMES: List[str] = [
-    "James", "Mary", "Robert", "Patricia", "John", "Jennifer", "Michael", "Linda",
-    "David", "Elizabeth", "William", "Barbara", "Richard", "Susan", "Joseph", "Jessica",
-    "Thomas", "Sarah", "Christopher", "Karen", "Charles", "Lisa", "Daniel", "Nancy",
-    "Matthew", "Betty", "Anthony", "Margaret", "Mark", "Sandra", "Donald", "Ashley",
-    "Steven", "Dorothy", "Andrew", "Kimberly", "Paul", "Emily", "Joshua", "Donna",
-    "Kenneth", "Michelle", "Kevin", "Carol", "Brian", "Amanda", "George", "Melissa",
-    "Timothy", "Deborah", "Ronald", "Stephanie", "Jason", "Rebecca", "Jeffrey", "Sharon",
-    "Ryan", "Laura", "Jacob", "Cynthia", "Gary", "Kathleen", "Nicholas", "Amy",
-    "Eric", "Angela", "Jonathan", "Shirley", "Stephen", "Anna", "Larry", "Brenda",
-    "Justin", "Pamela", "Scott", "Emma", "Brandon", "Nicole", "Benjamin", "Helen",
-    "Samuel", "Samantha", "Raymond", "Katherine", "Gregory", "Christine", "Frank", "Debra",
-    "Alexander", "Rachel", "Patrick", "Carolyn", "Jack", "Janet", "Dennis", "Catherine",
-    "Jerry", "Maria", "Tyler", "Heather", "Aaron", "Diane", "Jose", "Ruth",
-    "Nathan", "Julie", "Henry", "Olivia", "Douglas", "Joyce", "Peter", "Virginia",
-    "Adam", "Victoria", "Zachary", "Kelly", "Walter", "Lauren", "Kyle", "Judith",
-    "Carl", "Evelyn", "Willie", "Megan", "Jeremy", "Cheryl", "Harold", "Andrea",
-    "Keith", "Hannah", "Roger", "Martha", "Arthur", "Jacqueline", "Gerald", "Frances",
-    "Lawrence", "Gloria", "Albert", "Ann", "Shawn", "Teresa", "Joe", "Kathryn",
-    "Christian", "Janice", "Austin", "Jean", "Ethan", "Alice", "Sean", "Madison",
-    "Elijah", "Doris", "Alan", "Abigail", "Logan", "Julia", "Wayne", "Ruby",
+    "James",
+    "Mary",
+    "Robert",
+    "Patricia",
+    "John",
+    "Jennifer",
+    "Michael",
+    "Linda",
+    "David",
+    "Elizabeth",
+    "William",
+    "Barbara",
+    "Richard",
+    "Susan",
+    "Joseph",
+    "Jessica",
+    "Thomas",
+    "Sarah",
+    "Christopher",
+    "Karen",
+    "Charles",
+    "Lisa",
+    "Daniel",
+    "Nancy",
+    "Matthew",
+    "Betty",
+    "Anthony",
+    "Margaret",
+    "Mark",
+    "Sandra",
+    "Donald",
+    "Ashley",
+    "Steven",
+    "Dorothy",
+    "Andrew",
+    "Kimberly",
+    "Paul",
+    "Emily",
+    "Joshua",
+    "Donna",
+    "Kenneth",
+    "Michelle",
+    "Kevin",
+    "Carol",
+    "Brian",
+    "Amanda",
+    "George",
+    "Melissa",
+    "Timothy",
+    "Deborah",
+    "Ronald",
+    "Stephanie",
+    "Jason",
+    "Rebecca",
+    "Jeffrey",
+    "Sharon",
+    "Ryan",
+    "Laura",
+    "Jacob",
+    "Cynthia",
+    "Gary",
+    "Kathleen",
+    "Nicholas",
+    "Amy",
+    "Eric",
+    "Angela",
+    "Jonathan",
+    "Shirley",
+    "Stephen",
+    "Anna",
+    "Larry",
+    "Brenda",
+    "Justin",
+    "Pamela",
+    "Scott",
+    "Emma",
+    "Brandon",
+    "Nicole",
+    "Benjamin",
+    "Helen",
+    "Samuel",
+    "Samantha",
+    "Raymond",
+    "Katherine",
+    "Gregory",
+    "Christine",
+    "Frank",
+    "Debra",
+    "Alexander",
+    "Rachel",
+    "Patrick",
+    "Carolyn",
+    "Jack",
+    "Janet",
+    "Dennis",
+    "Catherine",
+    "Jerry",
+    "Maria",
+    "Tyler",
+    "Heather",
+    "Aaron",
+    "Diane",
+    "Jose",
+    "Ruth",
+    "Nathan",
+    "Julie",
+    "Henry",
+    "Olivia",
+    "Douglas",
+    "Joyce",
+    "Peter",
+    "Virginia",
+    "Adam",
+    "Victoria",
+    "Zachary",
+    "Kelly",
+    "Walter",
+    "Lauren",
+    "Kyle",
+    "Judith",
+    "Carl",
+    "Evelyn",
+    "Willie",
+    "Megan",
+    "Jeremy",
+    "Cheryl",
+    "Harold",
+    "Andrea",
+    "Keith",
+    "Hannah",
+    "Roger",
+    "Martha",
+    "Arthur",
+    "Jacqueline",
+    "Gerald",
+    "Frances",
+    "Lawrence",
+    "Gloria",
+    "Albert",
+    "Ann",
+    "Shawn",
+    "Teresa",
+    "Joe",
+    "Kathryn",
+    "Christian",
+    "Janice",
+    "Austin",
+    "Jean",
+    "Ethan",
+    "Alice",
+    "Sean",
+    "Madison",
+    "Elijah",
+    "Doris",
+    "Alan",
+    "Abigail",
+    "Logan",
+    "Julia",
+    "Wayne",
+    "Ruby",
 ]
 
 LAST_NAMES: List[str] = [
-    "Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis",
-    "Rodriguez", "Martinez", "Hernandez", "Lopez", "Gonzalez", "Wilson", "Anderson",
-    "Thomas", "Taylor", "Moore", "Jackson", "Martin", "Lee", "Perez", "Thompson",
-    "White", "Harris", "Sanchez", "Clark", "Ramirez", "Lewis", "Robinson", "Walker",
-    "Young", "Allen", "King", "Wright", "Scott", "Torres", "Nguyen", "Hill",
-    "Flores", "Green", "Adams", "Nelson", "Baker", "Hall", "Rivera", "Campbell",
-    "Mitchell", "Carter", "Roberts", "Gomez", "Phillips", "Evans", "Turner", "Diaz",
-    "Parker", "Cruz", "Edwards", "Collins", "Reyes", "Stewart", "Morris", "Morales",
-    "Murphy", "Cook", "Rogers", "Gutierrez", "Ortiz", "Morgan", "Cooper", "Peterson",
-    "Bailey", "Reed", "Kelly", "Howard", "Ramos", "Kim", "Cox", "Ward",
-    "Richardson", "Watson", "Brooks", "Chavez", "Wood", "James", "Bennett", "Gray",
-    "Mendoza", "Ruiz", "Hughes", "Price", "Alvarez", "Castillo", "Sanders", "Patel",
-    "Myers", "Long", "Ross", "Foster", "Jimenez", "Powell", "Jenkins", "Perry",
-    "Russell", "Sullivan", "Bell", "Coleman", "Butler", "Henderson", "Barnes", "Coleman",
-    "Gonzales", "Fisher", "Simmons", "Romero", "Jordan", "Patterson", "Alexander", "Hamilton",
-    "Graham", "Reynolds", "Griffin", "Wallace", "Moreno", "West", "Cole", "Hayes",
-    "Bryant", "Herrera", "Gibson", "Ellis", "Tran", "Medina", "Aguilar", "Stevens",
-    "Murray", "Ford", "Castro", "Marshall", "Owens", "Harrison", "Fernandez", "Mcdonald",
-    "Woods", "Washington", "Kennedy", "Vasquez", "Freeman", "Dominguez", "Huff", "Burns",
-    "Holloway", "Browning", "Webster", "Holland", "Barrett", "Gregory", "Cross", "Fox",
+    "Smith",
+    "Johnson",
+    "Williams",
+    "Brown",
+    "Jones",
+    "Garcia",
+    "Miller",
+    "Davis",
+    "Rodriguez",
+    "Martinez",
+    "Hernandez",
+    "Lopez",
+    "Gonzalez",
+    "Wilson",
+    "Anderson",
+    "Thomas",
+    "Taylor",
+    "Moore",
+    "Jackson",
+    "Martin",
+    "Lee",
+    "Perez",
+    "Thompson",
+    "White",
+    "Harris",
+    "Sanchez",
+    "Clark",
+    "Ramirez",
+    "Lewis",
+    "Robinson",
+    "Walker",
+    "Young",
+    "Allen",
+    "King",
+    "Wright",
+    "Scott",
+    "Torres",
+    "Nguyen",
+    "Hill",
+    "Flores",
+    "Green",
+    "Adams",
+    "Nelson",
+    "Baker",
+    "Hall",
+    "Rivera",
+    "Campbell",
+    "Mitchell",
+    "Carter",
+    "Roberts",
+    "Gomez",
+    "Phillips",
+    "Evans",
+    "Turner",
+    "Diaz",
+    "Parker",
+    "Cruz",
+    "Edwards",
+    "Collins",
+    "Reyes",
+    "Stewart",
+    "Morris",
+    "Morales",
+    "Murphy",
+    "Cook",
+    "Rogers",
+    "Gutierrez",
+    "Ortiz",
+    "Morgan",
+    "Cooper",
+    "Peterson",
+    "Bailey",
+    "Reed",
+    "Kelly",
+    "Howard",
+    "Ramos",
+    "Kim",
+    "Cox",
+    "Ward",
+    "Richardson",
+    "Watson",
+    "Brooks",
+    "Chavez",
+    "Wood",
+    "James",
+    "Bennett",
+    "Gray",
+    "Mendoza",
+    "Ruiz",
+    "Hughes",
+    "Price",
+    "Alvarez",
+    "Castillo",
+    "Sanders",
+    "Patel",
+    "Myers",
+    "Long",
+    "Ross",
+    "Foster",
+    "Jimenez",
+    "Powell",
+    "Jenkins",
+    "Perry",
+    "Russell",
+    "Sullivan",
+    "Bell",
+    "Coleman",
+    "Butler",
+    "Henderson",
+    "Barnes",
+    "Coleman",
+    "Gonzales",
+    "Fisher",
+    "Simmons",
+    "Romero",
+    "Jordan",
+    "Patterson",
+    "Alexander",
+    "Hamilton",
+    "Graham",
+    "Reynolds",
+    "Griffin",
+    "Wallace",
+    "Moreno",
+    "West",
+    "Cole",
+    "Hayes",
+    "Bryant",
+    "Herrera",
+    "Gibson",
+    "Ellis",
+    "Tran",
+    "Medina",
+    "Aguilar",
+    "Stevens",
+    "Murray",
+    "Ford",
+    "Castro",
+    "Marshall",
+    "Owens",
+    "Harrison",
+    "Fernandez",
+    "Mcdonald",
+    "Woods",
+    "Washington",
+    "Kennedy",
+    "Vasquez",
+    "Freeman",
+    "Dominguez",
+    "Huff",
+    "Burns",
+    "Holloway",
+    "Browning",
+    "Webster",
+    "Holland",
+    "Barrett",
+    "Gregory",
+    "Cross",
+    "Fox",
 ]
 
 JOB_TITLES: List[str] = [
-    "Software Engineer", "Senior Software Engineer", "Staff Engineer", "Principal Engineer",
-    "DevOps Engineer", "Senior DevOps Engineer", "Site Reliability Engineer",
-    "Cloud Architect", "Infrastructure Engineer", "Platform Engineer",
-    "Database Administrator", "Senior DBA", "Data Engineer", "Data Scientist",
-    "Machine Learning Engineer", "Security Engineer", "Security Analyst",
-    "SOC Analyst", "Penetration Tester", "Security Architect",
-    "Network Engineer", "Senior Network Engineer", "Network Architect",
-    "Systems Administrator", "Senior SysAdmin", "Linux Administrator",
-    "Product Manager", "Senior PM", "Product Owner", "Technical PM",
-    "Engineering Manager", "Tech Lead", "VP of Engineering", "CTO",
-    "CEO", "CFO", "COO", "CIO", "CISO",
-    "HR Manager", "HR Coordinator", "Recruiter",
-    "Marketing Manager", "Marketing Analyst", "Growth Lead",
-    "Sales Engineer", "Account Executive", "Sales Director",
-    "Business Analyst", "Project Manager", "Scrum Master",
-    "QA Engineer", "SDET", "Test Automation Engineer",
-    "Frontend Engineer", "Backend Engineer", "Full Stack Engineer",
-    "Mobile Engineer", "UX Designer", "UI Designer",
-    "Technical Writer", "Solutions Architect", "Support Engineer",
-    "Compliance Officer", "Legal Counsel", "Finance Manager",
-    "Operations Manager", "Supply Chain Analyst", "Research Scientist",
+    "Software Engineer",
+    "Senior Software Engineer",
+    "Staff Engineer",
+    "Principal Engineer",
+    "DevOps Engineer",
+    "Senior DevOps Engineer",
+    "Site Reliability Engineer",
+    "Cloud Architect",
+    "Infrastructure Engineer",
+    "Platform Engineer",
+    "Database Administrator",
+    "Senior DBA",
+    "Data Engineer",
+    "Data Scientist",
+    "Machine Learning Engineer",
+    "Security Engineer",
+    "Security Analyst",
+    "SOC Analyst",
+    "Penetration Tester",
+    "Security Architect",
+    "Network Engineer",
+    "Senior Network Engineer",
+    "Network Architect",
+    "Systems Administrator",
+    "Senior SysAdmin",
+    "Linux Administrator",
+    "Product Manager",
+    "Senior PM",
+    "Product Owner",
+    "Technical PM",
+    "Engineering Manager",
+    "Tech Lead",
+    "VP of Engineering",
+    "CTO",
+    "CEO",
+    "CFO",
+    "COO",
+    "CIO",
+    "CISO",
+    "HR Manager",
+    "HR Coordinator",
+    "Recruiter",
+    "Marketing Manager",
+    "Marketing Analyst",
+    "Growth Lead",
+    "Sales Engineer",
+    "Account Executive",
+    "Sales Director",
+    "Business Analyst",
+    "Project Manager",
+    "Scrum Master",
+    "QA Engineer",
+    "SDET",
+    "Test Automation Engineer",
+    "Frontend Engineer",
+    "Backend Engineer",
+    "Full Stack Engineer",
+    "Mobile Engineer",
+    "UX Designer",
+    "UI Designer",
+    "Technical Writer",
+    "Solutions Architect",
+    "Support Engineer",
+    "Compliance Officer",
+    "Legal Counsel",
+    "Finance Manager",
+    "Operations Manager",
+    "Supply Chain Analyst",
+    "Research Scientist",
 ]
 
 DEPARTMENTS: List[str] = [
-    "Engineering", "Infrastructure", "Security", "Data", "Product",
-    "Design", "Marketing", "Sales", "HR", "Finance", "Legal",
-    "Operations", "Executive", "Support", "Research",
+    "Engineering",
+    "Infrastructure",
+    "Security",
+    "Data",
+    "Product",
+    "Design",
+    "Marketing",
+    "Sales",
+    "HR",
+    "Finance",
+    "Legal",
+    "Operations",
+    "Executive",
+    "Support",
+    "Research",
 ]
 
 NETWORK_SEGMENTS: List[str] = [
-    "DMZ", "Internal", "Management", "Database", "Development",
-    "Staging", "Production", "VPN", "Kubernetes", "Monitoring",
-    "Storage", "CI/CD", "Corporate", "Guest", "IoT",
+    "DMZ",
+    "Internal",
+    "Management",
+    "Database",
+    "Development",
+    "Staging",
+    "Production",
+    "VPN",
+    "Kubernetes",
+    "Monitoring",
+    "Storage",
+    "CI/CD",
+    "Corporate",
+    "Guest",
+    "IoT",
 ]
 
 OS_IMAGES: List[str] = [
-    "Ubuntu 22.04.3 LTS", "Ubuntu 20.04.6 LTS", "Debian 12 (Bookworm)",
-    "Debian 11 (Bullseye)", "CentOS Stream 9", "RHEL 9.3",
-    "RHEL 8.9", "Alpine Linux 3.18", "Windows Server 2022",
-    "Windows Server 2019", "Fedora 38", "Rocky Linux 9.3",
+    "Ubuntu 22.04.3 LTS",
+    "Ubuntu 20.04.6 LTS",
+    "Debian 12 (Bookworm)",
+    "Debian 11 (Bullseye)",
+    "CentOS Stream 9",
+    "RHEL 9.3",
+    "RHEL 8.9",
+    "Alpine Linux 3.18",
+    "Windows Server 2022",
+    "Windows Server 2019",
+    "Fedora 38",
+    "Rocky Linux 9.3",
 ]
 
 SERVICES: List[Dict[str, Any]] = [
@@ -254,11 +658,11 @@ def _generate_certificate_pem(hostname: str, rng: random.Random) -> str:
         f"            Public Key Algorithm: rsaEncryption\n"
         f"                Public-Key: (2048 bit)\n"
         f"-----BEGIN CERTIFICATE-----\n"
-        + "\n".join(cert_lines) +
-        "\n-----END CERTIFICATE-----\n"
-        f"-----BEGIN RSA PRIVATE KEY-----\n"
-        + "\n".join(key_lines) +
-        "\n-----END RSA PRIVATE KEY-----\n"
+        + "\n".join(cert_lines)
+        + "\n-----END CERTIFICATE-----\n"
+        "-----BEGIN RSA PRIVATE KEY-----\n"
+        + "\n".join(key_lines)
+        + "\n-----END RSA PRIVATE KEY-----\n"
     )
 
 
@@ -284,12 +688,14 @@ def _random_ip(rng: random.Random, subnet: str) -> str:
 
 
 def _pick_cmd(rng: random.Random) -> str:
-    return rng.choice([
-        '["node", "server.js"]',
-        '["python", "app.py"]',
-        '"./app"',
-        '["java", "-jar", "app.jar"]',
-    ])
+    return rng.choice(
+        [
+            '["node", "server.js"]',
+            '["python", "app.py"]',
+            '"./app"',
+            '["java", "-jar", "app.jar"]',
+        ]
+    )
 
 
 class DynamicEnvironmentGenerator(EnvironmentGenerator):
@@ -315,7 +721,9 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
             return self._environments[env_id]
 
         rng = random.Random(session_id)
-        self._logger.info("Generating environment", extra={"session_id": session_id, "env_id": env_id})
+        self._logger.info(
+            "Generating environment", extra={"session_id": session_id, "env_id": env_id}
+        )
 
         enterprise_name: str = (
             self.config.enterprise_name
@@ -331,7 +739,9 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
             domain = f"{domain_slug}.local"
 
         hostname = f"{slug.split('-')[0]}-node"
-        internal_ip = f"10.{rng.randint(0, 255)}.{rng.randint(0, 255)}.{rng.randint(2, 254)}"
+        internal_ip = (
+            f"10.{rng.randint(0, 255)}.{rng.randint(0, 255)}.{rng.randint(2, 254)}"
+        )
         external_ip = f"{rng.randint(1, 223)}.{rng.randint(0, 255)}.{rng.randint(0, 255)}.{rng.randint(2, 254)}"
 
         emp_count = rng.randint(20, 80)
@@ -352,7 +762,9 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                 "internal_ip": internal_ip,
                 "external_ip": external_ip,
                 "users": employees,
-                "services": [s.copy() for s in rng.sample(SERVICES, rng.randint(5, 15))],
+                "services": [
+                    s.copy() for s in rng.sample(SERVICES, rng.randint(5, 15))
+                ],
                 "network": {
                     "subnets": network.get("subnets", []),
                     "hosts": network.get("hosts", []),
@@ -369,7 +781,9 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                 },
                 "cloud": {
                     "provider": "aws",
-                    "region": rng.choice(["us-east-1", "us-west-2", "eu-west-1", "ap-southeast-2"]),
+                    "region": rng.choice(
+                        ["us-east-1", "us-west-2", "eu-west-1", "ap-southeast-2"]
+                    ),
                     "metadata_ip": "169.254.169.254",
                 },
                 "git": {
@@ -393,13 +807,18 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
 
         self._environments[env_id] = env
         self._filesystems[env_id] = filesystem
-        self._logger.info("Environment generated", extra={"env_id": env_id, "employees": len(employees)})
+        self._logger.info(
+            "Environment generated",
+            extra={"env_id": env_id, "employees": len(employees)},
+        )
         return env
 
     async def rotate(self, env_id: str) -> Optional[DeceptionEnvironment]:
         existing = self._environments.get(env_id)
         if not existing:
-            self._logger.warning("Rotate called for unknown env", extra={"env_id": env_id})
+            self._logger.warning(
+                "Rotate called for unknown env", extra={"env_id": env_id}
+            )
             return None
         session_id = existing.get("session_id", env_id)
         new_seed = f"{session_id}-rotated-{uuid.uuid4().hex[:8]}"
@@ -416,7 +835,9 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
 
     # ── Employee generation ────────────────────────────────────────
 
-    def _generate_employees(self, count: int, rng: random.Random) -> List[Dict[str, Any]]:
+    def _generate_employees(
+        self, count: int, rng: random.Random
+    ) -> List[Dict[str, Any]]:
         employees: List[Dict[str, Any]] = []
         now = datetime.now(timezone.utc)
 
@@ -429,7 +850,9 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
             first_lower = first.lower()
             last_lower = last.lower()
 
-            username_pattern = rng.choice(["first.last", "flastname", "firstl", "f.last"])
+            username_pattern = rng.choice(
+                ["first.last", "flastname", "firstl", "f.last"]
+            )
             if username_pattern == "first.last":
                 username = f"{first_lower}.{last_lower}"
             elif username_pattern == "flastname":
@@ -459,10 +882,16 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
             login_days_ago = rng.randint(0, 30)
             login_hour = rng.randint(6, 22)
             login_minute = rng.randint(0, 59)
-            last_login = (now - timedelta(days=login_days_ago)).replace(
-                hour=login_hour, minute=login_minute, second=rng.randint(0, 59),
-                microsecond=0
-            ).isoformat()
+            last_login = (
+                (now - timedelta(days=login_days_ago))
+                .replace(
+                    hour=login_hour,
+                    minute=login_minute,
+                    second=rng.randint(0, 59),
+                    microsecond=0,
+                )
+                .isoformat()
+            )
 
             employee: Dict[str, Any] = {
                 "id": i + 1,
@@ -517,7 +946,6 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
         }
 
         dirs: List[FakeDirectory] = []
-        now = datetime.now(timezone.utc)
 
         # /home — one directory per employee
         home_dirs: List[FakeDirectory] = []
@@ -527,119 +955,206 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
             subdirs: List[FakeDirectory] = []
 
             # bash_history
-            cmds = rng.sample([
-                "ls -la", "cd /var/log", "grep -i error syslog",
-                "ps auxf", "netstat -tulpn", "curl -s http://localhost:9200",
-                "docker ps", "kubectl get pods -A", "systemctl status nginx",
-                "vim /etc/nginx/nginx.conf", "tail -f /var/log/nginx/access.log",
-                "df -h", "free -m", "top", "cat /etc/passwd",
-                "ssh -i ~/.ssh/id_rsa user@10.0.1.50", "scp backup.sql user@10.0.1.50:/backup/",
-                "git status", "git log --oneline -10", "git push origin main",
-                "npm install", "pip install", "yarn build",
-                "./deploy.sh", "ansible-playbook site.yml", "terraform plan",
-                "sudo -s", "apt update", "systemctl restart docker",
-            ], rng.randint(8, 25))
+            cmds = rng.sample(
+                [
+                    "ls -la",
+                    "cd /var/log",
+                    "grep -i error syslog",
+                    "ps auxf",
+                    "netstat -tulpn",
+                    "curl -s http://localhost:9200",
+                    "docker ps",
+                    "kubectl get pods -A",
+                    "systemctl status nginx",
+                    "vim /etc/nginx/nginx.conf",
+                    "tail -f /var/log/nginx/access.log",
+                    "df -h",
+                    "free -m",
+                    "top",
+                    "cat /etc/passwd",
+                    "ssh -i ~/.ssh/id_rsa user@10.0.1.50",
+                    "scp backup.sql user@10.0.1.50:/backup/",
+                    "git status",
+                    "git log --oneline -10",
+                    "git push origin main",
+                    "npm install",
+                    "pip install",
+                    "yarn build",
+                    "./deploy.sh",
+                    "ansible-playbook site.yml",
+                    "terraform plan",
+                    "sudo -s",
+                    "apt update",
+                    "systemctl restart docker",
+                ],
+                rng.randint(8, 25),
+            )
             history_content = "\n".join(f"  {i+1}  {cmd}" for i, cmd in enumerate(cmds))
-            home_files.append(FakeFile(
-                name=".bash_history",
-                path=f"/home/{uname}/.bash_history",
-                owner=uname, group=uname, permissions="600",
-                size=len(history_content), created=_random_timestamp(rng, 90),
-                modified=_random_timestamp(rng, 30),
-                content_type="text/plain", content=history_content,
-                is_hidden=True, is_encrypted=False, metadata={},
-            ))
+            home_files.append(
+                FakeFile(
+                    name=".bash_history",
+                    path=f"/home/{uname}/.bash_history",
+                    owner=uname,
+                    group=uname,
+                    permissions="600",
+                    size=len(history_content),
+                    created=_random_timestamp(rng, 90),
+                    modified=_random_timestamp(rng, 30),
+                    content_type="text/plain",
+                    content=history_content,
+                    is_hidden=True,
+                    is_encrypted=False,
+                    metadata={},
+                )
+            )
 
             # .bashrc
             bashrc = (
-                f"# ~/.bashrc: executed by bash(1) for non-login shells.\n"
-                f"export PS1='\\[\\033[01;32m\\]\\u@\\h\\[\\033[00m\\]:\\[\\033[01;34m\\]\\w\\[\\033[00m\\]\\$ '\n"
-                f"export EDITOR=vim\n"
-                f"export PATH=$PATH:~/.local/bin:/usr/local/sbin:/usr/local/bin\n"
-                f"alias ll='ls -alF'\n"
-                f"alias la='ls -A'\n"
-                f"alias l='ls -CF'\n"
-                f"alias gs='git status'\n"
-                f"alias gp='git push'\n"
-                f"alias k='kubectl'\n"
-                f"alias d='docker'\n"
-                f"[ -f ~/.fzf.bash ] && source ~/.fzf.bash\n"
+                "# ~/.bashrc: executed by bash(1) for non-login shells.\n"
+                "export PS1='\\[\\033[01;32m\\]\\u@\\h\\[\\033[00m\\]:\\[\\033[01;34m\\]\\w\\[\\033[00m\\]\\$ '\n"
+                "export EDITOR=vim\n"
+                "export PATH=$PATH:~/.local/bin:/usr/local/sbin:/usr/local/bin\n"
+                "alias ll='ls -alF'\n"
+                "alias la='ls -A'\n"
+                "alias l='ls -CF'\n"
+                "alias gs='git status'\n"
+                "alias gp='git push'\n"
+                "alias k='kubectl'\n"
+                "alias d='docker'\n"
+                "[ -f ~/.fzf.bash ] && source ~/.fzf.bash\n"
             )
-            home_files.append(FakeFile(
-                name=".bashrc", path=f"/home/{uname}/.bashrc",
-                owner=uname, group=uname, permissions="644",
-                size=len(bashrc), created=_random_timestamp(rng, 180),
-                modified=_random_timestamp(rng, 30),
-                content_type="text/plain", content=bashrc,
-                is_hidden=True, is_encrypted=False, metadata={},
-            ))
+            home_files.append(
+                FakeFile(
+                    name=".bashrc",
+                    path=f"/home/{uname}/.bashrc",
+                    owner=uname,
+                    group=uname,
+                    permissions="644",
+                    size=len(bashrc),
+                    created=_random_timestamp(rng, 180),
+                    modified=_random_timestamp(rng, 30),
+                    content_type="text/plain",
+                    content=bashrc,
+                    is_hidden=True,
+                    is_encrypted=False,
+                    metadata={},
+                )
+            )
 
             # .profile
             profile = (
-                f"# ~/.profile: executed by the command interpreter for login shells.\n"
-                f"umask 022\n"
-                f"if [ -n \"$BASH_VERSION\" ]; then\n"
-                f"    if [ -f \"$HOME/.bashrc\" ]; then\n"
-                f"        . \"$HOME/.bashrc\"\n"
-                f"    fi\n"
-                f"fi\n"
+                "# ~/.profile: executed by the command interpreter for login shells.\n"
+                "umask 022\n"
+                'if [ -n "$BASH_VERSION" ]; then\n'
+                '    if [ -f "$HOME/.bashrc" ]; then\n'
+                '        . "$HOME/.bashrc"\n'
+                "    fi\n"
+                "fi\n"
             )
-            home_files.append(FakeFile(
-                name=".profile", path=f"/home/{uname}/.profile",
-                owner=uname, group=uname, permissions="644",
-                size=len(profile), created=_random_timestamp(rng, 365),
-                modified=_random_timestamp(rng, 60),
-                content_type="text/plain", content=profile,
-                is_hidden=True, is_encrypted=False, metadata={},
-            ))
+            home_files.append(
+                FakeFile(
+                    name=".profile",
+                    path=f"/home/{uname}/.profile",
+                    owner=uname,
+                    group=uname,
+                    permissions="644",
+                    size=len(profile),
+                    created=_random_timestamp(rng, 365),
+                    modified=_random_timestamp(rng, 60),
+                    content_type="text/plain",
+                    content=profile,
+                    is_hidden=True,
+                    is_encrypted=False,
+                    metadata={},
+                )
+            )
 
             # .ssh directory
             ssh_dir: FakeDirectory = {
-                "name": ".ssh", "path": f"/home/{uname}/.ssh",
-                "owner": uname, "group": uname, "permissions": "700",
+                "name": ".ssh",
+                "path": f"/home/{uname}/.ssh",
+                "owner": uname,
+                "group": uname,
+                "permissions": "700",
                 "created": _random_timestamp(rng, 180),
                 "modified": _random_timestamp(rng, 30),
-                "children": [], "files": [],
+                "children": [],
+                "files": [],
             }
-            ssh_dir["files"].append(FakeFile(
-                name="id_rsa", path=f"/home/{uname}/.ssh/id_rsa",
-                owner=uname, group=uname, permissions="600",
-                size=1024, created=_random_timestamp(rng, 180),
-                modified=_random_timestamp(rng, 30),
-                content_type="application/pem-key", content=emp.get("ssh_private_key", ""),
-                is_hidden=True, is_encrypted=False, metadata={},
-            ))
-            ssh_dir["files"].append(FakeFile(
-                name="id_rsa.pub", path=f"/home/{uname}/.ssh/id_rsa.pub",
-                owner=uname, group=uname, permissions="644",
-                size=512, created=_random_timestamp(rng, 180),
-                modified=_random_timestamp(rng, 30),
-                content_type="text/plain", content=emp.get("ssh_public_key", ""),
-                is_hidden=True, is_encrypted=False, metadata={},
-            ))
-            ssh_dir["files"].append(FakeFile(
-                name="authorized_keys", path=f"/home/{uname}/.ssh/authorized_keys",
-                owner=uname, group=uname, permissions="600",
-                size=512, created=_random_timestamp(rng, 90),
-                modified=_random_timestamp(rng, 15),
-                content_type="text/plain", content=emp.get("ssh_public_key", ""),
-                is_hidden=True, is_encrypted=False, metadata={},
-            ))
-            ssh_dir["files"].append(FakeFile(
-                name="config", path=f"/home/{uname}/.ssh/config",
-                owner=uname, group=uname, permissions="644",
-                size=256, created=_random_timestamp(rng, 120),
-                modified=_random_timestamp(rng, 45),
-                content_type="text/plain",
-                content=(
-                    f"Host *.{domain}\n"
-                    f"    StrictHostKeyChecking no\n"
-                    f"    UserKnownHostsFile /dev/null\n"
-                    f"    IdentityFile ~/.ssh/id_rsa\n"
-                    f"    ForwardAgent yes\n"
-                ),
-                is_hidden=True, is_encrypted=False, metadata={},
-            ))
+            ssh_dir["files"].append(
+                FakeFile(
+                    name="id_rsa",
+                    path=f"/home/{uname}/.ssh/id_rsa",
+                    owner=uname,
+                    group=uname,
+                    permissions="600",
+                    size=1024,
+                    created=_random_timestamp(rng, 180),
+                    modified=_random_timestamp(rng, 30),
+                    content_type="application/pem-key",
+                    content=emp.get("ssh_private_key", ""),
+                    is_hidden=True,
+                    is_encrypted=False,
+                    metadata={},
+                )
+            )
+            ssh_dir["files"].append(
+                FakeFile(
+                    name="id_rsa.pub",
+                    path=f"/home/{uname}/.ssh/id_rsa.pub",
+                    owner=uname,
+                    group=uname,
+                    permissions="644",
+                    size=512,
+                    created=_random_timestamp(rng, 180),
+                    modified=_random_timestamp(rng, 30),
+                    content_type="text/plain",
+                    content=emp.get("ssh_public_key", ""),
+                    is_hidden=True,
+                    is_encrypted=False,
+                    metadata={},
+                )
+            )
+            ssh_dir["files"].append(
+                FakeFile(
+                    name="authorized_keys",
+                    path=f"/home/{uname}/.ssh/authorized_keys",
+                    owner=uname,
+                    group=uname,
+                    permissions="600",
+                    size=512,
+                    created=_random_timestamp(rng, 90),
+                    modified=_random_timestamp(rng, 15),
+                    content_type="text/plain",
+                    content=emp.get("ssh_public_key", ""),
+                    is_hidden=True,
+                    is_encrypted=False,
+                    metadata={},
+                )
+            )
+            ssh_dir["files"].append(
+                FakeFile(
+                    name="config",
+                    path=f"/home/{uname}/.ssh/config",
+                    owner=uname,
+                    group=uname,
+                    permissions="644",
+                    size=256,
+                    created=_random_timestamp(rng, 120),
+                    modified=_random_timestamp(rng, 45),
+                    content_type="text/plain",
+                    content=(
+                        f"Host *.{domain}\n"
+                        f"    StrictHostKeyChecking no\n"
+                        f"    UserKnownHostsFile /dev/null\n"
+                        f"    IdentityFile ~/.ssh/id_rsa\n"
+                        f"    ForwardAgent yes\n"
+                    ),
+                    is_hidden=True,
+                    is_encrypted=False,
+                    metadata={},
+                )
+            )
             subdirs.append(ssh_dir)
 
             # .aws if rng
@@ -651,23 +1166,38 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                     f"region = {rng.choice(['us-east-1', 'us-west-2', 'eu-west-1'])}\n"
                 )
                 aws_dir: FakeDirectory = {
-                    "name": ".aws", "path": f"/home/{uname}/.aws",
-                    "owner": uname, "group": uname, "permissions": "700",
+                    "name": ".aws",
+                    "path": f"/home/{uname}/.aws",
+                    "owner": uname,
+                    "group": uname,
+                    "permissions": "700",
                     "created": _random_timestamp(rng, 90),
                     "modified": _random_timestamp(rng, 15),
-                    "children": [], "files": [
+                    "children": [],
+                    "files": [
                         FakeFile(
-                            name="credentials", path=f"/home/{uname}/.aws/credentials",
-                            owner=uname, group=uname, permissions="600",
-                            size=len(aws_creds), created=_random_timestamp(rng, 90),
+                            name="credentials",
+                            path=f"/home/{uname}/.aws/credentials",
+                            owner=uname,
+                            group=uname,
+                            permissions="600",
+                            size=len(aws_creds),
+                            created=_random_timestamp(rng, 90),
                             modified=_random_timestamp(rng, 15),
-                            content_type="text/plain", content=aws_creds,
-                            is_hidden=True, is_encrypted=False, metadata={},
+                            content_type="text/plain",
+                            content=aws_creds,
+                            is_hidden=True,
+                            is_encrypted=False,
+                            metadata={},
                         ),
                         FakeFile(
-                            name="config", path=f"/home/{uname}/.aws/config",
-                            owner=uname, group=uname, permissions="644",
-                            size=120, created=_random_timestamp(rng, 90),
+                            name="config",
+                            path=f"/home/{uname}/.aws/config",
+                            owner=uname,
+                            group=uname,
+                            permissions="644",
+                            size=120,
+                            created=_random_timestamp(rng, 90),
                             modified=_random_timestamp(rng, 15),
                             content_type="text/plain",
                             content=(
@@ -675,7 +1205,9 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                                 f"region = {rng.choice(['us-east-1', 'us-west-2', 'eu-west-1'])}\n"
                                 f"output = json\n"
                             ),
-                            is_hidden=True, is_encrypted=False, metadata={},
+                            is_hidden=True,
+                            is_encrypted=False,
+                            metadata={},
                         ),
                     ],
                 }
@@ -705,18 +1237,29 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                     f"    client-key-data: {base64.b64encode(os.urandom(64)).decode()}\n"
                 )
                 kube_dir: FakeDirectory = {
-                    "name": ".kube", "path": f"/home/{uname}/.kube",
-                    "owner": uname, "group": uname, "permissions": "700",
+                    "name": ".kube",
+                    "path": f"/home/{uname}/.kube",
+                    "owner": uname,
+                    "group": uname,
+                    "permissions": "700",
                     "created": _random_timestamp(rng, 60),
                     "modified": _random_timestamp(rng, 10),
-                    "children": [], "files": [
+                    "children": [],
+                    "files": [
                         FakeFile(
-                            name="config", path=f"/home/{uname}/.kube/config",
-                            owner=uname, group=uname, permissions="600",
-                            size=len(kubeconfig), created=_random_timestamp(rng, 60),
+                            name="config",
+                            path=f"/home/{uname}/.kube/config",
+                            owner=uname,
+                            group=uname,
+                            permissions="600",
+                            size=len(kubeconfig),
+                            created=_random_timestamp(rng, 60),
                             modified=_random_timestamp(rng, 10),
-                            content_type="text/yaml", content=kubeconfig,
-                            is_hidden=True, is_encrypted=False, metadata={},
+                            content_type="text/yaml",
+                            content=kubeconfig,
+                            is_hidden=True,
+                            is_encrypted=False,
+                            metadata={},
                         ),
                     ],
                 }
@@ -737,36 +1280,54 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                 f"[pull]\n"
                 f"    rebase = false\n"
             )
-            home_files.append(FakeFile(
-                name=".gitconfig", path=f"/home/{uname}/.gitconfig",
-                owner=uname, group=uname, permissions="644",
-                size=len(gitconfig), created=_random_timestamp(rng, 120),
-                modified=_random_timestamp(rng, 20),
-                content_type="text/plain", content=gitconfig,
-                is_hidden=True, is_encrypted=False, metadata={},
-            ))
+            home_files.append(
+                FakeFile(
+                    name=".gitconfig",
+                    path=f"/home/{uname}/.gitconfig",
+                    owner=uname,
+                    group=uname,
+                    permissions="644",
+                    size=len(gitconfig),
+                    created=_random_timestamp(rng, 120),
+                    modified=_random_timestamp(rng, 20),
+                    content_type="text/plain",
+                    content=gitconfig,
+                    is_hidden=True,
+                    is_encrypted=False,
+                    metadata={},
+                )
+            )
 
             # .vimrc
             vimrc = (
-                f"set nocompatible\n"
-                f"syntax on\n"
-                f"set number\n"
-                f"set tabstop=4\n"
-                f"set shiftwidth=4\n"
-                f"set expandtab\n"
-                f"set hlsearch\n"
-                f"set incsearch\n"
-                f"filetype plugin indent on\n"
-                f"colorscheme desert\n"
+                "set nocompatible\n"
+                "syntax on\n"
+                "set number\n"
+                "set tabstop=4\n"
+                "set shiftwidth=4\n"
+                "set expandtab\n"
+                "set hlsearch\n"
+                "set incsearch\n"
+                "filetype plugin indent on\n"
+                "colorscheme desert\n"
             )
-            home_files.append(FakeFile(
-                name=".vimrc", path=f"/home/{uname}/.vimrc",
-                owner=uname, group=uname, permissions="644",
-                size=len(vimrc), created=_random_timestamp(rng, 200),
-                modified=_random_timestamp(rng, 50),
-                content_type="text/plain", content=vimrc,
-                is_hidden=True, is_encrypted=False, metadata={},
-            ))
+            home_files.append(
+                FakeFile(
+                    name=".vimrc",
+                    path=f"/home/{uname}/.vimrc",
+                    owner=uname,
+                    group=uname,
+                    permissions="644",
+                    size=len(vimrc),
+                    created=_random_timestamp(rng, 200),
+                    modified=_random_timestamp(rng, 50),
+                    content_type="text/plain",
+                    content=vimrc,
+                    is_hidden=True,
+                    is_encrypted=False,
+                    metadata={},
+                )
+            )
 
             # .npmrc
             npmrc = (
@@ -774,46 +1335,76 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                 f"registry=https://registry.npmjs.org/\n"
                 f"always-auth=true\n"
             )
-            home_files.append(FakeFile(
-                name=".npmrc", path=f"/home/{uname}/.npmrc",
-                owner=uname, group=uname, permissions="644",
-                size=len(npmrc), created=_random_timestamp(rng, 60),
-                modified=_random_timestamp(rng, 10),
-                content_type="text/plain", content=npmrc,
-                is_hidden=True, is_encrypted=False, metadata={},
-            ))
+            home_files.append(
+                FakeFile(
+                    name=".npmrc",
+                    path=f"/home/{uname}/.npmrc",
+                    owner=uname,
+                    group=uname,
+                    permissions="644",
+                    size=len(npmrc),
+                    created=_random_timestamp(rng, 60),
+                    modified=_random_timestamp(rng, 10),
+                    content_type="text/plain",
+                    content=npmrc,
+                    is_hidden=True,
+                    is_encrypted=False,
+                    metadata={},
+                )
+            )
 
             home_dir: FakeDirectory = {
-                "name": uname, "path": f"/home/{uname}",
-                "owner": uname, "group": uname, "permissions": "755",
+                "name": uname,
+                "path": f"/home/{uname}",
+                "owner": uname,
+                "group": uname,
+                "permissions": "755",
                 "created": _random_timestamp(rng, 365),
                 "modified": _random_timestamp(rng, 1),
-                "children": subdirs, "files": home_files,
+                "children": subdirs,
+                "files": home_files,
             }
             home_dirs.append(home_dir)
 
-        dirs.append({
-            "name": "home", "path": "/home",
-            "owner": "root", "group": "root", "permissions": "755",
-            "created": _random_timestamp(rng, 365),
-            "modified": _random_timestamp(rng, 1),
-            "children": home_dirs, "files": [],
-        })
+        dirs.append(
+            {
+                "name": "home",
+                "path": "/home",
+                "owner": "root",
+                "group": "root",
+                "permissions": "755",
+                "created": _random_timestamp(rng, 365),
+                "modified": _random_timestamp(rng, 1),
+                "children": home_dirs,
+                "files": [],
+            }
+        )
 
         # /etc
         etc_files: List[FakeFile] = [
             FakeFile(
-                name="hostname", path="/etc/hostname",
-                owner="root", group="root", permissions="644",
-                size=len(hostname), created=_random_timestamp(rng, 365),
+                name="hostname",
+                path="/etc/hostname",
+                owner="root",
+                group="root",
+                permissions="644",
+                size=len(hostname),
+                created=_random_timestamp(rng, 365),
                 modified=_random_timestamp(rng, 30),
-                content_type="text/plain", content=hostname + "\n",
-                is_hidden=False, is_encrypted=False, metadata={},
+                content_type="text/plain",
+                content=hostname + "\n",
+                is_hidden=False,
+                is_encrypted=False,
+                metadata={},
             ),
             FakeFile(
-                name="hosts", path="/etc/hosts",
-                owner="root", group="root", permissions="644",
-                size=400, created=_random_timestamp(rng, 365),
+                name="hosts",
+                path="/etc/hosts",
+                owner="root",
+                group="root",
+                permissions="644",
+                size=400,
+                created=_random_timestamp(rng, 365),
                 modified=_random_timestamp(rng, 30),
                 content_type="text/plain",
                 content=(
@@ -827,56 +1418,90 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                     f"10.0.4.10  nas.{domain} nas\n"
                     f"\n::1 localhost ip6-localhost ip6-loopback\n"
                 ),
-                is_hidden=False, is_encrypted=False, metadata={},
+                is_hidden=False,
+                is_encrypted=False,
+                metadata={},
             ),
             FakeFile(
-                name="resolv.conf", path="/etc/resolv.conf",
-                owner="root", group="root", permissions="644",
-                size=120, created=_random_timestamp(rng, 365),
+                name="resolv.conf",
+                path="/etc/resolv.conf",
+                owner="root",
+                group="root",
+                permissions="644",
+                size=120,
+                created=_random_timestamp(rng, 365),
                 modified=_random_timestamp(rng, 30),
                 content_type="text/plain",
                 content=f"search {domain}\nnameserver 10.0.1.10\nnameserver 8.8.8.8\n",
-                is_hidden=False, is_encrypted=False, metadata={},
+                is_hidden=False,
+                is_encrypted=False,
+                metadata={},
             ),
             FakeFile(
-                name="passwd", path="/etc/passwd",
-                owner="root", group="root", permissions="644",
-                size=2000, created=_random_timestamp(rng, 365),
+                name="passwd",
+                path="/etc/passwd",
+                owner="root",
+                group="root",
+                permissions="644",
+                size=2000,
+                created=_random_timestamp(rng, 365),
                 modified=_random_timestamp(rng, 1),
                 content_type="text/plain",
                 content="\n".join(
                     f"{e['username']}:x:{e['uid']}:{e['gid']}:{e['first_name']} {e['last_name']},,,:{e['home']}:{e['shell']}"
                     for e in employees
-                ) + "\nroot:x:0:0:root:/root:/bin/bash\n",
-                is_hidden=False, is_encrypted=False, metadata={},
+                )
+                + "\nroot:x:0:0:root:/root:/bin/bash\n",
+                is_hidden=False,
+                is_encrypted=False,
+                metadata={},
             ),
             FakeFile(
-                name="shadow", path="/etc/shadow",
-                owner="root", group="shadow", permissions="640",
-                size=2500, created=_random_timestamp(rng, 365),
+                name="shadow",
+                path="/etc/shadow",
+                owner="root",
+                group="shadow",
+                permissions="640",
+                size=2500,
+                created=_random_timestamp(rng, 365),
                 modified=_random_timestamp(rng, 1),
                 content_type="text/plain",
                 content="\n".join(
                     f"{e['username']}:{e['password_hash']}:{rng.randint(19000, 19800)}:0:99999:7:::"
                     for e in employees
-                ) + "\nroot:" + _sha512_crypt(secrets.token_urlsafe(16)) + f":{rng.randint(19000, 19800)}:0:99999:7:::\n",
-                is_hidden=False, is_encrypted=False, metadata={},
+                )
+                + "\nroot:"
+                + _sha512_crypt(secrets.token_urlsafe(16))
+                + f":{rng.randint(19000, 19800)}:0:99999:7:::\n",
+                is_hidden=False,
+                is_encrypted=False,
+                metadata={},
             ),
         ]
         etc_subdirs: List[FakeDirectory] = [
             {
-                "name": "nginx", "path": "/etc/nginx",
-                "owner": "root", "group": "root", "permissions": "755",
+                "name": "nginx",
+                "path": "/etc/nginx",
+                "owner": "root",
+                "group": "root",
+                "permissions": "755",
                 "created": _random_timestamp(rng, 300),
                 "modified": _random_timestamp(rng, 15),
-                "children": [], "files": [
+                "children": [],
+                "files": [
                     {
-                        "name": "nginx.conf", "path": "/etc/nginx/nginx.conf",
-                        "owner": "root", "group": "root", "permissions": "644",
-                        "size": 800, "created": _random_timestamp(rng, 300),
+                        "name": "nginx.conf",
+                        "path": "/etc/nginx/nginx.conf",
+                        "owner": "root",
+                        "group": "root",
+                        "permissions": "644",
+                        "size": 800,
+                        "created": _random_timestamp(rng, 300),
                         "modified": _random_timestamp(rng, 15),
                         "content_type": "text/plain",
-                        "is_hidden": False, "is_encrypted": False, "metadata": {},
+                        "is_hidden": False,
+                        "is_encrypted": False,
+                        "metadata": {},
                         "content": (
                             f"user www-data;\nworker_processes auto;\n"
                             f"pid /run/nginx.pid;\n"
@@ -896,279 +1521,420 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                 ],
             },
             {
-                "name": "ssh", "path": "/etc/ssh",
-                "owner": "root", "group": "root", "permissions": "755",
+                "name": "ssh",
+                "path": "/etc/ssh",
+                "owner": "root",
+                "group": "root",
+                "permissions": "755",
                 "created": _random_timestamp(rng, 365),
                 "modified": _random_timestamp(rng, 30),
-                "children": [], "files": [
+                "children": [],
+                "files": [
                     {
-                        "name": "sshd_config", "path": "/etc/ssh/sshd_config",
-                        "owner": "root", "group": "root", "permissions": "644",
-                        "size": 600, "created": _random_timestamp(rng, 365),
+                        "name": "sshd_config",
+                        "path": "/etc/ssh/sshd_config",
+                        "owner": "root",
+                        "group": "root",
+                        "permissions": "644",
+                        "size": 600,
+                        "created": _random_timestamp(rng, 365),
                         "modified": _random_timestamp(rng, 30),
                         "content_type": "text/plain",
-                        "is_hidden": False, "is_encrypted": False, "metadata": {},
+                        "is_hidden": False,
+                        "is_encrypted": False,
+                        "metadata": {},
                         "content": (
-                            f"Port 22\nProtocol 2\n"
-                            f"HostKey /etc/ssh/ssh_host_rsa_key\n"
-                            f"HostKey /etc/ssh/ssh_host_ed25519_key\n"
-                            f"PermitRootLogin prohibit-password\n"
-                            f"PubkeyAuthentication yes\n"
-                            f"PasswordAuthentication yes\n"
-                            f"ChallengeResponseAuthentication no\n"
-                            f"UsePAM yes\n"
-                            f"X11Forwarding yes\n"
-                            f"PrintMotd no\n"
-                            f"AcceptEnv LANG LC_*\n"
-                            f"Subsystem sftp /usr/lib/openssh/sftp-server\n"
+                            "Port 22\nProtocol 2\n"
+                            "HostKey /etc/ssh/ssh_host_rsa_key\n"
+                            "HostKey /etc/ssh/ssh_host_ed25519_key\n"
+                            "PermitRootLogin prohibit-password\n"
+                            "PubkeyAuthentication yes\n"
+                            "PasswordAuthentication yes\n"
+                            "ChallengeResponseAuthentication no\n"
+                            "UsePAM yes\n"
+                            "X11Forwarding yes\n"
+                            "PrintMotd no\n"
+                            "AcceptEnv LANG LC_*\n"
+                            "Subsystem sftp /usr/lib/openssh/sftp-server\n"
                         ),
                     },
                 ],
             },
         ]
-        dirs.append({
-            "name": "etc", "path": "/etc",
-            "owner": "root", "group": "root", "permissions": "755",
-            "created": _random_timestamp(rng, 365),
-            "modified": _random_timestamp(rng, 1),
-            "children": etc_subdirs, "files": etc_files,
-        })
+        dirs.append(
+            {
+                "name": "etc",
+                "path": "/etc",
+                "owner": "root",
+                "group": "root",
+                "permissions": "755",
+                "created": _random_timestamp(rng, 365),
+                "modified": _random_timestamp(rng, 1),
+                "children": etc_subdirs,
+                "files": etc_files,
+            }
+        )
 
         # /var/log
         log_files: List[FakeFile] = [
             FakeFile(
-                name="syslog", path="/var/log/syslog",
-                owner="root", group="adm", permissions="640",
-                size=rng.randint(50000, 500000), created=_random_timestamp(rng, 30),
+                name="syslog",
+                path="/var/log/syslog",
+                owner="root",
+                group="adm",
+                permissions="640",
+                size=rng.randint(50000, 500000),
+                created=_random_timestamp(rng, 30),
                 modified=_random_timestamp(rng, 0),
                 content_type="text/plain",
                 content=self._generate_syslog(rng, domain),
-                is_hidden=False, is_encrypted=False, metadata={},
+                is_hidden=False,
+                is_encrypted=False,
+                metadata={},
             ),
             FakeFile(
-                name="auth.log", path="/var/log/auth.log",
-                owner="root", group="adm", permissions="640",
-                size=rng.randint(20000, 200000), created=_random_timestamp(rng, 30),
+                name="auth.log",
+                path="/var/log/auth.log",
+                owner="root",
+                group="adm",
+                permissions="640",
+                size=rng.randint(20000, 200000),
+                created=_random_timestamp(rng, 30),
                 modified=_random_timestamp(rng, 0),
                 content_type="text/plain",
                 content=self._generate_auth_log(rng, employees),
-                is_hidden=False, is_encrypted=False, metadata={},
+                is_hidden=False,
+                is_encrypted=False,
+                metadata={},
             ),
             FakeFile(
-                name="dmesg", path="/var/log/dmesg",
-                owner="root", group="adm", permissions="640",
-                size=rng.randint(10000, 80000), created=_random_timestamp(rng, 7),
+                name="dmesg",
+                path="/var/log/dmesg",
+                owner="root",
+                group="adm",
+                permissions="640",
+                size=rng.randint(10000, 80000),
+                created=_random_timestamp(rng, 7),
                 modified=_random_timestamp(rng, 0),
                 content_type="text/plain",
                 content=self._generate_dmesg(rng),
-                is_hidden=False, is_encrypted=False, metadata={},
+                is_hidden=False,
+                is_encrypted=False,
+                metadata={},
             ),
             FakeFile(
-                name="kern.log", path="/var/log/kern.log",
-                owner="root", group="adm", permissions="640",
-                size=rng.randint(30000, 300000), created=_random_timestamp(rng, 14),
+                name="kern.log",
+                path="/var/log/kern.log",
+                owner="root",
+                group="adm",
+                permissions="640",
+                size=rng.randint(30000, 300000),
+                created=_random_timestamp(rng, 14),
                 modified=_random_timestamp(rng, 0),
                 content_type="text/plain",
                 content=f"[{_random_timestamp(rng, 14)}] kernel: [123456.789] EXT4-fs (sda1): mounted filesystem\n"
-                        f"[{_random_timestamp(rng, 14)}] kernel: [123457.001] IPv6: ADDRCONF(NETDEV_CHANGE): eth0: link becomes ready\n",
-                is_hidden=False, is_encrypted=False, metadata={},
+                f"[{_random_timestamp(rng, 14)}] kernel: [123457.001] IPv6: ADDRCONF(NETDEV_CHANGE): eth0: link becomes ready\n",
+                is_hidden=False,
+                is_encrypted=False,
+                metadata={},
             ),
         ]
         log_subdirs: List[FakeDirectory] = [
             {
-                "name": "nginx", "path": "/var/log/nginx",
-                "owner": "www-data", "group": "adm", "permissions": "750",
+                "name": "nginx",
+                "path": "/var/log/nginx",
+                "owner": "www-data",
+                "group": "adm",
+                "permissions": "750",
                 "created": _random_timestamp(rng, 180),
                 "modified": _random_timestamp(rng, 0),
-                "children": [], "files": [
+                "children": [],
+                "files": [
                     {
-                        "name": "access.log", "path": "/var/log/nginx/access.log",
-                        "owner": "www-data", "group": "adm", "permissions": "640",
-                        "size": rng.randint(50000, 500000), "created": _random_timestamp(rng, 14),
+                        "name": "access.log",
+                        "path": "/var/log/nginx/access.log",
+                        "owner": "www-data",
+                        "group": "adm",
+                        "permissions": "640",
+                        "size": rng.randint(50000, 500000),
+                        "created": _random_timestamp(rng, 14),
                         "modified": _random_timestamp(rng, 0),
                         "content_type": "text/plain",
-                        "is_hidden": False, "is_encrypted": False, "metadata": {},
+                        "is_hidden": False,
+                        "is_encrypted": False,
+                        "metadata": {},
                         "content": self._generate_nginx_log(rng, domain),
                     },
                     {
-                        "name": "error.log", "path": "/var/log/nginx/error.log",
-                        "owner": "www-data", "group": "adm", "permissions": "640",
-                        "size": rng.randint(5000, 50000), "created": _random_timestamp(rng, 14),
+                        "name": "error.log",
+                        "path": "/var/log/nginx/error.log",
+                        "owner": "www-data",
+                        "group": "adm",
+                        "permissions": "640",
+                        "size": rng.randint(5000, 50000),
+                        "created": _random_timestamp(rng, 14),
                         "modified": _random_timestamp(rng, 0),
                         "content_type": "text/plain",
-                        "is_hidden": False, "is_encrypted": False, "metadata": {},
+                        "is_hidden": False,
+                        "is_encrypted": False,
+                        "metadata": {},
                         "content": self._generate_nginx_error_log(rng),
                     },
                 ],
             },
         ]
-        dirs.append({
-            "name": "log", "path": "/var/log",
-            "owner": "root", "group": "root", "permissions": "755",
-            "created": _random_timestamp(rng, 365),
-            "modified": _random_timestamp(rng, 1),
-            "children": log_subdirs, "files": log_files,
-        })
+        dirs.append(
+            {
+                "name": "log",
+                "path": "/var/log",
+                "owner": "root",
+                "group": "root",
+                "permissions": "755",
+                "created": _random_timestamp(rng, 365),
+                "modified": _random_timestamp(rng, 1),
+                "children": log_subdirs,
+                "files": log_files,
+            }
+        )
 
         # /var/www
-        dirs.append({
-            "name": "www", "path": "/var/www",
-            "owner": "www-data", "group": "www-data", "permissions": "755",
-            "created": _random_timestamp(rng, 300),
-            "modified": _random_timestamp(rng, 30),
-            "children": [
-                {
-                    "name": "html", "path": "/var/www/html",
-                    "owner": "www-data", "group": "www-data", "permissions": "755",
-                    "created": _random_timestamp(rng, 300),
-                    "modified": _random_timestamp(rng, 15),
-                    "children": [], "files": [
-                        {
-                            "name": "index.html", "path": "/var/www/html/index.html",
-                            "owner": "www-data", "group": "www-data", "permissions": "644",
-                            "size": 400, "created": _random_timestamp(rng, 200),
-                            "modified": _random_timestamp(rng, 15),
-                            "content_type": "text/html",
-                            "is_hidden": False, "is_encrypted": False, "metadata": {},
-                            "content": (
-                                f"<!DOCTYPE html><html><head><title>{domain_slug}</title></head>"
-                                f"<body><h1>Welcome to {domain_slug}</h1>"
-                                f"<p>Internal enterprise portal</p></body></html>\n"
-                            ),
-                        },
-                    ],
-                },
-            ],
-            "files": [],
-        })
+        dirs.append(
+            {
+                "name": "www",
+                "path": "/var/www",
+                "owner": "www-data",
+                "group": "www-data",
+                "permissions": "755",
+                "created": _random_timestamp(rng, 300),
+                "modified": _random_timestamp(rng, 30),
+                "children": [
+                    {
+                        "name": "html",
+                        "path": "/var/www/html",
+                        "owner": "www-data",
+                        "group": "www-data",
+                        "permissions": "755",
+                        "created": _random_timestamp(rng, 300),
+                        "modified": _random_timestamp(rng, 15),
+                        "children": [],
+                        "files": [
+                            {
+                                "name": "index.html",
+                                "path": "/var/www/html/index.html",
+                                "owner": "www-data",
+                                "group": "www-data",
+                                "permissions": "644",
+                                "size": 400,
+                                "created": _random_timestamp(rng, 200),
+                                "modified": _random_timestamp(rng, 15),
+                                "content_type": "text/html",
+                                "is_hidden": False,
+                                "is_encrypted": False,
+                                "metadata": {},
+                                "content": (
+                                    f"<!DOCTYPE html><html><head><title>{domain_slug}</title></head>"
+                                    f"<body><h1>Welcome to {domain_slug}</h1>"
+                                    f"<p>Internal enterprise portal</p></body></html>\n"
+                                ),
+                            },
+                        ],
+                    },
+                ],
+                "files": [],
+            }
+        )
 
         # /opt
-        dirs.append({
-            "name": "opt", "path": "/opt",
-            "owner": "root", "group": "root", "permissions": "755",
-            "created": _random_timestamp(rng, 365),
-            "modified": _random_timestamp(rng, 30),
-            "children": [
-                {
-                    "name": "application", "path": "/opt/application",
-                    "owner": "root", "group": "root", "permissions": "755",
-                    "created": _random_timestamp(rng, 180),
-                    "modified": _random_timestamp(rng, 15),
-                    "children": [], "files": [
-                        {
-                            "name": "app.jar", "path": "/opt/application/app.jar",
-                            "owner": "root", "group": "root", "permissions": "644",
-                            "size": rng.randint(50000000, 150000000),
-                            "created": _random_timestamp(rng, 180),
-                            "modified": _random_timestamp(rng, 15),
-                            "content_type": "application/java-archive", "content": "",
-                            "is_hidden": False, "is_encrypted": False, "metadata": {},
-                        },
-                        {
-                            "name": "application.properties", "path": "/opt/application/application.properties",
-                            "owner": "root", "group": "root", "permissions": "644",
-                            "size": 500, "created": _random_timestamp(rng, 180),
-                            "modified": _random_timestamp(rng, 15),
-                            "content_type": "text/plain",
-                            "is_hidden": False, "is_encrypted": False, "metadata": {},
-                            "content": (
-                                f"server.port=8080\n"
-                                f"spring.datasource.url=jdbc:postgresql://db.{domain}:5432/appdb\n"
-                                f"spring.datasource.username=app_user\n"
-                                f"spring.datasource.password={secrets.token_urlsafe(12)}\n"
-                            ),
-                        },
-                    ],
-                },
-                {
-                    "name": "monitoring", "path": "/opt/monitoring",
-                    "owner": "root", "group": "root", "permissions": "755",
-                    "created": _random_timestamp(rng, 120),
-                    "modified": _random_timestamp(rng, 10),
-                    "children": [], "files": [
-                        {
-                            "name": "prometheus.yml", "path": "/opt/monitoring/prometheus.yml",
-                            "owner": "root", "group": "root", "permissions": "644",
-                            "size": 600, "created": _random_timestamp(rng, 120),
-                            "modified": _random_timestamp(rng, 10),
-                            "content_type": "text/yaml",
-                            "is_hidden": False, "is_encrypted": False, "metadata": {},
-                            "content": (
-                                f"global:\n  scrape_interval: 15s\n"
-                                f"scrape_configs:\n"
-                                f"  - job_name: 'node'\n    static_configs:\n"
-                                f"      - targets: ['localhost:9100', '10.0.1.50:9100', '10.0.2.10:9100']\n"
-                            ),
-                        },
-                    ],
-                },
-            ],
-            "files": [],
-        })
+        dirs.append(
+            {
+                "name": "opt",
+                "path": "/opt",
+                "owner": "root",
+                "group": "root",
+                "permissions": "755",
+                "created": _random_timestamp(rng, 365),
+                "modified": _random_timestamp(rng, 30),
+                "children": [
+                    {
+                        "name": "application",
+                        "path": "/opt/application",
+                        "owner": "root",
+                        "group": "root",
+                        "permissions": "755",
+                        "created": _random_timestamp(rng, 180),
+                        "modified": _random_timestamp(rng, 15),
+                        "children": [],
+                        "files": [
+                            {
+                                "name": "app.jar",
+                                "path": "/opt/application/app.jar",
+                                "owner": "root",
+                                "group": "root",
+                                "permissions": "644",
+                                "size": rng.randint(50000000, 150000000),
+                                "created": _random_timestamp(rng, 180),
+                                "modified": _random_timestamp(rng, 15),
+                                "content_type": "application/java-archive",
+                                "content": "",
+                                "is_hidden": False,
+                                "is_encrypted": False,
+                                "metadata": {},
+                            },
+                            {
+                                "name": "application.properties",
+                                "path": "/opt/application/application.properties",
+                                "owner": "root",
+                                "group": "root",
+                                "permissions": "644",
+                                "size": 500,
+                                "created": _random_timestamp(rng, 180),
+                                "modified": _random_timestamp(rng, 15),
+                                "content_type": "text/plain",
+                                "is_hidden": False,
+                                "is_encrypted": False,
+                                "metadata": {},
+                                "content": (
+                                    f"server.port=8080\n"
+                                    f"spring.datasource.url=jdbc:postgresql://db.{domain}:5432/appdb\n"
+                                    f"spring.datasource.username=app_user\n"
+                                    f"spring.datasource.password={secrets.token_urlsafe(12)}\n"
+                                ),
+                            },
+                        ],
+                    },
+                    {
+                        "name": "monitoring",
+                        "path": "/opt/monitoring",
+                        "owner": "root",
+                        "group": "root",
+                        "permissions": "755",
+                        "created": _random_timestamp(rng, 120),
+                        "modified": _random_timestamp(rng, 10),
+                        "children": [],
+                        "files": [
+                            {
+                                "name": "prometheus.yml",
+                                "path": "/opt/monitoring/prometheus.yml",
+                                "owner": "root",
+                                "group": "root",
+                                "permissions": "644",
+                                "size": 600,
+                                "created": _random_timestamp(rng, 120),
+                                "modified": _random_timestamp(rng, 10),
+                                "content_type": "text/yaml",
+                                "is_hidden": False,
+                                "is_encrypted": False,
+                                "metadata": {},
+                                "content": (
+                                    "global:\n  scrape_interval: 15s\n"
+                                    "scrape_configs:\n"
+                                    "  - job_name: 'node'\n    static_configs:\n"
+                                    "      - targets: ['localhost:9100', '10.0.1.50:9100', '10.0.2.10:9100']\n"
+                                ),
+                            },
+                        ],
+                    },
+                ],
+                "files": [],
+            }
+        )
 
         # /data
-        dirs.append({
-            "name": "data", "path": "/data",
-            "owner": "root", "group": "root", "permissions": "755",
-            "created": _random_timestamp(rng, 300),
-            "modified": _random_timestamp(rng, 15),
-            "children": [
-                {
-                    "name": "databases", "path": "/data/databases",
-                    "owner": "postgres", "group": "postgres", "permissions": "750",
-                    "created": _random_timestamp(rng, 300),
-                    "modified": _random_timestamp(rng, 7),
-                    "children": [], "files": [
-                        {
-                            "name": "appdb.sql.gz", "path": "/data/databases/appdb.sql.gz",
-                            "owner": "postgres", "group": "postgres", "permissions": "640",
-                            "size": rng.randint(1000000, 10000000),
-                            "created": _random_timestamp(rng, 7),
-                            "modified": _random_timestamp(rng, 7),
-                            "content_type": "application/gzip", "content": "",
-                            "is_hidden": False, "is_encrypted": False, "metadata": {},
-                        },
-                    ],
-                },
-            ],
-            "files": [],
-        })
+        dirs.append(
+            {
+                "name": "data",
+                "path": "/data",
+                "owner": "root",
+                "group": "root",
+                "permissions": "755",
+                "created": _random_timestamp(rng, 300),
+                "modified": _random_timestamp(rng, 15),
+                "children": [
+                    {
+                        "name": "databases",
+                        "path": "/data/databases",
+                        "owner": "postgres",
+                        "group": "postgres",
+                        "permissions": "750",
+                        "created": _random_timestamp(rng, 300),
+                        "modified": _random_timestamp(rng, 7),
+                        "children": [],
+                        "files": [
+                            {
+                                "name": "appdb.sql.gz",
+                                "path": "/data/databases/appdb.sql.gz",
+                                "owner": "postgres",
+                                "group": "postgres",
+                                "permissions": "640",
+                                "size": rng.randint(1000000, 10000000),
+                                "created": _random_timestamp(rng, 7),
+                                "modified": _random_timestamp(rng, 7),
+                                "content_type": "application/gzip",
+                                "content": "",
+                                "is_hidden": False,
+                                "is_encrypted": False,
+                                "metadata": {},
+                            },
+                        ],
+                    },
+                ],
+                "files": [],
+            }
+        )
 
         # /backup
-        dirs.append({
-            "name": "backup", "path": "/backup",
-            "owner": "root", "group": "root", "permissions": "755",
-            "created": _random_timestamp(rng, 365),
-            "modified": _random_timestamp(rng, 1),
-            "children": [], "files": [
-                {
-                    "name": f"backup-{(datetime.now(timezone.utc) - timedelta(days=rng.randint(0, 7))).strftime('%Y%m%d')}.tar.gz",
-                    "path": f"/backup/backup-{(datetime.now(timezone.utc) - timedelta(days=rng.randint(0, 7))).strftime('%Y%m%d')}.tar.gz",
-                    "owner": "root", "group": "root", "permissions": "600",
-                    "size": rng.randint(50000000, 500000000),
-                    "created": _random_timestamp(rng, 7),
-                    "modified": _random_timestamp(rng, 7),
-                    "content_type": "application/gzip", "content": "",
-                    "is_hidden": False, "is_encrypted": False, "metadata": {},
-                },
-            ],
-        })
+        dirs.append(
+            {
+                "name": "backup",
+                "path": "/backup",
+                "owner": "root",
+                "group": "root",
+                "permissions": "755",
+                "created": _random_timestamp(rng, 365),
+                "modified": _random_timestamp(rng, 1),
+                "children": [],
+                "files": [
+                    {
+                        "name": f"backup-{(datetime.now(timezone.utc) - timedelta(days=rng.randint(0, 7))).strftime('%Y%m%d')}.tar.gz",
+                        "path": f"/backup/backup-{(datetime.now(timezone.utc) - timedelta(days=rng.randint(0, 7))).strftime('%Y%m%d')}.tar.gz",
+                        "owner": "root",
+                        "group": "root",
+                        "permissions": "600",
+                        "size": rng.randint(50000000, 500000000),
+                        "created": _random_timestamp(rng, 7),
+                        "modified": _random_timestamp(rng, 7),
+                        "content_type": "application/gzip",
+                        "content": "",
+                        "is_hidden": False,
+                        "is_encrypted": False,
+                        "metadata": {},
+                    },
+                ],
+            }
+        )
 
         # /docker
         docker_projects = self._generate_docker_projects(rng, domain_slug, domain)
         docker_dir: FakeDirectory = {
-            "name": "docker", "path": "/docker",
-            "owner": "root", "group": "docker", "permissions": "755",
+            "name": "docker",
+            "path": "/docker",
+            "owner": "root",
+            "group": "docker",
+            "permissions": "755",
             "created": _random_timestamp(rng, 180),
             "modified": _random_timestamp(rng, 15),
-            "children": docker_projects, "files": [],
+            "children": docker_projects,
+            "files": [],
         }
         dirs.append(docker_dir)
 
         # /k8s
         k8s_dir: FakeDirectory = {
-            "name": "k8s", "path": "/k8s",
-            "owner": "root", "group": "root", "permissions": "755",
+            "name": "k8s",
+            "path": "/k8s",
+            "owner": "root",
+            "group": "root",
+            "permissions": "755",
             "created": _random_timestamp(rng, 120),
             "modified": _random_timestamp(rng, 7),
             "children": self._generate_k8s_manifests(rng, domain_slug),
@@ -1179,11 +1945,15 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
         # /git
         git_repos = self._generate_git_repos(rng, employees, domain)
         git_dir: FakeDirectory = {
-            "name": "git", "path": "/git",
-            "owner": "root", "group": "root", "permissions": "755",
+            "name": "git",
+            "path": "/git",
+            "owner": "root",
+            "group": "root",
+            "permissions": "755",
             "created": _random_timestamp(rng, 300),
             "modified": _random_timestamp(rng, 30),
-            "children": git_repos, "files": [],
+            "children": git_repos,
+            "files": [],
         }
         dirs.append(git_dir)
 
@@ -1194,38 +1964,57 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
         lines: List[str] = []
         for _ in range(rng.randint(50, 200)):
             ts = _random_timestamp(rng, 14)
-            host = rng.choice([domain, f"mail.{domain}", f"db.{domain}", f"web.{domain}"])
-            proc = rng.choice(["sshd", "nginx", "systemd", "postfix", "kernel", "docker", "kubelet"])
+            host = rng.choice(
+                [domain, f"mail.{domain}", f"db.{domain}", f"web.{domain}"]
+            )
+            proc = rng.choice(
+                ["sshd", "nginx", "systemd", "postfix", "kernel", "docker", "kubelet"]
+            )
             pid = rng.randint(100, 99999)
-            msg = rng.choice([
-                "Connection closed by authenticating user",
-                "Starting service", "Service started successfully",
-                "Reloading configuration", "Configuration reloaded",
-                "Failed password for user", "Accepted publickey for user",
-                "Session opened for user", "Session closed for user",
-                "New USB device found", "watchdog: BUG: soft lockup",
-                "IPv6: ADDRCONF(NETDEV_UP): eth0: link is not ready",
-                "EXT4-fs (sda1): mounted filesystem with ordered data mode",
-            ])
+            msg = rng.choice(
+                [
+                    "Connection closed by authenticating user",
+                    "Starting service",
+                    "Service started successfully",
+                    "Reloading configuration",
+                    "Configuration reloaded",
+                    "Failed password for user",
+                    "Accepted publickey for user",
+                    "Session opened for user",
+                    "Session closed for user",
+                    "New USB device found",
+                    "watchdog: BUG: soft lockup",
+                    "IPv6: ADDRCONF(NETDEV_UP): eth0: link is not ready",
+                    "EXT4-fs (sda1): mounted filesystem with ordered data mode",
+                ]
+            )
             lines.append(f"{ts} {host} {proc}[{pid}]: {msg}")
         return "\n".join(lines) + "\n"
 
-    def _generate_auth_log(self, rng: random.Random, employees: List[Dict[str, Any]]) -> str:
+    def _generate_auth_log(
+        self, rng: random.Random, employees: List[Dict[str, Any]]
+    ) -> str:
         lines: List[str] = []
         for _ in range(rng.randint(30, 150)):
             ts = _random_timestamp(rng, 14)
             user = rng.choice(employees)["username"]
-            src = f"10.{rng.randint(0, 255)}.{rng.randint(0, 255)}.{rng.randint(2, 254)}"
-            action = rng.choice([
-                f"Accepted publickey for {user} from {src} port {rng.randint(10000, 65000)} ssh2: RSA SHA256:{secrets.token_hex(16)}",
-                f"Failed password for {user} from {src} port {rng.randint(10000, 65000)} ssh2",
-                f"Failed password for invalid user {rng.choice(FIRST_NAMES).lower()} from {src} port {rng.randint(10000, 65000)} ssh2",
-                f"Connection closed by authenticating user {user} {src} port {rng.randint(10000, 65000)} [preauth]",
-                f"session opened for user {user} by (uid=0)",
-                f"session closed for user {user}",
-                f"sudo: {user} : TTY=pts/{rng.randint(0, 5)} ; PWD=/home/{user} ; USER=root ; COMMAND={rng.choice(['/bin/bash', '/usr/bin/apt update', '/bin/systemctl restart nginx', '/usr/bin/docker ps', '/usr/bin/kubectl get pods'])}",
-            ])
-            lines.append(f"{ts} {rng.choice(['sshguard', 'sshd', 'sudo', 'login'])}[{rng.randint(1000, 99999)}]: {action}")
+            src = (
+                f"10.{rng.randint(0, 255)}.{rng.randint(0, 255)}.{rng.randint(2, 254)}"
+            )
+            action = rng.choice(
+                [
+                    f"Accepted publickey for {user} from {src} port {rng.randint(10000, 65000)} ssh2: RSA SHA256:{secrets.token_hex(16)}",
+                    f"Failed password for {user} from {src} port {rng.randint(10000, 65000)} ssh2",
+                    f"Failed password for invalid user {rng.choice(FIRST_NAMES).lower()} from {src} port {rng.randint(10000, 65000)} ssh2",
+                    f"Connection closed by authenticating user {user} {src} port {rng.randint(10000, 65000)} [preauth]",
+                    f"session opened for user {user} by (uid=0)",
+                    f"session closed for user {user}",
+                    f"sudo: {user} : TTY=pts/{rng.randint(0, 5)} ; PWD=/home/{user} ; USER=root ; COMMAND={rng.choice(['/bin/bash', '/usr/bin/apt update', '/bin/systemctl restart nginx', '/usr/bin/docker ps', '/usr/bin/kubectl get pods'])}",
+                ]
+            )
+            lines.append(
+                f"{ts} {rng.choice(['sshguard', 'sshd', 'sudo', 'login'])}[{rng.randint(1000, 99999)}]: {action}"
+            )
         return "\n".join(lines) + "\n"
 
     def _generate_dmesg(self, rng: random.Random) -> str:
@@ -1233,52 +2022,71 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
         base_ts = 123456.0
         for i in range(rng.randint(30, 80)):
             ts = base_ts + i * rng.random() * 10
-            msg = rng.choice([
-                "[Firmware Bug]: TSC_DEADLINE disabled due to Errata",
-                "sda: sda1 sda2 sda3",
-                "EXT4-fs (sda1): mounted filesystem with ordered data mode. Quota mode: none.",
-                "IPv6: ADDRCONF(NETDEV_UP): eth0: link is not ready",
-                "IPv6: ADDRCONF(NETDEV_CHANGE): eth0: link becomes ready",
-                "e1000: eth0 NIC Link is Up 1000 Mbps Full Duplex",
-                "random: crng init done",
-                "EDAC MC0: Giving out device to module coretemp",
-                "input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input0",
-                "ACPI: button: Power Button (PWRB) found",
-                "pci 0000:00:00.0: [8086:1237] type 00 class 0x060000",
-                "usb 1-1: new high-speed USB device number 2 using ehci-pci",
-            ])
+            msg = rng.choice(
+                [
+                    "[Firmware Bug]: TSC_DEADLINE disabled due to Errata",
+                    "sda: sda1 sda2 sda3",
+                    "EXT4-fs (sda1): mounted filesystem with ordered data mode. Quota mode: none.",
+                    "IPv6: ADDRCONF(NETDEV_UP): eth0: link is not ready",
+                    "IPv6: ADDRCONF(NETDEV_CHANGE): eth0: link becomes ready",
+                    "e1000: eth0 NIC Link is Up 1000 Mbps Full Duplex",
+                    "random: crng init done",
+                    "EDAC MC0: Giving out device to module coretemp",
+                    "input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input0",
+                    "ACPI: button: Power Button (PWRB) found",
+                    "pci 0000:00:00.0: [8086:1237] type 00 class 0x060000",
+                    "usb 1-1: new high-speed USB device number 2 using ehci-pci",
+                ]
+            )
             lines.append(f"[{ts:.6f}] {msg}")
         return "\n".join(lines) + "\n"
 
     def _generate_nginx_log(self, rng: random.Random, domain: str) -> str:
         lines: List[str] = []
         methods = ["GET", "POST", "PUT", "DELETE", "PATCH"]
-        paths = ["/", "/api/health", "/api/users", "/api/data", "/login", "/admin",
-                 "/static/js/app.js", "/static/css/main.css", "/api/v2/endpoint",
-                 "/graphql", "/swagger", "/api/docs", "/metrics"]
+        paths = [
+            "/",
+            "/api/health",
+            "/api/users",
+            "/api/data",
+            "/login",
+            "/admin",
+            "/static/js/app.js",
+            "/static/css/main.css",
+            "/api/v2/endpoint",
+            "/graphql",
+            "/swagger",
+            "/api/docs",
+            "/metrics",
+        ]
         statuses = [200, 201, 204, 301, 302, 400, 401, 403, 404, 500, 502, 503]
         agents = [
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36",
-            "curl/7.88.1", "Python/3.11 aiohttp/3.8.5", "Wget/1.21.3",
+            "curl/7.88.1",
+            "Python/3.11 aiohttp/3.8.5",
+            "Wget/1.21.3",
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36",
             "Go-http-client/2.0",
         ]
         for _ in range(rng.randint(50, 500)):
-            ts = (datetime.now(timezone.utc) - timedelta(seconds=rng.randint(0, 86400))).strftime("%d/%b/%Y:%H:%M:%S +0000")
+            ts = (
+                datetime.now(timezone.utc) - timedelta(seconds=rng.randint(0, 86400))
+            ).strftime("%d/%b/%Y:%H:%M:%S +0000")
             ip = f"{rng.randint(1, 223)}.{rng.randint(0, 255)}.{rng.randint(0, 255)}.{rng.randint(2, 254)}"
             method = rng.choice(methods)
             path = rng.choice(paths)
             status = rng.choice(statuses)
             size = rng.randint(100, 50000)
             agent = rng.choice(agents)
-            lines.append(f'{ip} - - [{ts}] "{method} {path} HTTP/1.1" {status} {size} "-" "{agent}"')
+            lines.append(
+                f'{ip} - - [{ts}] "{method} {path} HTTP/1.1" {status} {size} "-" "{agent}"'
+            )
         return "\n".join(lines) + "\n"
 
     def _generate_nginx_error_log(self, rng: random.Random) -> str:
-        levels = ["warn", "error", "crit", "alert"]
         messages = [
             "connect() failed (111: Connection refused) while connecting to upstream",
-            "open() \"/var/www/html/index.html\" failed (2: No such file or directory)",
+            'open() "/var/www/html/index.html" failed (2: No such file or directory)',
             "client intended to send too large body",
             "upstream timed out (110: Connection timed out) while reading upstream",
             "no live upstreams while connecting to upstream",
@@ -1288,16 +2096,26 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
         for _ in range(rng.randint(10, 50)):
             ts = _random_timestamp(rng, 14)
             pid = rng.randint(1000, 99999)
-            level = rng.choice(levels)
             msg = rng.choice(messages)
-            lines.append(f"{ts} [emerg] {pid}#{rng.randint(1, 10)}: {rng.randint(1, 99999)} {msg}")
+            lines.append(
+                f"{ts} [emerg] {pid}#{rng.randint(1, 10)}: {rng.randint(1, 99999)} {msg}"
+            )
         return "\n".join(lines) + "\n"
 
     def _generate_docker_projects(
-        self, rng: random.Random, domain_slug: str, domain: str,
+        self,
+        rng: random.Random,
+        domain_slug: str,
+        domain: str,
     ) -> List[FakeDirectory]:
         projects: List[FakeDirectory] = []
-        project_names = ["web-app", "api-gateway", "data-pipeline", "auth-service", "notification-service"]
+        project_names = [
+            "web-app",
+            "api-gateway",
+            "data-pipeline",
+            "auth-service",
+            "notification-service",
+        ]
         for pname in rng.sample(project_names, rng.randint(2, 5)):
             compose = (
                 f"version: '3.8'\n"
@@ -1355,34 +2173,59 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                 f"API_KEY={secrets.token_urlsafe(24)}\n"
             )
             project_dir: FakeDirectory = {
-                "name": pname, "path": f"/docker/{pname}",
-                "owner": "root", "group": "docker", "permissions": "755",
+                "name": pname,
+                "path": f"/docker/{pname}",
+                "owner": "root",
+                "group": "docker",
+                "permissions": "755",
                 "created": _random_timestamp(rng, 120),
                 "modified": _random_timestamp(rng, 7),
-                "children": [], "files": [
+                "children": [],
+                "files": [
                     {
-                        "name": "docker-compose.yml", "path": f"/docker/{pname}/docker-compose.yml",
-                        "owner": "root", "group": "docker", "permissions": "644",
-                        "size": len(compose), "created": _random_timestamp(rng, 120),
+                        "name": "docker-compose.yml",
+                        "path": f"/docker/{pname}/docker-compose.yml",
+                        "owner": "root",
+                        "group": "docker",
+                        "permissions": "644",
+                        "size": len(compose),
+                        "created": _random_timestamp(rng, 120),
                         "modified": _random_timestamp(rng, 7),
-                        "content_type": "text/yaml", "content": compose,
-                        "is_hidden": False, "is_encrypted": False, "metadata": {},
+                        "content_type": "text/yaml",
+                        "content": compose,
+                        "is_hidden": False,
+                        "is_encrypted": False,
+                        "metadata": {},
                     },
                     {
-                        "name": "Dockerfile", "path": f"/docker/{pname}/Dockerfile",
-                        "owner": "root", "group": "docker", "permissions": "644",
-                        "size": len(dockerfile), "created": _random_timestamp(rng, 100),
+                        "name": "Dockerfile",
+                        "path": f"/docker/{pname}/Dockerfile",
+                        "owner": "root",
+                        "group": "docker",
+                        "permissions": "644",
+                        "size": len(dockerfile),
+                        "created": _random_timestamp(rng, 100),
                         "modified": _random_timestamp(rng, 7),
-                        "content_type": "text/plain", "content": dockerfile,
-                        "is_hidden": False, "is_encrypted": False, "metadata": {},
+                        "content_type": "text/plain",
+                        "content": dockerfile,
+                        "is_hidden": False,
+                        "is_encrypted": False,
+                        "metadata": {},
                     },
                     {
-                        "name": ".env", "path": f"/docker/{pname}/.env",
-                        "owner": "root", "group": "docker", "permissions": "600",
-                        "size": len(env_file), "created": _random_timestamp(rng, 90),
+                        "name": ".env",
+                        "path": f"/docker/{pname}/.env",
+                        "owner": "root",
+                        "group": "docker",
+                        "permissions": "600",
+                        "size": len(env_file),
+                        "created": _random_timestamp(rng, 90),
                         "modified": _random_timestamp(rng, 7),
-                        "content_type": "text/plain", "content": env_file,
-                        "is_hidden": True, "is_encrypted": False, "metadata": {},
+                        "content_type": "text/plain",
+                        "content": env_file,
+                        "is_hidden": True,
+                        "is_encrypted": False,
+                        "metadata": {},
                     },
                 ],
             }
@@ -1390,7 +2233,9 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
         return projects
 
     def _generate_k8s_manifests(
-        self, rng: random.Random, domain_slug: str,
+        self,
+        rng: random.Random,
+        domain_slug: str,
     ) -> List[FakeDirectory]:
         namespaces = ["production", "staging", "development", "monitoring"]
         manifest_dirs: List[FakeDirectory] = []
@@ -1409,120 +2254,186 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                     f"        image: {domain_slug}/{dep_name}:{rng.choice(['latest', 'v1.0.0', 'v2.1.0', 'stable'])}\n"
                     f"        ports:\n          - containerPort: 8080\n"
                 )
-                ns_files.append(FakeFile(
-                    name=f"deployment-{dep_name}.yaml",
-                    path=f"/k8s/{ns}/deployment-{dep_name}.yaml",
-                    owner="root", group="root", permissions="644",
-                    size=len(deploy), created=_random_timestamp(rng, 90),
-                    modified=_random_timestamp(rng, 7),
-                    content_type="text/yaml", content=deploy,
-                    is_hidden=False, is_encrypted=False, metadata={},
-                ))
+                ns_files.append(
+                    FakeFile(
+                        name=f"deployment-{dep_name}.yaml",
+                        path=f"/k8s/{ns}/deployment-{dep_name}.yaml",
+                        owner="root",
+                        group="root",
+                        permissions="644",
+                        size=len(deploy),
+                        created=_random_timestamp(rng, 90),
+                        modified=_random_timestamp(rng, 7),
+                        content_type="text/yaml",
+                        content=deploy,
+                        is_hidden=False,
+                        is_encrypted=False,
+                        metadata={},
+                    )
+                )
             ns_dir: FakeDirectory = {
-                "name": ns, "path": f"/k8s/{ns}",
-                "owner": "root", "group": "root", "permissions": "755",
+                "name": ns,
+                "path": f"/k8s/{ns}",
+                "owner": "root",
+                "group": "root",
+                "permissions": "755",
                 "created": _random_timestamp(rng, 120),
                 "modified": _random_timestamp(rng, 7),
-                "children": [], "files": ns_files,
+                "children": [],
+                "files": ns_files,
             }
             manifest_dirs.append(ns_dir)
         return manifest_dirs
 
     def _generate_git_repos(
-        self, rng: random.Random, employees: List[Dict[str, Any]], domain: str,
+        self,
+        rng: random.Random,
+        employees: List[Dict[str, Any]],
+        domain: str,
     ) -> List[FakeDirectory]:
         repos: List[FakeDirectory] = []
         repo_names = [
-            "frontend-app", "backend-api", "infrastructure", "data-pipeline",
-            "mobile-app", "docs", "microservice-auth", "analytics",
+            "frontend-app",
+            "backend-api",
+            "infrastructure",
+            "data-pipeline",
+            "mobile-app",
+            "docs",
+            "microservice-auth",
+            "analytics",
         ]
         for rname in rng.sample(repo_names, rng.randint(3, 8)):
             contributors = rng.sample(employees, rng.randint(2, 6))
             log_entries: List[str] = []
             for i in range(rng.randint(10, 40)):
                 author = rng.choice(contributors)
-                ts = (datetime.now(timezone.utc) - timedelta(
-                    days=rng.randint(0, 90), hours=rng.randint(0, 23), minutes=rng.randint(0, 59)
-                )).strftime("%a %b %d %H:%M:%S %Y")
-                msg = rng.choice([
-                    "fix: resolve null pointer in user handler",
-                    "feat: add rate limiting middleware",
-                    "chore: update dependencies",
-                    "refactor: extract auth service",
-                    "test: add unit tests for API endpoints",
-                    "docs: update README with setup instructions",
-                    "fix: correct database connection pooling",
-                    "feat: implement caching layer",
-                    "chore: bump version to 2.1.0",
-                    "fix: resolve CORS issue with frontend",
-                    "feat: add health check endpoint",
-                    "ci: configure GitHub Actions pipeline",
-                ])
-                log_entries.append(f"commit {secrets.token_hex(20)}\nAuthor: {author['first_name']} {author['last_name']} <{author['email']}>\nDate:   {ts}\n\n    {msg}\n")
+                ts = (
+                    datetime.now(timezone.utc)
+                    - timedelta(
+                        days=rng.randint(0, 90),
+                        hours=rng.randint(0, 23),
+                        minutes=rng.randint(0, 59),
+                    )
+                ).strftime("%a %b %d %H:%M:%S %Y")
+                msg = rng.choice(
+                    [
+                        "fix: resolve null pointer in user handler",
+                        "feat: add rate limiting middleware",
+                        "chore: update dependencies",
+                        "refactor: extract auth service",
+                        "test: add unit tests for API endpoints",
+                        "docs: update README with setup instructions",
+                        "fix: correct database connection pooling",
+                        "feat: implement caching layer",
+                        "chore: bump version to 2.1.0",
+                        "fix: resolve CORS issue with frontend",
+                        "feat: add health check endpoint",
+                        "ci: configure GitHub Actions pipeline",
+                    ]
+                )
+                log_entries.append(
+                    f"commit {secrets.token_hex(20)}\nAuthor: {author['first_name']} {author['last_name']} <{author['email']}>\nDate:   {ts}\n\n    {msg}\n"
+                )
 
             head = f"ref: refs/heads/{rng.choice(['main', 'develop', 'feature/new-ui', 'release/v2.0'])}\n"
             git_dir: FakeDirectory = {
-                "name": rname, "path": f"/git/{rname}",
-                "owner": "root", "group": "root", "permissions": "755",
+                "name": rname,
+                "path": f"/git/{rname}",
+                "owner": "root",
+                "group": "root",
+                "permissions": "755",
                 "created": _random_timestamp(rng, 200),
                 "modified": _random_timestamp(rng, 1),
                 "children": [
                     {
-                        "name": ".git", "path": f"/git/{rname}/.git",
-                        "owner": "root", "group": "root", "permissions": "755",
+                        "name": ".git",
+                        "path": f"/git/{rname}/.git",
+                        "owner": "root",
+                        "group": "root",
+                        "permissions": "755",
                         "created": _random_timestamp(rng, 200),
                         "modified": _random_timestamp(rng, 1),
                         "children": [
                             {
-                                "name": "logs", "path": f"/git/{rname}/.git/logs",
-                                "owner": "root", "group": "root", "permissions": "755",
+                                "name": "logs",
+                                "path": f"/git/{rname}/.git/logs",
+                                "owner": "root",
+                                "group": "root",
+                                "permissions": "755",
                                 "created": _random_timestamp(rng, 200),
                                 "modified": _random_timestamp(rng, 1),
-                                "children": [], "files": [
+                                "children": [],
+                                "files": [
                                     {
-                                        "name": "HEAD", "path": f"/git/{rname}/.git/logs/HEAD",
-                                        "owner": "root", "group": "root", "permissions": "644",
-                                        "size": len(head), "created": _random_timestamp(rng, 200),
+                                        "name": "HEAD",
+                                        "path": f"/git/{rname}/.git/logs/HEAD",
+                                        "owner": "root",
+                                        "group": "root",
+                                        "permissions": "644",
+                                        "size": len(head),
+                                        "created": _random_timestamp(rng, 200),
                                         "modified": _random_timestamp(rng, 1),
-                                        "content_type": "text/plain", "content": head,
-                                        "is_hidden": False, "is_encrypted": False, "metadata": {},
+                                        "content_type": "text/plain",
+                                        "content": head,
+                                        "is_hidden": False,
+                                        "is_encrypted": False,
+                                        "metadata": {},
                                     },
                                 ],
                             },
                         ],
                         "files": [
                             {
-                                "name": "HEAD", "path": f"/git/{rname}/.git/HEAD",
-                                "owner": "root", "group": "root", "permissions": "644",
-                                "size": len(head), "created": _random_timestamp(rng, 200),
+                                "name": "HEAD",
+                                "path": f"/git/{rname}/.git/HEAD",
+                                "owner": "root",
+                                "group": "root",
+                                "permissions": "644",
+                                "size": len(head),
+                                "created": _random_timestamp(rng, 200),
                                 "modified": _random_timestamp(rng, 1),
-                                "content_type": "text/plain", "content": head,
-                                "is_hidden": False, "is_encrypted": False, "metadata": {},
+                                "content_type": "text/plain",
+                                "content": head,
+                                "is_hidden": False,
+                                "is_encrypted": False,
+                                "metadata": {},
                             },
                         ],
                     },
                 ],
                 "files": [
                     {
-                        "name": "README.md", "path": f"/git/{rname}/README.md",
-                        "owner": "root", "group": "root", "permissions": "644",
-                        "size": 300, "created": _random_timestamp(rng, 200),
+                        "name": "README.md",
+                        "path": f"/git/{rname}/README.md",
+                        "owner": "root",
+                        "group": "root",
+                        "permissions": "644",
+                        "size": 300,
+                        "created": _random_timestamp(rng, 200),
                         "modified": _random_timestamp(rng, 30),
                         "content_type": "text/markdown",
-                        "is_hidden": False, "is_encrypted": False, "metadata": {},
+                        "is_hidden": False,
+                        "is_encrypted": False,
+                        "metadata": {},
                         "content": f"# {rname}\n\n{rng.choice(['Internal microservice', 'Core infrastructure', 'Data processing pipeline', 'Web application'])}, built with {rng.choice(['Node.js', 'Python', 'Go', 'Java', 'Rust'])}.\n\n## Getting Started\n\nSee [docs](./docs) for setup instructions.\n",
                     },
                     {
-                        "name": ".gitlab-ci.yml", "path": f"/git/{rname}/.gitlab-ci.yml",
-                        "owner": "root", "group": "root", "permissions": "644",
-                        "size": 400, "created": _random_timestamp(rng, 60),
+                        "name": ".gitlab-ci.yml",
+                        "path": f"/git/{rname}/.gitlab-ci.yml",
+                        "owner": "root",
+                        "group": "root",
+                        "permissions": "644",
+                        "size": 400,
+                        "created": _random_timestamp(rng, 60),
                         "modified": _random_timestamp(rng, 15),
                         "content_type": "text/yaml",
-                        "is_hidden": False, "is_encrypted": False, "metadata": {},
+                        "is_hidden": False,
+                        "is_encrypted": False,
+                        "metadata": {},
                         "content": (
                             f"stages:\n  - build\n  - test\n  - deploy\n"
                             f"build-job:\n  stage: build\n  script:\n"
-                            f"    - echo \"Building {rname}...\"\n    - make build\n"
+                            f'    - echo "Building {rname}..."\n    - make build\n'
                             f"test-job:\n  stage: test\n  script:\n"
                             f"    - make test\n"
                             f"deploy-job:\n  stage: deploy\n  script:\n"
@@ -1537,7 +2448,10 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
     # ── Network generation ─────────────────────────────────────────
 
     def _generate_network(
-        self, rng: random.Random, domain_slug: str, domain: str,
+        self,
+        rng: random.Random,
+        domain_slug: str,
+        domain: str,
     ) -> EnterpriseNetwork:
         seg_count = rng.randint(5, 8)
         selected_segments = rng.sample(NETWORK_SEGMENTS, seg_count)
@@ -1553,13 +2467,15 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
             seg_octet3 = idx
             subnet_cidr = f"10.{base_octet2}.{seg_octet3}.0/24"
             gateway = f"10.{base_octet2}.{seg_octet3}.1"
-            subnets.append({
-                "name": seg_name,
-                "cidr": subnet_cidr,
-                "gateway": gateway,
-                "netmask": "255.255.255.0",
-                "vlan_id": rng.randint(1, 4094),
-            })
+            subnets.append(
+                {
+                    "name": seg_name,
+                    "cidr": subnet_cidr,
+                    "gateway": gateway,
+                    "netmask": "255.255.255.0",
+                    "vlan_id": rng.randint(1, 4094),
+                }
+            )
 
             seg_hosts: List[Dict[str, Any]] = []
             host_count = rng.randint(2, 8)
@@ -1572,7 +2488,9 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                 for svc in host_services:
                     svc["ip"] = ip
 
-                htype = rng.choice(["server", "workstation", "container_host", "network_device"])
+                htype = rng.choice(
+                    ["server", "workstation", "container_host", "network_device"]
+                )
                 hostnames_by_type[htype] = hostnames_by_type.get(htype, 0) + 1
                 host_instance = hostnames_by_type[htype]
                 host_entry = {
@@ -1613,18 +2531,26 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                 if seg_name == "Management":
                     for other_seg in ["Database", "Production", "Kubernetes"]:
                         if other_seg in hosts_by_segment:
-                            allowed.extend(o["hostname"] for o in hosts_by_segment[other_seg])
+                            allowed.extend(
+                                o["hostname"] for o in hosts_by_segment[other_seg]
+                            )
                 # Database segment accessible from Internal & Staging
                 if seg_name == "Database":
                     for other_seg in ["Internal", "Staging"]:
                         if other_seg in hosts_by_segment:
-                            allowed.extend(o["hostname"] for o in hosts_by_segment[other_seg])
+                            allowed.extend(
+                                o["hostname"] for o in hosts_by_segment[other_seg]
+                            )
                 relationship_graph[hname] = list(set(allowed))
 
         cloud_metadata: Dict[str, Any] = {
             "aws": {
                 "ip": "169.254.169.254",
-                "endpoints": ["/latest/meta-data/", "/latest/user-data/", "/latest/dynamic/"],
+                "endpoints": [
+                    "/latest/meta-data/",
+                    "/latest/user-data/",
+                    "/latest/dynamic/",
+                ],
             },
             "gcp": {
                 "ip": "169.254.169.253",
@@ -1644,11 +2570,19 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
     # ── Assets ─────────────────────────────────────────────────────
 
     def _generate_assets(
-        self, rng: random.Random, hostname: str, domain: str,
+        self,
+        rng: random.Random,
+        hostname: str,
+        domain: str,
     ) -> List[Dict[str, Any]]:
         asset_types = [
-            "ssl_certificate", "terraform_state", "ansible_playbook",
-            "vpn_config", "env_file", "kubeconfig", "license_key",
+            "ssl_certificate",
+            "terraform_state",
+            "ansible_playbook",
+            "vpn_config",
+            "env_file",
+            "kubeconfig",
+            "license_key",
         ]
         assets: List[Dict[str, Any]] = []
         for atype in rng.sample(asset_types, rng.randint(3, 7)):
@@ -1657,16 +2591,18 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
                 "path": self._asset_path(atype, domain),
                 "name": f"{domain}-{atype}",
                 "created": _random_timestamp(rng, 180),
-                "permissions": "600" if atype in ("ssl_certificate", "vpn_config", "license_key") else "644",
+                "permissions": "600"
+                if atype in ("ssl_certificate", "vpn_config", "license_key")
+                else "644",
             }
             if atype == "ssl_certificate":
                 asset["content"] = _generate_certificate_pem(hostname, rng)
             elif atype == "terraform_state":
                 asset["content"] = (
-                    f"{{\n  \"version\": 1,\n  \"terraform_version\": \"1.5.6\",\n"
-                    f"  \"resources\": [{{\n    \"module\": \"root\",\n"
-                    f"    \"type\": \"aws_instance\",\n    \"count\": {rng.randint(1, 10)},\n"
-                    f"    \"provider\": \"provider[\\\"registry.terraform.io/hashicorp/aws\\\"]\"\n"
+                    f'{{\n  "version": 1,\n  "terraform_version": "1.5.6",\n'
+                    f'  "resources": [{{\n    "module": "root",\n'
+                    f'    "type": "aws_instance",\n    "count": {rng.randint(1, 10)},\n'
+                    f'    "provider": "provider[\\"registry.terraform.io/hashicorp/aws\\"]"\n'
                     f"  }}]\n}}"
                 )
             elif atype == "vpn_config":
@@ -1686,11 +2622,11 @@ class DynamicEnvironmentGenerator(EnvironmentGenerator):
     def _asset_path(atype: str, domain: str) -> str:
         paths = {
             "ssl_certificate": f"/etc/ssl/certs/{domain}.pem",
-            "terraform_state": f"/data/terraform/terraform.tfstate",
-            "ansible_playbook": f"/data/ansible/site.yml",
+            "terraform_state": "/data/terraform/terraform.tfstate",
+            "ansible_playbook": "/data/ansible/site.yml",
             "vpn_config": f"/etc/wireguard/{domain}.conf",
-            "env_file": f"/opt/application/.env",
-            "kubeconfig": f"/root/.kube/config",
+            "env_file": "/opt/application/.env",
+            "kubeconfig": "/root/.kube/config",
             "license_key": f"/etc/license/{domain}.lic",
         }
         return paths.get(atype, f"/data/assets/{atype}.conf")

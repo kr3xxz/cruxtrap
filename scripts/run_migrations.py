@@ -1,7 +1,7 @@
 """Run Alembic migrations to bring the database schema up to date."""
+
 import os
 import sys
-import asyncio
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -15,7 +15,9 @@ PG_DSN = os.environ.get(
     f"{os.environ.get('POSTGRES_DB', 'cruxtrap')}",
 )
 
-ALEMBIC_CFG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "alembic.ini")
+ALEMBIC_CFG = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "alembic.ini"
+)
 
 
 def main():

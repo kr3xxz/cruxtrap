@@ -1,12 +1,24 @@
 """SQLAlchemy async models for the honeypot network."""
+
 import uuid
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 
-from sqlalchemy import Column, String, Float, Integer, Boolean, DateTime, Text, ForeignKey, LargeBinary, Index, Enum as SAEnum, text
+from sqlalchemy import (
+    String,
+    Float,
+    Integer,
+    Boolean,
+    DateTime,
+    Text,
+    ForeignKey,
+    LargeBinary,
+    Index,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 import enum
 
 
@@ -50,7 +62,9 @@ class HoneypotType(str, enum.Enum):
 class AttackEvent(Base):
     __tablename__ = "attack_events"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
     timestamp: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
     honeypot: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
@@ -66,39 +80,54 @@ class AttackEvent(Base):
     longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     asn: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     as_org: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
-    is_tor: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True, default=False)
-    is_scanner: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True, default=False)
-    is_proxy: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True, default=False)
+    is_tor: Mapped[Optional[bool]] = mapped_column(
+        Boolean, nullable=True, default=False
+    )
+    is_scanner: Mapped[Optional[bool]] = mapped_column(
+        Boolean, nullable=True, default=False
+    )
+    is_proxy: Mapped[Optional[bool]] = mapped_column(
+        Boolean, nullable=True, default=False
+    )
     abuse_confidence: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     # ML fields
-    attack_type: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, index=True)
+    attack_type: Mapped[Optional[str]] = mapped_column(
+        String(50), nullable=True, index=True
+    )
     confidence: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     anomaly_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     is_anomaly: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
-    severity: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, index=True)
+    severity: Mapped[Optional[str]] = mapped_column(
+        String(20), nullable=True, index=True
+    )
 
     # MITRE mapping
     mitre_technique_id: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
-    mitre_technique_name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    mitre_technique_name: Mapped[Optional[str]] = mapped_column(
+        String(200), nullable=True
+    )
     mitre_tactic: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
 
     # Correlation
-    campaign_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True, index=True)
+    campaign_id: Mapped[Optional[str]] = mapped_column(
+        String(36), nullable=True, index=True
+    )
 
-
-    cruxdr_synced: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text('false'))
+    cruxdr_synced: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
-    __table_args__ = (
-        {"info": {"hypertable": True}}  # TimescaleDB hypertable hint
-    )
+    __table_args__ = {"info": {"hypertable": True}}  # TimescaleDB hypertable hint
 
 
 class AttackerCampaign(Base):
     __tablename__ = "attacker_campaigns"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
     attacker_ip: Mapped[str] = mapped_column(String(45), nullable=False, index=True)
     start_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     end_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
@@ -113,14 +142,20 @@ class AttackerCampaign(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     attack_types: Mapped[List[str]] = mapped_column(JSONB, default=list)
     tools_detected: Mapped[List[str]] = mapped_column(JSONB, default=list)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
 
 
 class SessionReplay(Base):
     __tablename__ = "session_replays"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    session_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(64), unique=True, index=True, nullable=False
+    )
     honeypot: Mapped[str] = mapped_column(String(20), nullable=False)
     src_ip: Mapped[str] = mapped_column(String(45), nullable=False, index=True)
     src_port: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
@@ -133,9 +168,13 @@ class SessionReplay(Base):
     file_transfers: Mapped[int] = mapped_column(Integer, default=0)
     credential_count: Mapped[int] = mapped_column(Integer, default=0)
 
-    actions_compressed: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True)
+    actions_compressed: Mapped[Optional[bytes]] = mapped_column(
+        LargeBinary, nullable=True
+    )
     commands_list: Mapped[List[str]] = mapped_column(JSONB, default=list)
-    credentials_captured: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
+    credentials_captured: Mapped[List[Dict[str, Any]]] = mapped_column(
+        JSONB, default=list
+    )
     urls_accessed: Mapped[List[str]] = mapped_column(JSONB, default=list)
     files_accessed: Mapped[List[str]] = mapped_column(JSONB, default=list)
     queries_executed: Mapped[List[str]] = mapped_column(JSONB, default=list)
@@ -155,28 +194,52 @@ class SessionReplay(Base):
     is_scanner: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
     abuse_confidence: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     reputation_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    reprocessed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text('false'))
-    campaign_clustered: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text('false'))
-    campaign_cluster_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True, index=True)
+    reprocessed: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
+    campaign_clustered: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
+    campaign_cluster_id: Mapped[Optional[str]] = mapped_column(
+        String(36), nullable=True, index=True
+    )
     replay_data: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
 
 
 class AttackerProfile(Base):
     __tablename__ = "attacker_profiles"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
     ip: Mapped[str] = mapped_column(String(45), unique=True, index=True, nullable=False)
     first_seen: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     last_seen: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
-    total_sessions: Mapped[int] = mapped_column(Integer, default=0, server_default=text('0'))
-    total_actions: Mapped[int] = mapped_column(Integer, default=0, server_default=text('0'))
-    total_commands: Mapped[int] = mapped_column(Integer, default=0, server_default=text('0'))
-    unique_honeypots: Mapped[List[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
-    countries: Mapped[List[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
-    tools_detected: Mapped[List[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
-    techniques_used: Mapped[List[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    total_sessions: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0")
+    )
+    total_actions: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0")
+    )
+    total_commands: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0")
+    )
+    unique_honeypots: Mapped[List[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
+    countries: Mapped[List[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
+    tools_detected: Mapped[List[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
+    techniques_used: Mapped[List[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
     is_tor: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
     is_proxy: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
     is_scanner: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
@@ -184,23 +247,33 @@ class AttackerProfile(Base):
     is_human: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
     reputation_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     reputation_level: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
-    confidence: Mapped[float] = mapped_column(Float, default=0.0, server_default=text('0.0'))
-    tags: Mapped[List[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
-    sessions: Mapped[List[str]] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, server_default=text('NOW()'))
-
-    __table_args__ = (
-        Index("ix_attacker_profiles_score", "reputation_score"),
+    confidence: Mapped[float] = mapped_column(
+        Float, default=0.0, server_default=text("0.0")
     )
+    tags: Mapped[List[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
+    sessions: Mapped[List[str]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, server_default=text("NOW()")
+    )
+
+    __table_args__ = (Index("ix_attacker_profiles_score", "reputation_score"),)
 
 
 class BlockedIP(Base):
     __tablename__ = "blocked_ips"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
     ip: Mapped[str] = mapped_column(String(45), nullable=False, index=True)
     reason: Mapped[str] = mapped_column(String(500), nullable=False)
-    source: Mapped[str] = mapped_column(String(50), default="ml")  # ml, manual, federation
+    source: Mapped[str] = mapped_column(
+        String(50), default="ml"
+    )  # ml, manual, federation
     confidence: Mapped[float] = mapped_column(Float, default=0.0)
     attack_type: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     blocked_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
@@ -216,7 +289,9 @@ class AttackerReputation(Base):
 
     ip: Mapped[str] = mapped_column(String(45), primary_key=True)
     score: Mapped[float] = mapped_column(Float, default=0.0)
-    level: Mapped[str] = mapped_column(String(20), default="neutral")  # neutral, suspicious, malicious, critical
+    level: Mapped[str] = mapped_column(
+        String(20), default="neutral"
+    )  # neutral, suspicious, malicious, critical
     total_events: Mapped[int] = mapped_column(Integer, default=0)
     unique_attack_types: Mapped[int] = mapped_column(Integer, default=0)
     campaign_participation: Mapped[int] = mapped_column(Integer, default=0)
@@ -228,13 +303,17 @@ class AttackerReputation(Base):
     anomaly_multiplier: Mapped[float] = mapped_column(Float, default=1.0)
     last_event_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     score_history: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
 
 
 class FederationPeer(Base):
     __tablename__ = "federation_peers"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     url: Mapped[str] = mapped_column(String(500), nullable=False)
     api_key: Mapped[str] = mapped_column(String(256), nullable=False)
@@ -243,13 +322,17 @@ class FederationPeer(Base):
     total_sightings_sent: Mapped[int] = mapped_column(Integer, default=0)
     total_sightings_received: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
 
 
 class Sighting(Base):
     __tablename__ = "sightings"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
     ip: Mapped[str] = mapped_column(String(45), nullable=False, index=True)
     attack_type: Mapped[str] = mapped_column(String(50), nullable=False)
     honeypot: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -264,8 +347,12 @@ class Sighting(Base):
 class ForecastCache(Base):
     __tablename__ = "forecast_cache"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    forecast_hour: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    forecast_hour: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, index=True
+    )
     predicted_count: Mapped[int] = mapped_column(Integer, nullable=False)
     lower_bound: Mapped[int] = mapped_column(Integer, nullable=False)
     upper_bound: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -276,8 +363,12 @@ class ForecastCache(Base):
 class PayloadSample(Base):
     __tablename__ = "payload_samples"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    event_id: Mapped[str] = mapped_column(String(36), ForeignKey("attack_events.id"), nullable=False)
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    event_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("attack_events.id"), nullable=False
+    )
     honeypot: Mapped[str] = mapped_column(String(20), nullable=False)
     src_ip: Mapped[str] = mapped_column(String(45), nullable=False)
     filename: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
@@ -307,8 +398,12 @@ class CrossIPCorrelation(Base):
 class CanaryToken(Base):
     __tablename__ = "canary_tokens"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    token: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    token: Mapped[str] = mapped_column(
+        String(100), unique=True, nullable=False, index=True
+    )
     token_type: Mapped[str] = mapped_column(String(50), nullable=False)
     honeypot: Mapped[str] = mapped_column(String(20), nullable=False)
     location: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -323,7 +418,9 @@ class CanaryToken(Base):
 class WafBlock(Base):
     __tablename__ = "waf_blocks"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
     src_ip: Mapped[str] = mapped_column(String(45), nullable=False, index=True)
     rule_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     method: Mapped[str] = mapped_column(String(10), nullable=False)
@@ -336,8 +433,12 @@ class SessionCorrelation(Base):
     __tablename__ = "session_correlations"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    source_session_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    target_session_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    source_session_id: Mapped[str] = mapped_column(
+        String(64), nullable=False, index=True
+    )
+    target_session_id: Mapped[str] = mapped_column(
+        String(64), nullable=False, index=True
+    )
     source_ip: Mapped[Optional[str]] = mapped_column(String(45), nullable=True)
     target_ip: Mapped[str] = mapped_column(String(45), nullable=False)
     correlation_type: Mapped[str] = mapped_column(String(30), nullable=False)
@@ -349,10 +450,14 @@ class SessionCorrelation(Base):
 class CampaignCluster(Base):
     __tablename__ = "campaign_clusters"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     attacker_ips: Mapped[List[str]] = mapped_column(JSONB, default=list)
-    primary_ip: Mapped[Optional[str]] = mapped_column(String(45), nullable=True, index=True)
+    primary_ip: Mapped[Optional[str]] = mapped_column(
+        String(45), nullable=True, index=True
+    )
     start_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     end_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     duration_hours: Mapped[float] = mapped_column(Float, default=0.0)
@@ -376,7 +481,9 @@ class CampaignCluster(Base):
 class ThreatIntelFeed(Base):
     __tablename__ = "threat_intel_feeds"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
     generated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
     lookback_hours: Mapped[int] = mapped_column(Integer, default=24)
     feed_data: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False)
@@ -388,6 +495,12 @@ async def init_db(dsn: str) -> AsyncSession:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         await conn.execute(text("DROP INDEX IF EXISTS ix_blocked_ips_ip"))
-        await conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_blocked_ips_active_ip ON blocked_ips (ip) WHERE is_active = true"))
-    session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        await conn.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_blocked_ips_active_ip ON blocked_ips (ip) WHERE is_active = true"
+            )
+        )
+    session_factory = async_sessionmaker(
+        engine, class_=AsyncSession, expire_on_commit=False
+    )
     return session_factory()

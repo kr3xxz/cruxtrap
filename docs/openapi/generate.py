@@ -1,4 +1,5 @@
 """Generate static OpenAPI spec + HTML documentation."""
+
 import json
 import os
 import sys
@@ -128,7 +129,12 @@ def _generate_fallback_schema() -> dict:
     tag_objs = []
 
     for tag_name, endpoints in routers.items():
-        tag_objs.append({"name": tag_name, "description": f"{tag_name.replace('_', ' ').title()} endpoints"})
+        tag_objs.append(
+            {
+                "name": tag_name,
+                "description": f"{tag_name.replace('_', ' ').title()} endpoints",
+            }
+        )
         for method_path, desc in endpoints.items():
             method, path = method_path.split(" ", 1)
             method_lower = method.lower()
@@ -150,7 +156,9 @@ def _generate_fallback_schema() -> dict:
             "version": "1.0.0",
             "description": "REST API for the CRUXTRAP distributed honeypot platform. Provides programmatic access to attack events, ML predictions, threat intelligence, and enterprise security analytics.",
         },
-        "servers": [{"url": "http://localhost:8000", "description": "Local development"}],
+        "servers": [
+            {"url": "http://localhost:8000", "description": "Local development"}
+        ],
         "tags": tag_objs,
         "paths": paths,
         "components": {
@@ -177,13 +185,25 @@ def main():
 
         # Mock optional heavy dependencies
         import types
-        for mod_name in ["asyncpg", "redis", "xgboost", "sklearn", "prometheus_client",
-                          "slowapi", "shap", "joblib", "numpy", "pandas"]:
+
+        for mod_name in [
+            "asyncpg",
+            "redis",
+            "xgboost",
+            "sklearn",
+            "prometheus_client",
+            "slowapi",
+            "shap",
+            "joblib",
+            "numpy",
+            "pandas",
+        ]:
             if mod_name not in sys.modules:
                 sys.modules[mod_name] = types.ModuleType(mod_name)
 
         sys.path.insert(0, str(Path(__file__).parent.parent.parent))
         from api.main import app
+
         schema = app.openapi()
         print("Generated schema from live FastAPI app")
     except Exception as e:

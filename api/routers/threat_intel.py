@@ -1,7 +1,8 @@
 """Threat intelligence (STIX) API routes."""
-from fastapi import APIRouter, Depends, HTTPException
+
+from fastapi import APIRouter, Depends
 from api.dependencies import get_pg
-from api.schemas import STIXFeedResponse, MITREMatrixResponse
+from api.schemas import STIXFeedResponse
 from pipeline.stix_gen import events_to_stix_bundle
 from pipeline.mitre_mapper import get_mitre_matrix
 

@@ -25,7 +25,11 @@ def configure_logging():
         cache_logger_on_first_use=True,
     )
 
-    renderer = structlog.processors.JSONRenderer() if _IS_PROD else structlog.dev.ConsoleRenderer()
+    renderer = (
+        structlog.processors.JSONRenderer()
+        if _IS_PROD
+        else structlog.dev.ConsoleRenderer()
+    )
 
     handler = logging.StreamHandler()
     handler.setFormatter(structlog.stdlib.ProcessorFormatter(processor=renderer))

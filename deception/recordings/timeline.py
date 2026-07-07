@@ -9,7 +9,7 @@ kill-chain visualisation.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional, cast
+from typing import Any, Optional, cast
 
 from deception.core.base import TimelineBuilder
 from deception.core.config import TimelineConfig
@@ -600,14 +600,23 @@ class MITREAttackMapper:
             EventType.COMMAND_OUTPUT: [("T1059", ConfidenceWeights.MEDIUM)],
             EventType.FILE_UPLOAD: [("T1570", ConfidenceWeights.HIGH)],
             EventType.FILE_DOWNLOAD: [("T1005", ConfidenceWeights.HIGH)],
-            EventType.FILE_DELETE: [("T1070", ConfidenceWeights.HIGH), ("T1485", ConfidenceWeights.MEDIUM)],
-            EventType.FILE_READ: [("T1083", ConfidenceWeights.HIGH), ("T1005", ConfidenceWeights.MEDIUM)],
+            EventType.FILE_DELETE: [
+                ("T1070", ConfidenceWeights.HIGH),
+                ("T1485", ConfidenceWeights.MEDIUM),
+            ],
+            EventType.FILE_READ: [
+                ("T1083", ConfidenceWeights.HIGH),
+                ("T1005", ConfidenceWeights.MEDIUM),
+            ],
             EventType.FILE_WRITE: [("T1565", ConfidenceWeights.MEDIUM)],
             EventType.FILE_LIST: [("T1083", ConfidenceWeights.HIGH)],
             EventType.DIRECTORY_LIST: [("T1083", ConfidenceWeights.MEDIUM)],
             EventType.DIRECTORY_CHANGE: [("T1083", ConfidenceWeights.LOW)],
             EventType.PROCESS_LIST: [("T1057", ConfidenceWeights.HIGH)],
-            EventType.PROCESS_START: [("T1106", ConfidenceWeights.MEDIUM), ("T1569", ConfidenceWeights.MEDIUM)],
+            EventType.PROCESS_START: [
+                ("T1106", ConfidenceWeights.MEDIUM),
+                ("T1569", ConfidenceWeights.MEDIUM),
+            ],
             EventType.PROCESS_KILL: [("T1562", ConfidenceWeights.HIGH)],
             EventType.NETWORK_CONNECT: [("T1021", ConfidenceWeights.MEDIUM)],
             EventType.NETWORK_LISTEN: [("T1049", ConfidenceWeights.MEDIUM)],
@@ -620,13 +629,22 @@ class MITREAttackMapper:
             EventType.DB_TABLE_LIST: [("T1083", ConfidenceWeights.MEDIUM)],
             EventType.HTTP_REQUEST: [("T1071", ConfidenceWeights.MEDIUM)],
             EventType.HTTP_RESPONSE: [("T1071", ConfidenceWeights.LOW)],
-            EventType.DNS_QUERY: [("T1071", ConfidenceWeights.LOW), ("T1590", ConfidenceWeights.MEDIUM)],
-            EventType.SERVICE_START: [("T1569", ConfidenceWeights.HIGH), ("T1547", ConfidenceWeights.MEDIUM)],
+            EventType.DNS_QUERY: [
+                ("T1071", ConfidenceWeights.LOW),
+                ("T1590", ConfidenceWeights.MEDIUM),
+            ],
+            EventType.SERVICE_START: [
+                ("T1569", ConfidenceWeights.HIGH),
+                ("T1547", ConfidenceWeights.MEDIUM),
+            ],
             EventType.SERVICE_STOP: [("T1562", ConfidenceWeights.HIGH)],
             EventType.CRON_ADD: [("T1053", ConfidenceWeights.HIGH)],
             EventType.SSH_KEY_ACCESS: [("T1552", ConfidenceWeights.HIGH)],
             EventType.SSH_KEY_WRITE: [("T1098", ConfidenceWeights.HIGH)],
-            EventType.C2_BEACON: [("T1071", ConfidenceWeights.HIGH), ("T1573", ConfidenceWeights.MEDIUM)],
+            EventType.C2_BEACON: [
+                ("T1071", ConfidenceWeights.HIGH),
+                ("T1573", ConfidenceWeights.MEDIUM),
+            ],
             EventType.DATA_PACK: [("T1560", ConfidenceWeights.HIGH)],
             EventType.DATA_ENCRYPT: [("T1486", ConfidenceWeights.HIGH)],
             EventType.DATA_EXFIL: [("T1041", ConfidenceWeights.HIGH)],
@@ -648,13 +666,25 @@ class MITREAttackMapper:
             (["sudo", "su ", "pkexec"], "T1548", ConfidenceWeights.MEDIUM),
             (["chmod", "chown", "chattr"], "T1222", ConfidenceWeights.HIGH),
             (["whoami", "id ", "hostname", "uname"], "T1082", ConfidenceWeights.HIGH),
-            (["ifconfig", "ip addr", "ip route", "netstat"], "T1016", ConfidenceWeights.HIGH),
+            (
+                ["ifconfig", "ip addr", "ip route", "netstat"],
+                "T1016",
+                ConfidenceWeights.HIGH,
+            ),
             (["nmap", "masscan", "scan"], "T1046", ConfidenceWeights.HIGH),
             (["ssh ", "winrm", "rdesktop"], "T1021", ConfidenceWeights.HIGH),
             (["wget", "curl", "certutil -urlcache"], "T1105", ConfidenceWeights.HIGH),
-            (["cat /etc/shadow", "sam dump", "secretsdump"], "T1003", ConfidenceWeights.HIGH),
+            (
+                ["cat /etc/shadow", "sam dump", "secretsdump"],
+                "T1003",
+                ConfidenceWeights.HIGH,
+            ),
             (["crontab", "at ", "schtasks"], "T1053", ConfidenceWeights.HIGH),
-            (["systemctl stop", "service stop", "kill "], "T1562", ConfidenceWeights.MEDIUM),
+            (
+                ["systemctl stop", "service stop", "kill "],
+                "T1562",
+                ConfidenceWeights.MEDIUM,
+            ),
             (["alias", "export PATH"], "T1059", ConfidenceWeights.MEDIUM),
             (["python", "perl ", "ruby", "node"], "T1059", ConfidenceWeights.HIGH),
             (["powershell", "ps1", "Invoke-"], "T1059", ConfidenceWeights.HIGH),
@@ -665,10 +695,18 @@ class MITREAttackMapper:
             (["passwd", "useradd", "usermod"], "T1098", ConfidenceWeights.HIGH),
             (["history", "cat ~/.bash_history"], "T1070", ConfidenceWeights.MEDIUM),
             (["clear", "rm -rf"], "T1070", ConfidenceWeights.MEDIUM),
-            (["proxy", "tunnel", "socks", "proxychain"], "T1090", ConfidenceWeights.HIGH),
+            (
+                ["proxy", "tunnel", "socks", "proxychain"],
+                "T1090",
+                ConfidenceWeights.HIGH,
+            ),
             (["nslookup", "dig ", "host "], "T1590", ConfidenceWeights.MEDIUM),
             (["group", "net user", "net group"], "T1069", ConfidenceWeights.HIGH),
-            (["systeminfo", "cat /proc/cpuinfo", "lscpu", "free "], "T1082", ConfidenceWeights.HIGH),
+            (
+                ["systeminfo", "cat /proc/cpuinfo", "lscpu", "free "],
+                "T1082",
+                ConfidenceWeights.HIGH,
+            ),
             (["lsblk", "mount", "df "], "T1083", ConfidenceWeights.MEDIUM),
         ]
 
@@ -770,20 +808,25 @@ class AttackTimelineBuilder(TimelineBuilder):
         collected_actions = self._events.get(session_id, [])
 
         if not collected_actions:
-            logger.info("No events for session %s, returning empty timeline", session_id)
+            logger.info(
+                "No events for session %s, returning empty timeline", session_id
+            )
             return []
 
         phase_map: dict[AttackPhase, list[dict]] = {}
         for action in collected_actions:
-            action_record = cast(ActionRecord, {
-                "action_type": action.get("action_type"),
-                "data": action.get("data", {}),
-                "seq": action.get("seq", 0),
-                "timestamp": action.get("timestamp", ""),
-                "direction": action.get("direction", "inbound"),
-                "raw": action.get("raw", ""),
-                "duration_ms": action.get("duration_ms", 0.0),
-            })
+            action_record = cast(
+                ActionRecord,
+                {
+                    "action_type": action.get("action_type"),
+                    "data": action.get("data", {}),
+                    "seq": action.get("seq", 0),
+                    "timestamp": action.get("timestamp", ""),
+                    "direction": action.get("direction", "inbound"),
+                    "raw": action.get("raw", ""),
+                    "duration_ms": action.get("duration_ms", 0.0),
+                },
+            )
 
             techniques = self._mitre.map_action(action_record)
             for tid in techniques:
@@ -827,15 +870,18 @@ class AttackTimelineBuilder(TimelineBuilder):
         mapping: dict[str, list[dict[str, Any]]] = {}
 
         for action in collected_actions:
-            action_record = cast(ActionRecord, {
-                "action_type": action.get("action_type"),
-                "data": action.get("data", {}),
-                "seq": action.get("seq", 0),
-                "timestamp": action.get("timestamp", ""),
-                "direction": action.get("direction", "inbound"),
-                "raw": action.get("raw", ""),
-                "duration_ms": action.get("duration_ms", 0.0),
-            })
+            action_record = cast(
+                ActionRecord,
+                {
+                    "action_type": action.get("action_type"),
+                    "data": action.get("data", {}),
+                    "seq": action.get("seq", 0),
+                    "timestamp": action.get("timestamp", ""),
+                    "direction": action.get("direction", "inbound"),
+                    "raw": action.get("raw", ""),
+                    "duration_ms": action.get("duration_ms", 0.0),
+                },
+            )
             techniques = self._mitre.map_action(action_record)
             for tid in techniques:
                 info = self._mitre.get_technique_info(tid)
@@ -898,7 +944,9 @@ class AttackTimelineBuilder(TimelineBuilder):
                     continue
                 seen_techniques.add(tid)
 
-                timestamps = [g.get("timestamp", "") for g in group if g.get("timestamp")]
+                timestamps = [
+                    g.get("timestamp", "") for g in group if g.get("timestamp")
+                ]
                 timestamps.sort()
                 event_ids: list[str] = []
                 for g in group:
@@ -907,18 +955,24 @@ class AttackTimelineBuilder(TimelineBuilder):
                         event_ids.extend(eids)
 
                 info = self._mitre.get_technique_info(tid)
-                avg_confidence = sum(g.get("confidence", 0.0) for g in group) / max(len(group), 1)
+                avg_confidence = sum(g.get("confidence", 0.0) for g in group) / max(
+                    len(group), 1
+                )
 
-                timeline.append({
-                    "phase": phase,
-                    "timestamp": timestamps[0] if timestamps else "",
-                    "technique_id": tid,
-                    "technique_name": info.get("name", "Unknown"),
-                    "tactic": info.get("tactic", "Unknown"),
-                    "event_ids": list(set(event_ids)),
-                    "description": self._build_phase_description(phase, group, info),
-                    "confidence": round(avg_confidence, 2),
-                })
+                timeline.append(
+                    {
+                        "phase": phase,
+                        "timestamp": timestamps[0] if timestamps else "",
+                        "technique_id": tid,
+                        "technique_name": info.get("name", "Unknown"),
+                        "tactic": info.get("tactic", "Unknown"),
+                        "event_ids": list(set(event_ids)),
+                        "description": self._build_phase_description(
+                            phase, group, info
+                        ),
+                        "confidence": round(avg_confidence, 2),
+                    }
+                )
 
         return cast(list[TimelineEvent], timeline)
 
@@ -950,7 +1004,9 @@ class AttackTimelineBuilder(TimelineBuilder):
             detail = f" and {extras} more related action{'s' if extras > 1 else ''}"
             if sample:
                 return f"{technique_name} ({tactic}): {sample}{detail}"
-            return f"{technique_name} ({tactic}): {count} action{'s' if count > 1 else ''}"
+            return (
+                f"{technique_name} ({tactic}): {count} action{'s' if count > 1 else ''}"
+            )
         return f"{technique_name} ({tactic}) detected"
 
     def _compute_confidence(self, action: dict, technique_id: str) -> float:

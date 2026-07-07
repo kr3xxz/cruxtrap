@@ -1,18 +1,20 @@
 """Compare ML vs baseline on synthetic AND real data."""
+
 import json
 import logging
-from typing import Dict, List, Any, Tuple
+from typing import Dict, Any
 
-import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, precision_recall_fscore_support, classification_report
+from sklearn.metrics import accuracy_score, classification_report
 
 from ml.dataset import generate_dataset_with_features
 from ml.features import extract_features
 from ml.baseline import BaselineClassifier
 from ml.classifier import MLClassifier
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 logger = logging.getLogger("ml.evaluate")
 
 
@@ -50,9 +52,13 @@ def evaluate_on_synthetic(n_samples: int = 2000) -> Dict[str, Any]:
             }
             features = row.to_dict()
             # Simulate prediction from features directly
-            result = ml._fallback_prediction(event) if not ml._loaded else {
-                "attack_type": "unknown",
-            }
+            result = (
+                ml._fallback_prediction(event)
+                if not ml._loaded
+                else {
+                    "attack_type": "unknown",
+                }
+            )
             y_pred_ml.append(result["attack_type"])
     else:
         y_pred_ml = y_pred_baseline
@@ -106,7 +112,6 @@ def evaluate_on_real(real_events_path: str) -> Dict[str, Any]:
     # ML
     ml = MLClassifier()
     ml.load_models()
-    y_pred_ml = y_pred_baseline  # Fallback
 
     return {
         "source": "real_data",
@@ -131,12 +136,14 @@ def compare_and_report(synthetic_results: Dict, real_results: Dict = None) -> st
     ]
 
     if real_results:
-        report_lines.extend([
-            f"--- Real Data ({real_results.get('n_samples', 'N/A')} samples) ---",
-            f"  Baseline Accuracy: {real_results.get('baseline_accuracy', 'N/A')}",
-            f"  ML Accuracy:       {real_results.get('ml_accuracy', 'N/A')}",
-            "",
-        ])
+        report_lines.extend(
+            [
+                f"--- Real Data ({real_results.get('n_samples', 'N/A')} samples) ---",
+                f"  Baseline Accuracy: {real_results.get('baseline_accuracy', 'N/A')}",
+                f"  ML Accuracy:       {real_results.get('ml_accuracy', 'N/A')}",
+                "",
+            ]
+        )
 
     report_lines.append("=" * 60)
     return "\n".join(report_lines)

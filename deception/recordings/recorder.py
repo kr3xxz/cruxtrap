@@ -15,7 +15,7 @@ import logging
 import os
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Dict, List, Optional, cast
+from typing import Any, Optional, cast
 
 import redis.asyncio as aioredis
 
@@ -147,7 +147,9 @@ class SessionStats:
             duration = (end_ts - start_ts).total_seconds()
 
         severity_score = SessionStats._compute_severity(
-            action_count, credential_count, tool_signatures,
+            action_count,
+            credential_count,
+            tool_signatures,
         )
 
         return {
@@ -221,7 +223,9 @@ class CompleteSessionRecorder(SessionRecorderBase):
             await self._redis.ping()
             return self._redis
         except Exception as exc:
-            logger.warning("Redis unavailable, skipping stream publish", extra={"error": str(exc)})
+            logger.warning(
+                "Redis unavailable, skipping stream publish", extra={"error": str(exc)}
+            )
             return None
 
     async def _publish_to_stream(
@@ -337,7 +341,10 @@ class CompleteSessionRecorder(SessionRecorderBase):
                 meta["duration"] = 0.0
 
         meta["status"] = "ended"
-        logger.info("Session ended", extra={"session_id": session_id, "duration": meta.get("duration")})
+        logger.info(
+            "Session ended",
+            extra={"session_id": session_id, "duration": meta.get("duration")},
+        )
         return meta
 
     async def finalize_session(self, session_id: str) -> SessionMetadata:  # type: ignore[override]
@@ -357,14 +364,17 @@ class CompleteSessionRecorder(SessionRecorderBase):
 
         severity_val = stats["severity_score"]
         meta["severity"] = (
-            Severity.CRITICAL.name if severity_val >= 8.0
-            else Severity.HIGH.name if severity_val >= 6.0
-            else Severity.MEDIUM.name if severity_val >= 4.0
-            else Severity.LOW.name if severity_val >= 2.0
+            Severity.CRITICAL.name
+            if severity_val >= 8.0
+            else Severity.HIGH.name
+            if severity_val >= 6.0
+            else Severity.MEDIUM.name
+            if severity_val >= 4.0
+            else Severity.LOW.name
+            if severity_val >= 2.0
             else Severity.INFO.name
         )
 
-        captured = cast(list, meta.setdefault("credentials_captured", []))
         uploaded = cast(list, meta.setdefault("files_uploaded", []))
         downloaded = cast(list, meta.setdefault("files_downloaded", []))
 
@@ -373,15 +383,19 @@ class CompleteSessionRecorder(SessionRecorderBase):
             data = act.get("data", {})
             if isinstance(data, dict):
                 if atype in (EventType.FILE_UPLOAD,):
-                    uploaded.append({
-                        "filename": data.get("filename"),
-                        "path": data.get("path"),
-                    })
+                    uploaded.append(
+                        {
+                            "filename": data.get("filename"),
+                            "path": data.get("path"),
+                        }
+                    )
                 elif atype in (EventType.FILE_DOWNLOAD,):
-                    downloaded.append({
-                        "filename": data.get("filename"),
-                        "path": data.get("path"),
-                    })
+                    downloaded.append(
+                        {
+                            "filename": data.get("filename"),
+                            "path": data.get("path"),
+                        }
+                    )
 
         if self.recording_config.compress:
             ActionCompressor.compress(actions)
@@ -481,7 +495,11 @@ class CompleteSessionRecorder(SessionRecorderBase):
             cmds = cast(list, meta.setdefault("commands_executed", []))
             cmds.append(command)
         return await self.record_action(
-            session_id, EventType.COMMAND, data, direction="outbound", raw=command,
+            session_id,
+            EventType.COMMAND,
+            data,
+            direction="outbound",
+            raw=command,
         )
 
     async def record_file_operation(
@@ -510,7 +528,11 @@ class CompleteSessionRecorder(SessionRecorderBase):
         }
         atype = action_map.get(operation, EventType.FILE_READ)
         return await self.record_action(
-            session_id, atype, data, direction="inbound", raw=f"{operation} {filename}",
+            session_id,
+            atype,
+            data,
+            direction="inbound",
+            raw=f"{operation} {filename}",
         )
 
     async def record_credential(
@@ -584,7 +606,11 @@ class CompleteSessionRecorder(SessionRecorderBase):
             env_inter = cast(list, meta.setdefault("environment_interactions", []))
             env_inter.append(data)
         return await self.record_action(
-            session_id, atype, data, direction="inbound", raw=f"env {operation} {var}",
+            session_id,
+            atype,
+            data,
+            direction="inbound",
+            raw=f"env {operation} {var}",
         )
 
     async def record_http_request(
@@ -632,7 +658,11 @@ class CompleteSessionRecorder(SessionRecorderBase):
             queries = cast(list, meta.setdefault("queries_executed", []))
             queries.append(query)
         return await self.record_action(
-            session_id, EventType.DB_QUERY, data, direction="outbound", raw=query,
+            session_id,
+            EventType.DB_QUERY,
+            data,
+            direction="outbound",
+            raw=query,
         )
 
     async def record_process_action(
@@ -657,7 +687,11 @@ class CompleteSessionRecorder(SessionRecorderBase):
         else:
             atype = EventType.PROCESS_LIST
         return await self.record_action(
-            session_id, atype, data, direction="inbound", raw=f"process {action} {command}",
+            session_id,
+            atype,
+            data,
+            direction="inbound",
+            raw=f"process {action} {command}",
         )
 
     async def record_filesystem_navigation(
@@ -672,7 +706,11 @@ class CompleteSessionRecorder(SessionRecorderBase):
         }
         atype = EventType.DIRECTORY_CHANGE if action == "cd" else EventType.FILE_LIST
         return await self.record_action(
-            session_id, atype, data, direction="inbound", raw=f"{action} {path}",
+            session_id,
+            atype,
+            data,
+            direction="inbound",
+            raw=f"{action} {path}",
         )
 
     # ── Query & export ────────────────────────────────────────────
@@ -790,17 +828,21 @@ class CompleteSessionRecorder(SessionRecorderBase):
     def _export_csv(self, actions: list[ActionRecord]) -> str:
         output = io.StringIO()
         writer = csv.writer(output)
-        writer.writerow(["seq", "timestamp", "action_type", "direction", "raw", "duration_ms"])
+        writer.writerow(
+            ["seq", "timestamp", "action_type", "direction", "raw", "duration_ms"]
+        )
         for act in actions:
             at = act.get("action_type")
-            writer.writerow([
-                act.get("seq"),
-                act.get("timestamp"),
-                at.name if at else "",
-                act.get("direction"),
-                act.get("raw"),
-                act.get("duration_ms"),
-            ])
+            writer.writerow(
+                [
+                    act.get("seq"),
+                    act.get("timestamp"),
+                    at.name if at else "",
+                    act.get("direction"),
+                    act.get("raw"),
+                    act.get("duration_ms"),
+                ]
+            )
         return output.getvalue()
 
 

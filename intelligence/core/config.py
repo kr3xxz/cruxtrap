@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass, field
-from typing import Optional
 
 logger = logging.getLogger("intelligence.config")
 
@@ -14,7 +13,9 @@ class IntelligenceConfig:
         default_factory=lambda: os.environ.get("IOC_DB_PATH", "/data/ioc_store.jsonl")
     )
     malware_store_path: str = field(
-        default_factory=lambda: os.environ.get("MALWARE_STORE_PATH", "/data/malware_samples/")
+        default_factory=lambda: os.environ.get(
+            "MALWARE_STORE_PATH", "/data/malware_samples/"
+        )
     )
     sigma_rules_path: str = field(
         default_factory=lambda: os.environ.get("SIGMA_RULES_PATH", "/data/sigma_rules/")
@@ -26,34 +27,52 @@ class IntelligenceConfig:
         default_factory=lambda: os.environ.get("REPORTS_PATH", "/data/reports/")
     )
     enable_intent_prediction: bool = field(
-        default_factory=lambda: os.environ.get("ENABLE_INTENT_PREDICTION", "true").lower() == "true"
+        default_factory=lambda: os.environ.get(
+            "ENABLE_INTENT_PREDICTION", "true"
+        ).lower()
+        == "true"
     )
     enable_mitre_mapping: bool = field(
-        default_factory=lambda: os.environ.get("ENABLE_MITRE_MAPPING", "true").lower() == "true"
+        default_factory=lambda: os.environ.get("ENABLE_MITRE_MAPPING", "true").lower()
+        == "true"
     )
     enable_ioc_extraction: bool = field(
-        default_factory=lambda: os.environ.get("ENABLE_IOC_EXTRACTION", "true").lower() == "true"
+        default_factory=lambda: os.environ.get("ENABLE_IOC_EXTRACTION", "true").lower()
+        == "true"
     )
     enable_malware_analysis: bool = field(
-        default_factory=lambda: os.environ.get("ENABLE_MALWARE_ANALYSIS", "true").lower() == "true"
+        default_factory=lambda: os.environ.get(
+            "ENABLE_MALWARE_ANALYSIS", "true"
+        ).lower()
+        == "true"
     )
     enable_sigma_generation: bool = field(
-        default_factory=lambda: os.environ.get("ENABLE_SIGMA_GENERATION", "true").lower() == "true"
+        default_factory=lambda: os.environ.get(
+            "ENABLE_SIGMA_GENERATION", "true"
+        ).lower()
+        == "true"
     )
     enable_yara_generation: bool = field(
-        default_factory=lambda: os.environ.get("ENABLE_YARA_GENERATION", "true").lower() == "true"
+        default_factory=lambda: os.environ.get("ENABLE_YARA_GENERATION", "true").lower()
+        == "true"
     )
     enable_gap_analysis: bool = field(
-        default_factory=lambda: os.environ.get("ENABLE_GAP_ANALYSIS", "true").lower() == "true"
+        default_factory=lambda: os.environ.get("ENABLE_GAP_ANALYSIS", "true").lower()
+        == "true"
     )
     enable_narrative: bool = field(
-        default_factory=lambda: os.environ.get("ENABLE_NARRATIVE", "true").lower() == "true"
+        default_factory=lambda: os.environ.get("ENABLE_NARRATIVE", "true").lower()
+        == "true"
     )
     intent_confidence_threshold: float = field(
-        default_factory=lambda: float(os.environ.get("INTENT_CONFIDENCE_THRESHOLD", "0.3"))
+        default_factory=lambda: float(
+            os.environ.get("INTENT_CONFIDENCE_THRESHOLD", "0.3")
+        )
     )
     mitre_confidence_threshold: float = field(
-        default_factory=lambda: float(os.environ.get("MITRE_CONFIDENCE_THRESHOLD", "0.3"))
+        default_factory=lambda: float(
+            os.environ.get("MITRE_CONFIDENCE_THRESHOLD", "0.3")
+        )
     )
     ioc_confidence_threshold: float = field(
         default_factory=lambda: float(os.environ.get("IOC_CONFIDENCE_THRESHOLD", "0.3"))

@@ -9,7 +9,6 @@ service simulation (Git, Jenkins, NAS, Kubernetes, databases, Vault).
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import random
@@ -27,33 +26,98 @@ INTERNAL_LATENCY: Tuple[int, int] = (1, 50)
 EXTERNAL_LATENCY: Tuple[int, int] = (50, 200)
 
 COMMON_PORTS: Dict[int, str] = {
-    21: "ftp", 22: "ssh", 23: "telnet", 25: "smtp", 53: "dns",
-    80: "http", 110: "pop3", 111: "rpcbind", 135: "msrpc",
-    139: "netbios-ssn", 143: "imap", 389: "ldap", 443: "https",
-    445: "microsoft-ds", 465: "smtps", 514: "syslog", 587: "submission",
-    636: "ldaps", 993: "imaps", 995: "pop3s", 1080: "socks",
-    1194: "openvpn", 1352: "lotus-notes", 1433: "mssql",
-    1521: "oracle-db", 1723: "pptp", 2049: "nfs", 2375: "docker",
-    2376: "docker-tls", 2424: "orientdb", 2483: "oracle-db",
-    2484: "oracle-db-tls", 3128: "squid", 3268: "ldap-gc",
-    3269: "ldap-gc-ssl", 3306: "mysql", 3389: "rdp", 3478: "stun",
-    4369: "epmd", 4444: "metasploit", 4567: "cassandra", 4789: "vxlan",
-    5000: "docker-registry", 5222: "xmpp", 5432: "postgresql",
-    5555: "adb", 5601: "kibana", 5672: "amqp", 5850: "openfire",
-    5900: "vnc", 5901: "vnc-1", 5985: "winrm-http", 5986: "winrm-https",
-    6000: "x11", 6379: "redis", 6443: "kubernetes", 6667: "irc",
-    6668: "ircs", 7077: "spark-master", 8000: "http-alt",
-    8001: "k8s-dashboard", 8009: "ajp13", 8080: "http-proxy",
-    8081: "http-alt2", 8086: "influxdb", 8087: "mqtt",
-    8088: "http-alt3", 8090: "http-alt4", 8140: "puppet",
-    8200: "vault", 8300: "consul", 8400: "nomad", 8443: "https-alt",
-    8500: "consul-ui", 8888: "jupyter", 9000: "sonarqube",
-    9001: "supervisor", 9042: "cassandra-native", 9090: "prometheus",
-    9092: "kafka", 9100: "node-exporter", 9200: "elasticsearch",
-    9300: "elasticsearch-transport", 9418: "git-daemon",
-    9999: "zookeeper", 11211: "memcached", 15672: "rabbitmq-mgmt",
-    27017: "mongodb", 27018: "mongodb-shard", 50000: "sap",
-    50070: "hdfs-namenode", 50075: "hdfs-datanode",
+    21: "ftp",
+    22: "ssh",
+    23: "telnet",
+    25: "smtp",
+    53: "dns",
+    80: "http",
+    110: "pop3",
+    111: "rpcbind",
+    135: "msrpc",
+    139: "netbios-ssn",
+    143: "imap",
+    389: "ldap",
+    443: "https",
+    445: "microsoft-ds",
+    465: "smtps",
+    514: "syslog",
+    587: "submission",
+    636: "ldaps",
+    993: "imaps",
+    995: "pop3s",
+    1080: "socks",
+    1194: "openvpn",
+    1352: "lotus-notes",
+    1433: "mssql",
+    1521: "oracle-db",
+    1723: "pptp",
+    2049: "nfs",
+    2375: "docker",
+    2376: "docker-tls",
+    2424: "orientdb",
+    2483: "oracle-db",
+    2484: "oracle-db-tls",
+    3128: "squid",
+    3268: "ldap-gc",
+    3269: "ldap-gc-ssl",
+    3306: "mysql",
+    3389: "rdp",
+    3478: "stun",
+    4369: "epmd",
+    4444: "metasploit",
+    4567: "cassandra",
+    4789: "vxlan",
+    5000: "docker-registry",
+    5222: "xmpp",
+    5432: "postgresql",
+    5555: "adb",
+    5601: "kibana",
+    5672: "amqp",
+    5850: "openfire",
+    5900: "vnc",
+    5901: "vnc-1",
+    5985: "winrm-http",
+    5986: "winrm-https",
+    6000: "x11",
+    6379: "redis",
+    6443: "kubernetes",
+    6667: "irc",
+    6668: "ircs",
+    7077: "spark-master",
+    8000: "http-alt",
+    8001: "k8s-dashboard",
+    8009: "ajp13",
+    8080: "http-proxy",
+    8081: "http-alt2",
+    8086: "influxdb",
+    8087: "mqtt",
+    8088: "http-alt3",
+    8090: "http-alt4",
+    8140: "puppet",
+    8200: "vault",
+    8300: "consul",
+    8400: "nomad",
+    8443: "https-alt",
+    8500: "consul-ui",
+    8888: "jupyter",
+    9000: "sonarqube",
+    9001: "supervisor",
+    9042: "cassandra-native",
+    9090: "prometheus",
+    9092: "kafka",
+    9100: "node-exporter",
+    9200: "elasticsearch",
+    9300: "elasticsearch-transport",
+    9418: "git-daemon",
+    9999: "zookeeper",
+    11211: "memcached",
+    15672: "rabbitmq-mgmt",
+    27017: "mongodb",
+    27018: "mongodb-shard",
+    50000: "sap",
+    50070: "hdfs-namenode",
+    50075: "hdfs-datanode",
 }
 
 BANNERS: Dict[int, List[str]] = {
@@ -120,7 +184,9 @@ def _generate_mac() -> str:
 def _generate_mac_aws(ip_last_octet: int) -> str:
     """Generate an AWS-style MAC with consistent OUI."""
     oui = "0a:1b:2c"
-    rest = f"{ip_last_octet:02x}:{random.randint(0, 255):02x}:{random.randint(0, 255):02x}"
+    rest = (
+        f"{ip_last_octet:02x}:{random.randint(0, 255):02x}:{random.randint(0, 255):02x}"
+    )
     return f"{oui}:{rest}"
 
 
@@ -237,41 +303,46 @@ class EnterpriseNetworkSimulator(NetworkSimulator):
 
             # ARP entry
             mac = host.get("mac", _generate_mac())
-            self._arp_entries.append({
-                "ip": ip,
-                "mac": mac,
-                "hostname": hostname,
-                "interface": host.get("interface", "eth0"),
-                "type": "dynamic",
-            })
+            self._arp_entries.append(
+                {
+                    "ip": ip,
+                    "mac": mac,
+                    "hostname": hostname,
+                    "interface": host.get("interface", "eth0"),
+                    "type": "dynamic",
+                }
+            )
 
         # Routing table from subnets
         default_gateway = "10.0.0.1"
         for subnet in self._subnets:
             cidr = subnet.get("cidr", "10.0.0.0/24")
-            gateway = subnet.get("gateway", default_gateway)
             interface = subnet.get("interface", "eth0")
             network = subnet.get("name", "unknown")
-            self._routing_entries.append({
-                "destination": cidr,
-                "gateway": "0.0.0.0",
-                "genmask": self._cidr_to_genmask(cidr),
-                "flags": "U",
-                "interface": interface,
-                "metric": 10,
-                "network": network,
-            })
+            self._routing_entries.append(
+                {
+                    "destination": cidr,
+                    "gateway": "0.0.0.0",
+                    "genmask": self._cidr_to_genmask(cidr),
+                    "flags": "U",
+                    "interface": interface,
+                    "metric": 10,
+                    "network": network,
+                }
+            )
 
         # Default route
-        self._routing_entries.append({
-            "destination": "0.0.0.0",
-            "gateway": default_gateway,
-            "genmask": "0.0.0.0",
-            "flags": "UG",
-            "interface": "eth0",
-            "metric": 100,
-            "network": "default",
-        })
+        self._routing_entries.append(
+            {
+                "destination": "0.0.0.0",
+                "gateway": default_gateway,
+                "genmask": "0.0.0.0",
+                "flags": "UG",
+                "interface": "eth0",
+                "metric": 100,
+                "network": "default",
+            }
+        )
 
         # DNS Records
         self._soa_record = {
@@ -284,14 +355,20 @@ class EnterpriseNetworkSimulator(NetworkSimulator):
             "minimum_ttl": 300,
         }
         self._ns_records = [
-            {"nameserver": f"ns1.{self._domain}", "ip": self._ip_for_hostname(f"ns1")},
-            {"nameserver": f"ns2.{self._domain}", "ip": self._ip_for_hostname(f"ns2")},
+            {"nameserver": f"ns1.{self._domain}", "ip": self._ip_for_hostname("ns1")},
+            {"nameserver": f"ns2.{self._domain}", "ip": self._ip_for_hostname("ns2")},
         ]
         self._mx_records = [
-            {"preference": 10, "exchange": f"mail.{self._domain}",
-             "ip": self._ip_for_hostname("mail")},
-            {"preference": 20, "exchange": f"mail2.{self._domain}",
-             "ip": self._ip_for_hostname("mail2")},
+            {
+                "preference": 10,
+                "exchange": f"mail.{self._domain}",
+                "ip": self._ip_for_hostname("mail"),
+            },
+            {
+                "preference": 20,
+                "exchange": f"mail2.{self._domain}",
+                "ip": self._ip_for_hostname("mail2"),
+            },
         ]
         self._txt_records = {
             self._domain: [
@@ -335,7 +412,9 @@ class EnterpriseNetworkSimulator(NetworkSimulator):
     def _ip_for_hostname(self, hostname: str) -> str:
         """Resolve a short hostname to an IP or return a default."""
         h = hostname if "." in hostname else f"{hostname}.{self._domain}"
-        return self._dns_forward.get(h, self._dns_forward.get(hostname, f"10.0.0.{random.randint(2, 254)}"))
+        return self._dns_forward.get(
+            h, self._dns_forward.get(hostname, f"10.0.0.{random.randint(2, 254)}")
+        )
 
     def _get_host_by_ip(self, ip: str) -> Optional[Dict[str, Any]]:
         """Return the first host dict whose IP matches *ip*."""
@@ -374,8 +453,9 @@ class EnterpriseNetworkSimulator(NetworkSimulator):
         """Simulate a port scan against *subnet*; return open port metadata."""
         _simulate_external_delay()
         results: List[Dict[str, Any]] = []
-        target_hosts = [h for h in self._hosts
-                        if h.get("ip", "").startswith(subnet.split(".")[0])]
+        target_hosts = [
+            h for h in self._hosts if h.get("ip", "").startswith(subnet.split(".")[0])
+        ]
         if not target_hosts:
             target_hosts = self._hosts
 
@@ -388,19 +468,28 @@ class EnterpriseNetworkSimulator(NetworkSimulator):
             for port in ports:
                 if port in open_ports:
                     service = COMMON_PORTS.get(port, "unknown")
-                    results.append({
-                        "host": ip,
-                        "port": port,
-                        "protocol": "tcp",
-                        "state": "open",
-                        "service": service,
-                        "banner": random.choice(BANNERS.get(port, [f"Service on port {port}"]))
-                        if port in BANNERS else None,
-                    })
+                    results.append(
+                        {
+                            "host": ip,
+                            "port": port,
+                            "protocol": "tcp",
+                            "state": "open",
+                            "service": service,
+                            "banner": random.choice(
+                                BANNERS.get(port, [f"Service on port {port}"])
+                            )
+                            if port in BANNERS
+                            else None,
+                        }
+                    )
 
         self._logger.debug(
             "Port scan complete",
-            extra={"subnet": subnet, "ports_scanned": len(ports), "open_found": len(results)},
+            extra={
+                "subnet": subnet,
+                "ports_scanned": len(ports),
+                "open_found": len(results),
+            },
         )
         return results
 
@@ -458,16 +547,18 @@ class EnterpriseNetworkSimulator(NetworkSimulator):
         for svc in services:
             port = svc.get("port", 0)
             banner = random.choice(BANNERS.get(port, [])) if port in BANNERS else None
-            result.append({
-                "ip": ip,
-                "port": port,
-                "protocol": svc.get("protocol", "tcp"),
-                "state": "open",
-                "name": svc.get("name", COMMON_PORTS.get(port, "unknown")),
-                "version": svc.get("version", "unknown"),
-                "banner": banner,
-                "fingerprint": self._fingerprint_service(svc),
-            })
+            result.append(
+                {
+                    "ip": ip,
+                    "port": port,
+                    "protocol": svc.get("protocol", "tcp"),
+                    "state": "open",
+                    "name": svc.get("name", COMMON_PORTS.get(port, "unknown")),
+                    "version": svc.get("version", "unknown"),
+                    "banner": banner,
+                    "fingerprint": self._fingerprint_service(svc),
+                }
+            )
         return result
 
     @staticmethod
@@ -505,22 +596,36 @@ class EnterpriseNetworkSimulator(NetworkSimulator):
             hops: List[str] = []
             for i in range(hop_count):
                 if i < len(intermediate):
-                    hops.append(f"{i + 1}  {intermediate[i]}  {_random_latency(INTERNAL_LATENCY):.1f} ms")
+                    hops.append(
+                        f"{i + 1}  {intermediate[i]}  {_random_latency(INTERNAL_LATENCY):.1f} ms"
+                    )
                 else:
-                    hops.append(f"{i + 1}  {prefix}.{random.randint(2, 254)}  {_random_latency(INTERNAL_LATENCY):.1f} ms")
-            hops.append(f"{hop_count + 1}  {ip}  {_random_latency(INTERNAL_LATENCY):.1f} ms")
+                    hops.append(
+                        f"{i + 1}  {prefix}.{random.randint(2, 254)}  {_random_latency(INTERNAL_LATENCY):.1f} ms"
+                    )
+            hops.append(
+                f"{hop_count + 1}  {ip}  {_random_latency(INTERNAL_LATENCY):.1f} ms"
+            )
         else:
             external_gateways = [
-                "72.14.204.1", "72.14.237.1", "209.85.252.1",
-                "4.2.2.1", "208.67.220.1", "8.8.8.1",
+                "72.14.204.1",
+                "72.14.237.1",
+                "209.85.252.1",
+                "4.2.2.1",
+                "208.67.220.1",
+                "8.8.8.1",
             ]
             hops = []
             for i in range(min(hop_count, 5)):
                 gw = random.choice(external_gateways)
-                hops.append(f"{i + 1}  {gw}  {_random_latency(EXTERNAL_LATENCY):.1f} ms")
+                hops.append(
+                    f"{i + 1}  {gw}  {_random_latency(EXTERNAL_LATENCY):.1f} ms"
+                )
             for i in range(5, hop_count):
                 hops.append(f"{i + 1}  * * *")
-            hops.append(f"{hop_count + 1}  {ip}  {_random_latency(EXTERNAL_LATENCY):.1f} ms")
+            hops.append(
+                f"{hop_count + 1}  {ip}  {_random_latency(EXTERNAL_LATENCY):.1f} ms"
+            )
 
         return hops
 
@@ -535,7 +640,9 @@ class EnterpriseNetworkSimulator(NetworkSimulator):
             h.get("ip", h.get("internal_ip", "")) == ip for h in self._hosts
         )
         if exists:
-            latency = _random_latency(INTERNAL_LATENCY if self._is_internal_ip(ip) else EXTERNAL_LATENCY)
+            latency = _random_latency(
+                INTERNAL_LATENCY if self._is_internal_ip(ip) else EXTERNAL_LATENCY
+            )
             time.sleep(latency / 1000.0)
         return exists
 
@@ -616,7 +723,9 @@ class EnterpriseNetworkSimulator(NetworkSimulator):
 
         elif rt == "TXT":
             for domain, txts in self._txt_records.items():
-                if record == domain or record.endswith(domain.replace(f".{self._domain}", "")):
+                if record == domain or record.endswith(
+                    domain.replace(f".{self._domain}", "")
+                ):
                     results.extend(txts)
 
         elif rt == "CNAME":
@@ -653,7 +762,6 @@ class EnterpriseNetworkSimulator(NetworkSimulator):
         """
         _simulate_internal_delay()
         connections: List[Dict[str, Any]] = []
-        host = self._get_host_by_ip(ip) or {}
 
         open_ports = self._host_open_ports.get(ip, [22, 80, 443])
         services = self._host_services.get(ip, [])
@@ -663,35 +771,45 @@ class EnterpriseNetworkSimulator(NetworkSimulator):
             service_name = COMMON_PORTS.get(port, "unknown")
             svc = next((s for s in services if s.get("port") == port), {})
             version = svc.get("version", "unknown")
-            connections.append({
-                "protocol": "tcp",
-                "local_address": f"{ip}:{port}",
-                "remote_address": "0.0.0.0:*",
-                "state": "LISTEN",
-                "pid": random.randint(1, 9999),
-                "program": service_name,
-                "version": version,
-                "user": random.choice(["root", "www-data", "nobody"]),
-            })
+            connections.append(
+                {
+                    "protocol": "tcp",
+                    "local_address": f"{ip}:{port}",
+                    "remote_address": "0.0.0.0:*",
+                    "state": "LISTEN",
+                    "pid": random.randint(1, 9999),
+                    "program": service_name,
+                    "version": version,
+                    "user": random.choice(["root", "www-data", "nobody"]),
+                }
+            )
 
         # Active outbound connections (established)
-        internal_ips = [h.get("ip", h.get("internal_ip", "")) for h in self._hosts if h.get("ip", "") != ip]
+        internal_ips = [
+            h.get("ip", h.get("internal_ip", ""))
+            for h in self._hosts
+            if h.get("ip", "") != ip
+        ]
         for _ in range(random.randint(1, 5)):
             if not internal_ips:
                 break
             remote_ip = random.choice(internal_ips)
             remote_port = random.choice([22, 80, 443, 3306, 5432, 6379, 9200, 8080])
             local_port = random.randint(40000, 60000)
-            connections.append({
-                "protocol": "tcp",
-                "local_address": f"{ip}:{local_port}",
-                "remote_address": f"{remote_ip}:{remote_port}",
-                "state": "ESTABLISHED",
-                "pid": random.randint(1, 9999),
-                "program": random.choice(["ssh", "curl", "wget", "psql", "mysql", "redis-cli"]),
-                "version": "",
-                "user": random.choice(["root", "www-data", "appuser"]),
-            })
+            connections.append(
+                {
+                    "protocol": "tcp",
+                    "local_address": f"{ip}:{local_port}",
+                    "remote_address": f"{remote_ip}:{remote_port}",
+                    "state": "ESTABLISHED",
+                    "pid": random.randint(1, 9999),
+                    "program": random.choice(
+                        ["ssh", "curl", "wget", "psql", "mysql", "redis-cli"]
+                    ),
+                    "version": "",
+                    "user": random.choice(["root", "www-data", "appuser"]),
+                }
+            )
 
         return connections
 
@@ -724,23 +842,47 @@ class AWSMetadataEndpoint:
     """
 
     INSTANCE_TYPES: List[str] = [
-        "t3.medium", "t3.large", "t3.xlarge", "t3.2xlarge",
-        "m5.large", "m5.xlarge", "m5.2xlarge", "m5.4xlarge",
-        "c5.large", "c5.xlarge", "c5.2xlarge", "c5.4xlarge",
-        "r5.large", "r5.xlarge", "r5.2xlarge",
-        "i3.large", "i3.xlarge", "i3.2xlarge",
+        "t3.medium",
+        "t3.large",
+        "t3.xlarge",
+        "t3.2xlarge",
+        "m5.large",
+        "m5.xlarge",
+        "m5.2xlarge",
+        "m5.4xlarge",
+        "c5.large",
+        "c5.xlarge",
+        "c5.2xlarge",
+        "c5.4xlarge",
+        "r5.large",
+        "r5.xlarge",
+        "r5.2xlarge",
+        "i3.large",
+        "i3.xlarge",
+        "i3.2xlarge",
     ]
 
     REGIONS: List[str] = [
-        "us-east-1", "us-east-2", "us-west-1", "us-west-2",
-        "eu-west-1", "eu-west-2", "eu-central-1", "ap-southeast-1",
-        "ap-southeast-2", "ap-northeast-1", "sa-east-1",
+        "us-east-1",
+        "us-east-2",
+        "us-west-1",
+        "us-west-2",
+        "eu-west-1",
+        "eu-west-2",
+        "eu-central-1",
+        "ap-southeast-1",
+        "ap-southeast-2",
+        "ap-northeast-1",
+        "sa-east-1",
     ]
 
     AMI_IDS: List[str] = [
-        "ami-0c55b159cbfafe1f0", "ami-0a91cd140a1fc148a",
-        "ami-0d5eff06f840b45e9", "ami-0b5eea1e0c2b4a3d8",
-        "ami-0e731a8eb2a2d3c1b", "ami-0f3e1c2d4a5b67890",
+        "ami-0c55b159cbfafe1f0",
+        "ami-0a91cd140a1fc148a",
+        "ami-0d5eff06f840b45e9",
+        "ami-0b5eea1e0c2b4a3d8",
+        "ami-0e731a8eb2a2d3c1b",
+        "ami-0f3e1c2d4a5b67890",
     ]
 
     IAM_ROLES: List[str] = [
@@ -755,7 +897,9 @@ class AWSMetadataEndpoint:
     def __init__(self) -> None:
         self._logger = logging.getLogger("deception.net.aws-metadata")
 
-    def query(self, path: str, hosts: List[Dict[str, Any]], domain: str) -> Dict[str, Any]:
+    def query(
+        self, path: str, hosts: List[Dict[str, Any]], domain: str
+    ) -> Dict[str, Any]:
         """Handle an AWS metadata query at *path*.
 
         Returns a dict with ``"status"`` and ``"body"`` keys.
@@ -783,10 +927,12 @@ class AWSMetadataEndpoint:
         if path == "latest/meta-data/ami-launch-index":
             return self._plaintext("0")
         if path == "latest/meta-data/ami-manifest-path":
-            return self._plaintext(f"(unknown)")
+            return self._plaintext("(unknown)")
 
         if path == "latest/meta-data/hostname":
-            return self._plaintext(f"ip-10-0-{random.randint(0, 255)}-{random.randint(2, 254)}.{domain.replace('.', '-')}.compute.internal")
+            return self._plaintext(
+                f"ip-10-0-{random.randint(0, 255)}-{random.randint(2, 254)}.{domain.replace('.', '-')}.compute.internal"
+            )
 
         if path == "latest/meta-data/instance-id":
             return self._plaintext(f"i-{uuid.uuid4().hex[:17]}")
@@ -795,10 +941,14 @@ class AWSMetadataEndpoint:
             return self._plaintext(random.choice(self.INSTANCE_TYPES))
 
         if path == "latest/meta-data/local-hostname":
-            return self._plaintext(f"ip-10-0-{random.randint(0, 255)}-{random.randint(2, 254)}.ec2.internal")
+            return self._plaintext(
+                f"ip-10-0-{random.randint(0, 255)}-{random.randint(2, 254)}.ec2.internal"
+            )
 
         if path == "latest/meta-data/local-ipv4":
-            return self._plaintext(f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}")
+            return self._plaintext(
+                f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}"
+            )
 
         if path == "latest/meta-data/mac":
             return self._plaintext(_generate_mac_aws(random.randint(2, 254)))
@@ -811,10 +961,14 @@ class AWSMetadataEndpoint:
             second = random.randint(0, 255)
             third = random.randint(0, 255)
             fourth = random.randint(2, 254)
-            return self._plaintext(f"ec2-{first}-{second}-{third}-{fourth}.compute-1.amazonaws.com")
+            return self._plaintext(
+                f"ec2-{first}-{second}-{third}-{fourth}.compute-1.amazonaws.com"
+            )
 
         if path == "latest/meta-data/public-ipv4":
-            return self._plaintext(f"{random.randint(1, 223)}.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}")
+            return self._plaintext(
+                f"{random.randint(1, 223)}.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}"
+            )
 
         if path == "latest/meta-data/public-keys":
             return self._plaintext("0=key-name")
@@ -823,13 +977,17 @@ class AWSMetadataEndpoint:
             return self._plaintext(f"r-{uuid.uuid4().hex[:13]}")
 
         if path == "latest/meta-data/security-groups":
-            return self._plaintext(f"sg-{domain.replace('.', '-')}-default\nsg-{domain.replace('.', '-')}-web")
+            return self._plaintext(
+                f"sg-{domain.replace('.', '-')}-default\nsg-{domain.replace('.', '-')}-web"
+            )
 
         if path == "latest/meta-data/instance-action":
             return self._plaintext("none")
 
         if path == "latest/meta-data/placement/availability-zone":
-            return self._plaintext(f"{random.choice(self.REGIONS)}{random.choice(['a', 'b', 'c'])}")
+            return self._plaintext(
+                f"{random.choice(self.REGIONS)}{random.choice(['a', 'b', 'c'])}"
+            )
 
         if path == "latest/meta-data/placement/region":
             return self._plaintext(random.choice(self.REGIONS))
@@ -843,7 +1001,7 @@ class AWSMetadataEndpoint:
             return self._plaintext(f"{mac1}/\n{mac2}/")
 
         if path.startswith("latest/meta-data/network/interfaces/macs/"):
-            sub = path[len("latest/meta-data/network/interfaces/macs/"):].rstrip("/")
+            sub = path[len("latest/meta-data/network/interfaces/macs/") :].rstrip("/")
             if "/" not in sub:
                 # MAC listing — return sub-keys
                 return self._plaintext(
@@ -859,11 +1017,19 @@ class AWSMetadataEndpoint:
             if sub.endswith("interface-id"):
                 return self._plaintext(f"eni-{uuid.uuid4().hex[:13]}")
             if sub.endswith("local-hostname"):
-                return self._plaintext(f"ip-10-0-{random.randint(0, 255)}-{random.randint(2, 254)}.ec2.internal")
+                return self._plaintext(
+                    f"ip-10-0-{random.randint(0, 255)}-{random.randint(2, 254)}.ec2.internal"
+                )
             if sub.endswith("local-ipv4s"):
-                return self._plaintext(f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}")
+                return self._plaintext(
+                    f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}"
+                )
             if sub.endswith("mac"):
-                mac = sub.split("/")[0] if "/" in sub else _generate_mac_aws(random.randint(2, 254))
+                mac = (
+                    sub.split("/")[0]
+                    if "/" in sub
+                    else _generate_mac_aws(random.randint(2, 254))
+                )
                 return self._plaintext(mac)
             if sub.endswith("subnet-id"):
                 return self._plaintext(f"subnet-{uuid.uuid4().hex[:13]}")
@@ -888,12 +1054,14 @@ class AWSMetadataEndpoint:
             role_name = random.choice(self.IAM_ROLES)
             return {
                 "status": 200,
-                "body": json.dumps({
-                    "Code": "Success",
-                    "LastUpdated": datetime.now(timezone.utc).isoformat(),
-                    "InstanceProfileArn": f"arn:aws:iam::123456789012:instance-profile/{role_name}",
-                    "InstanceProfileId": f"AIPAI{''.join(random.choices(string.ascii_uppercase + string.digits, k=10))}",
-                }),
+                "body": json.dumps(
+                    {
+                        "Code": "Success",
+                        "LastUpdated": datetime.now(timezone.utc).isoformat(),
+                        "InstanceProfileArn": f"arn:aws:iam::123456789012:instance-profile/{role_name}",
+                        "InstanceProfileId": f"AIPAI{''.join(random.choices(string.ascii_uppercase + string.digits, k=10))}",
+                    }
+                ),
                 "content_type": "application/json",
             }
         if path == "latest/meta-data/iam/security-credentials":
@@ -920,13 +1088,23 @@ class AWSMetadataEndpoint:
             return self._plaintext("instance-action\n")
         if path == "latest/meta-data/spot/instance-action":
             return self._plaintext(
-                random.choice([
-                    '{"Action": "none", "Time": "0001-01-01T00:00:00Z"}',
-                    '{"Action": "hibernate", "Time": "' + (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat() + 'Z"}',
-                ])
+                random.choice(
+                    [
+                        '{"Action": "none", "Time": "0001-01-01T00:00:00Z"}',
+                        '{"Action": "hibernate", "Time": "'
+                        + (
+                            datetime.now(timezone.utc) + timedelta(minutes=2)
+                        ).isoformat()
+                        + 'Z"}',
+                    ]
+                )
             )
 
-        return {"status": 404, "body": f"404 - Not Found: {path}", "content_type": "text/plain"}
+        return {
+            "status": 404,
+            "body": f"404 - Not Found: {path}",
+            "content_type": "text/plain",
+        }
 
     @staticmethod
     def _iam_credentials(role_name: str) -> Dict[str, Any]:
@@ -936,9 +1114,14 @@ class AWSMetadataEndpoint:
             "LastUpdated": datetime.now(timezone.utc).isoformat(),
             "Type": "AWS-HMAC",
             "AccessKeyId": f"ASIA{''.join(random.choices(string.ascii_uppercase + string.digits, k=16))}",
-            "SecretAccessKey": ''.join(random.choices(string.ascii_letters + string.digits + "/+", k=40)),
-            "Token": ''.join(random.choices(string.ascii_letters + string.digits, k=100)),
-            "Expiration": (datetime.now(timezone.utc) + timedelta(hours=6)).isoformat() + "Z",
+            "SecretAccessKey": "".join(
+                random.choices(string.ascii_letters + string.digits + "/+", k=40)
+            ),
+            "Token": "".join(
+                random.choices(string.ascii_letters + string.digits, k=100)
+            ),
+            "Expiration": (datetime.now(timezone.utc) + timedelta(hours=6)).isoformat()
+            + "Z",
             "RoleArn": f"arn:aws:iam::123456789012:role/{role_name}",
         }
 
@@ -957,29 +1140,51 @@ class GCPMetadataEndpoint:
     """
 
     MACHINE_TYPES: List[str] = [
-        "n1-standard-2", "n1-standard-4", "n1-standard-8",
-        "n2-standard-2", "n2-standard-4", "n2-standard-8",
-        "e2-standard-2", "e2-standard-4", "e2-standard-8",
-        "c2-standard-4", "c2-standard-8", "c2-standard-16",
-        "g1-small", "f1-micro",
+        "n1-standard-2",
+        "n1-standard-4",
+        "n1-standard-8",
+        "n2-standard-2",
+        "n2-standard-4",
+        "n2-standard-8",
+        "e2-standard-2",
+        "e2-standard-4",
+        "e2-standard-8",
+        "c2-standard-4",
+        "c2-standard-8",
+        "c2-standard-16",
+        "g1-small",
+        "f1-micro",
     ]
 
     ZONES: List[str] = [
-        "us-central1-a", "us-central1-b", "us-central1-c",
-        "us-east1-b", "us-east1-c", "us-east4-a",
-        "europe-west1-b", "europe-west2-a", "europe-west3-a",
-        "asia-east1-a", "asia-southeast1-a",
+        "us-central1-a",
+        "us-central1-b",
+        "us-central1-c",
+        "us-east1-b",
+        "us-east1-c",
+        "us-east4-a",
+        "europe-west1-b",
+        "europe-west2-a",
+        "europe-west3-a",
+        "asia-east1-a",
+        "asia-southeast1-a",
     ]
 
     PROJECT_IDS: List[str] = [
-        "acme-prod-1234", "acme-staging-5678", "acme-dev-9012",
-        "phoenix-platform", "nexus-infra", "vertex-ml",
+        "acme-prod-1234",
+        "acme-staging-5678",
+        "acme-dev-9012",
+        "phoenix-platform",
+        "nexus-infra",
+        "vertex-ml",
     ]
 
     def __init__(self) -> None:
         self._logger = logging.getLogger("deception.net.gcp-metadata")
 
-    def query(self, path: str, hosts: List[Dict[str, Any]], domain: str) -> Dict[str, Any]:
+    def query(
+        self, path: str, hosts: List[Dict[str, Any]], domain: str
+    ) -> Dict[str, Any]:
         """Handle a GCP metadata query at *path*."""
         path = path.strip("/")
         self._logger.debug("GCP metadata query", extra={"path": path})
@@ -990,7 +1195,9 @@ class GCPMetadataEndpoint:
             )
 
         if path == "computeMetadata/v1/zone":
-            return self._plaintext(f"projects/{random.choice(self.PROJECT_IDS)}/zones/{random.choice(self.ZONES)}")
+            return self._plaintext(
+                f"projects/{random.choice(self.PROJECT_IDS)}/zones/{random.choice(self.ZONES)}"
+            )
 
         if path == "computeMetadata/v1/machine-type":
             return self._plaintext(
@@ -1023,7 +1230,9 @@ class GCPMetadataEndpoint:
             return self._plaintext(f"{domain.replace('.', '-')}-instance.internal")
 
         if path == "computeMetadata/v1/instance/id":
-            return self._plaintext(str(random.randint(10000000000000000000, 99999999999999999999)))
+            return self._plaintext(
+                str(random.randint(10000000000000000000, 99999999999999999999))
+            )
 
         if path == "computeMetadata/v1/instance/image":
             return self._plaintext(
@@ -1041,15 +1250,25 @@ class GCPMetadataEndpoint:
             return self._plaintext(instance_name)
 
         if path == "computeMetadata/v1/instance/zone":
-            return self._plaintext(f"projects/{random.choice(self.PROJECT_IDS)}/zones/{random.choice(self.ZONES)}")
+            return self._plaintext(
+                f"projects/{random.choice(self.PROJECT_IDS)}/zones/{random.choice(self.ZONES)}"
+            )
 
         if path == "computeMetadata/v1/instance/cpu-platform":
-            return self._plaintext(random.choice(["Intel Broadwell", "Intel Haswell", "Intel Skylake", "AMD Milan", "Intel Cascade Lake"]))
+            return self._plaintext(
+                random.choice(
+                    [
+                        "Intel Broadwell",
+                        "Intel Haswell",
+                        "Intel Skylake",
+                        "AMD Milan",
+                        "Intel Cascade Lake",
+                    ]
+                )
+            )
 
         if path == "computeMetadata/v1/instance/network-interfaces":
-            return self._plaintext(
-                "network-interfaces/0/\n"
-            )
+            return self._plaintext("network-interfaces/0/\n")
 
         if path == "computeMetadata/v1/instance/network-interfaces/0":
             return self._plaintext(
@@ -1059,10 +1278,14 @@ class GCPMetadataEndpoint:
             )
 
         if path == "computeMetadata/v1/instance/network-interfaces/0/ip":
-            return self._plaintext(f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}")
+            return self._plaintext(
+                f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}"
+            )
 
         if path == "computeMetadata/v1/instance/network-interfaces/0/gateway":
-            return self._plaintext(f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.1")
+            return self._plaintext(
+                f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.1"
+            )
 
         if path == "computeMetadata/v1/instance/network-interfaces/0/mac":
             return self._plaintext(_generate_mac())
@@ -1084,21 +1307,25 @@ class GCPMetadataEndpoint:
         if path == "computeMetadata/v1/instance/network-interfaces/0/access-configs/0":
             return self._plaintext("external-ip\ntype\n")
 
-        if path == "computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip":
-            return self._plaintext(f"{random.randint(1, 223)}.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}")
+        if (
+            path
+            == "computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip"
+        ):
+            return self._plaintext(
+                f"{random.randint(1, 223)}.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}"
+            )
 
-        if path == "computeMetadata/v1/instance/network-interfaces/0/access-configs/0/type":
+        if (
+            path
+            == "computeMetadata/v1/instance/network-interfaces/0/access-configs/0/type"
+        ):
             return self._plaintext("ONE_TO_ONE_NAT")
 
         if path == "computeMetadata/v1/instance/service-accounts":
-            return self._plaintext(
-                "default/\n"
-            )
+            return self._plaintext("default/\n")
 
         if path == "computeMetadata/v1/instance/service-accounts/default":
-            return self._plaintext(
-                "aliases\nemail\nidentity\ntoken\nscopes\n"
-            )
+            return self._plaintext("aliases\nemail\nidentity\ntoken\nscopes\n")
 
         if path == "computeMetadata/v1/instance/service-accounts/default/email":
             return self._plaintext(
@@ -1114,9 +1341,7 @@ class GCPMetadataEndpoint:
             )
 
         if path == "computeMetadata/v1/instance/attributes":
-            return self._plaintext(
-                "ssh-keys\nsshKeys\nstartup-script\nssh-keys\n"
-            )
+            return self._plaintext("ssh-keys\nsshKeys\nstartup-script\nssh-keys\n")
 
         if path == "computeMetadata/v1/instance/preempted":
             return self._plaintext("FALSE")
@@ -1124,7 +1349,11 @@ class GCPMetadataEndpoint:
         if path == "computeMetadata/v1/instance/remaining-cpu-time":
             return self._plaintext("-1")
 
-        return {"status": 404, "body": f"404 - Not Found: {path}", "content_type": "text/plain"}
+        return {
+            "status": 404,
+            "body": f"404 - Not Found: {path}",
+            "content_type": "text/plain",
+        }
 
     @staticmethod
     def _plaintext(body: str) -> Dict[str, Any]:
@@ -1141,30 +1370,53 @@ class AzureMetadataEndpoint:
     """
 
     VM_SIZES: List[str] = [
-        "Standard_D2s_v3", "Standard_D4s_v3", "Standard_D8s_v3",
-        "Standard_DS2_v2", "Standard_DS3_v2", "Standard_DS4_v2",
-        "Standard_B2s", "Standard_B4ms", "Standard_B8ms",
-        "Standard_E2s_v3", "Standard_E4s_v3", "Standard_E8s_v3",
-        "Standard_F2s_v2", "Standard_F4s_v2", "Standard_F8s_v2",
+        "Standard_D2s_v3",
+        "Standard_D4s_v3",
+        "Standard_D8s_v3",
+        "Standard_DS2_v2",
+        "Standard_DS3_v2",
+        "Standard_DS4_v2",
+        "Standard_B2s",
+        "Standard_B4ms",
+        "Standard_B8ms",
+        "Standard_E2s_v3",
+        "Standard_E4s_v3",
+        "Standard_E8s_v3",
+        "Standard_F2s_v2",
+        "Standard_F4s_v2",
+        "Standard_F8s_v2",
     ]
 
     LOCATIONS: List[str] = [
-        "eastus", "eastus2", "westus", "westus2",
-        "northeurope", "westeurope", "southeastasia",
-        "centralindia", "canadacentral", "australiaeast",
+        "eastus",
+        "eastus2",
+        "westus",
+        "westus2",
+        "northeurope",
+        "westeurope",
+        "southeastasia",
+        "centralindia",
+        "canadacentral",
+        "australiaeast",
     ]
 
     def __init__(self) -> None:
         self._logger = logging.getLogger("deception.net.azure-metadata")
 
-    def query(self, path: str, hosts: List[Dict[str, Any]], domain: str) -> Dict[str, Any]:
+    def query(
+        self, path: str, hosts: List[Dict[str, Any]], domain: str
+    ) -> Dict[str, Any]:
         """Handle an Azure metadata query."""
         self._logger.debug("Azure metadata query", extra={"path": path})
 
         if "metadata/instance" in path:
             return self._instance_metadata(domain)
 
-        return {"status": 404, "body": f"404 - Not Found: {path}", "content_type": "text/plain"}
+        return {
+            "status": 404,
+            "body": f"404 - Not Found: {path}",
+            "content_type": "text/plain",
+        }
 
     def _instance_metadata(self, domain: str) -> Dict[str, Any]:
         """Build a fake but structurally valid Azure instance metadata response."""
@@ -1177,111 +1429,129 @@ class AzureMetadataEndpoint:
 
         return {
             "status": 200,
-            "body": json.dumps({
-                "compute": {
-                    "azEnvironment": "AzurePublicCloud",
-                    "customData": "",
-                    "evictionPolicy": "",
-                    "isHostCompatibilityLayerVm": "false",
-                    "licenseType": "",
-                    "location": location,
-                    "name": vm_name,
-                    "offer": "ubuntu-server",
-                    "osProfile": {
-                        "adminUsername": "azureuser",
-                        "computerName": vm_name,
-                        "disablePasswordAuthentication": "true",
-                    },
-                    "osType": "Linux",
-                    "placementGroupId": "",
-                    "plan": {"name": "", "product": "", "publisher": ""},
-                    "platformFaultDomain": str(random.randint(0, 2)),
-                    "platformUpdateDomain": str(random.randint(0, 5)),
-                    "priority": "Regular",
-                    "provider": "Microsoft.Compute",
-                    "publicKeys": [{
-                        "keyData": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ...",
-                        "path": f"/home/azureuser/.ssh/authorized_keys",
-                    }],
-                    "publisher": "Canonical",
-                    "resourceGroupName": resource_group,
-                    "resourceId": (
-                        f"/subscriptions/{subscription_id}/resourceGroups/{resource_group}/"
-                        f"providers/Microsoft.Compute/virtualMachines/{vm_name}"
-                    ),
-                    "securityProfile": {
-                        "secureBootEnabled": "false",
-                        "virtualTpmEnabled": "false",
-                    },
-                    "sku": "18.04-LTS",
-                    "storageProfile": {
-                        "dataDisks": [],
-                        "imageReference": {
-                            "id": "",
-                            "offer": "ubuntu-server",
-                            "publisher": "Canonical",
-                            "sku": "18.04-LTS",
-                            "version": "latest",
+            "body": json.dumps(
+                {
+                    "compute": {
+                        "azEnvironment": "AzurePublicCloud",
+                        "customData": "",
+                        "evictionPolicy": "",
+                        "isHostCompatibilityLayerVm": "false",
+                        "licenseType": "",
+                        "location": location,
+                        "name": vm_name,
+                        "offer": "ubuntu-server",
+                        "osProfile": {
+                            "adminUsername": "azureuser",
+                            "computerName": vm_name,
+                            "disablePasswordAuthentication": "true",
                         },
-                        "osDisk": {
-                            "caching": "ReadWrite",
-                            "createOption": "FromImage",
-                            "diffDiskSettings": {"option": ""},
-                            "diskSizeGB": str(random.randint(30, 127)),
-                            "encryptionSettings": {"enabled": "false"},
-                            "image": {"uri": ""},
-                            "managedDisk": {
+                        "osType": "Linux",
+                        "placementGroupId": "",
+                        "plan": {"name": "", "product": "", "publisher": ""},
+                        "platformFaultDomain": str(random.randint(0, 2)),
+                        "platformUpdateDomain": str(random.randint(0, 5)),
+                        "priority": "Regular",
+                        "provider": "Microsoft.Compute",
+                        "publicKeys": [
+                            {
+                                "keyData": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ...",
+                                "path": "/home/azureuser/.ssh/authorized_keys",
+                            }
+                        ],
+                        "publisher": "Canonical",
+                        "resourceGroupName": resource_group,
+                        "resourceId": (
+                            f"/subscriptions/{subscription_id}/resourceGroups/{resource_group}/"
+                            f"providers/Microsoft.Compute/virtualMachines/{vm_name}"
+                        ),
+                        "securityProfile": {
+                            "secureBootEnabled": "false",
+                            "virtualTpmEnabled": "false",
+                        },
+                        "sku": "18.04-LTS",
+                        "storageProfile": {
+                            "dataDisks": [],
+                            "imageReference": {
+                                "id": "",
+                                "offer": "ubuntu-server",
+                                "publisher": "Canonical",
+                                "sku": "18.04-LTS",
+                                "version": "latest",
+                            },
+                            "osDisk": {
+                                "caching": "ReadWrite",
+                                "createOption": "FromImage",
+                                "diffDiskSettings": {"option": ""},
+                                "diskSizeGB": str(random.randint(30, 127)),
+                                "encryptionSettings": {"enabled": "false"},
+                                "image": {"uri": ""},
+                                "managedDisk": {
+                                    "id": (
+                                        f"/subscriptions/{subscription_id}/resourceGroups/{resource_group}/"
+                                        f"providers/Microsoft.Compute/disks/{vm_name}_os_disk"
+                                    ),
+                                    "storageAccountType": "Premium_LRS",
+                                },
+                                "name": f"{vm_name}_os_disk",
+                                "osType": "Linux",
+                                "vhd": {"uri": ""},
+                                "writeAcceleratorEnabled": "false",
+                            },
+                        },
+                        "subscriptionId": subscription_id,
+                        "tags": json.dumps(
+                            {
+                                "environment": random.choice(
+                                    ["production", "staging", "development"]
+                                ),
+                                "cost-center": f"CC-{random.randint(100, 999)}",
+                                "owner": f"{random.choice(['devops', 'platform', 'security'])}@{domain}",
+                            }
+                        ),
+                        "tagsList": [
+                            {"name": "environment", "value": "production"},
+                            {
+                                "name": "cost-center",
+                                "value": f"CC-{random.randint(100, 999)}",
+                            },
+                        ],
+                        "version": "latest",
+                        "vmId": uuid.uuid4().hex,
+                        "vmScaleSetName": "",
+                        "vmSize": vm_size,
+                        "zone": random.choice(["", "1", "2", "3"]),
+                    },
+                    "network": {
+                        "interface": [
+                            {
                                 "id": (
                                     f"/subscriptions/{subscription_id}/resourceGroups/{resource_group}/"
-                                    f"providers/Microsoft.Compute/disks/{vm_name}_os_disk"
+                                    f"providers/Microsoft.Network/networkInterfaces/{nic_name}"
                                 ),
-                                "storageAccountType": "Premium_LRS",
-                            },
-                            "name": f"{vm_name}_os_disk",
-                            "osType": "Linux",
-                            "vhd": {"uri": ""},
-                            "writeAcceleratorEnabled": "false",
-                        },
+                                "ipv4": {
+                                    "ipAddress": [
+                                        {
+                                            "privateIpAddress": f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}",
+                                            "publicIpAddress": f"{random.randint(1, 223)}.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}",
+                                        }
+                                    ],
+                                    "subnet": [
+                                        {
+                                            "address": f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.0",
+                                            "prefix": "24",
+                                        }
+                                    ],
+                                },
+                                "ipv6": {
+                                    "ipAddress": [],
+                                },
+                                "macAddress": _generate_mac(),
+                            }
+                        ],
                     },
-                    "subscriptionId": subscription_id,
-                    "tags": json.dumps({
-                        "environment": random.choice(["production", "staging", "development"]),
-                        "cost-center": f"CC-{random.randint(100, 999)}",
-                        "owner": f"{random.choice(['devops', 'platform', 'security'])}@{domain}",
-                    }),
-                    "tagsList": [
-                        {"name": "environment", "value": "production"},
-                        {"name": "cost-center", "value": f"CC-{random.randint(100, 999)}"},
-                    ],
-                    "version": "latest",
-                    "vmId": uuid.uuid4().hex,
-                    "vmScaleSetName": "",
-                    "vmSize": vm_size,
-                    "zone": random.choice(["", "1", "2", "3"]),
                 },
-                "network": {
-                    "interface": [{
-                        "id": (
-                            f"/subscriptions/{subscription_id}/resourceGroups/{resource_group}/"
-                            f"providers/Microsoft.Network/networkInterfaces/{nic_name}"
-                        ),
-                        "ipv4": {
-                            "ipAddress": [{
-                                "privateIpAddress": f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}",
-                                "publicIpAddress": f"{random.randint(1, 223)}.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}",
-                            }],
-                            "subnet": [{
-                                "address": f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.0",
-                                "prefix": "24",
-                            }],
-                        },
-                        "ipv6": {
-                            "ipAddress": [],
-                        },
-                        "macAddress": _generate_mac(),
-                    }],
-                },
-            }, indent=2),
+                indent=2,
+            ),
             "content_type": "application/json",
         }
 
@@ -1297,11 +1567,16 @@ class WindowsDomainController:
     """
 
     DOMAIN_FUNCTIONAL_LEVELS: List[str] = [
-        "2016", "2012_R2", "2012", "2008_R2",
+        "2016",
+        "2012_R2",
+        "2012",
+        "2008_R2",
     ]
 
     FOREST_FUNCTIONAL_LEVELS: List[str] = [
-        "2016", "2012_R2", "2012",
+        "2016",
+        "2012_R2",
+        "2012",
     ]
 
     def __init__(self, domain: str = "acme.corp") -> None:
@@ -1312,32 +1587,113 @@ class WindowsDomainController:
     def _generate_users(self, count: int = 20) -> List[Dict[str, Any]]:
         """Generate a list of fake AD users with realistic attributes."""
         first_names = [
-            "James", "Sarah", "Michael", "Emily", "David", "Jessica",
-            "Robert", "Amanda", "William", "Jennifer", "Richard", "Melissa",
-            "Joseph", "Stephanie", "Thomas", "Nicole", "Christopher", "Ashley",
-            "Daniel", "Amber", "Matthew", "Heather", "Anthony", "Rachel",
-            "Mark", "Lauren", "Donald", "Megan", "Steven", "Kimberly",
+            "James",
+            "Sarah",
+            "Michael",
+            "Emily",
+            "David",
+            "Jessica",
+            "Robert",
+            "Amanda",
+            "William",
+            "Jennifer",
+            "Richard",
+            "Melissa",
+            "Joseph",
+            "Stephanie",
+            "Thomas",
+            "Nicole",
+            "Christopher",
+            "Ashley",
+            "Daniel",
+            "Amber",
+            "Matthew",
+            "Heather",
+            "Anthony",
+            "Rachel",
+            "Mark",
+            "Lauren",
+            "Donald",
+            "Megan",
+            "Steven",
+            "Kimberly",
         ]
         last_names = [
-            "Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia",
-            "Miller", "Davis", "Rodriguez", "Martinez", "Hernandez", "Lopez",
-            "Gonzalez", "Wilson", "Anderson", "Thomas", "Taylor", "Moore",
-            "Jackson", "Martin", "Lee", "Perez", "Thompson", "White",
+            "Smith",
+            "Johnson",
+            "Williams",
+            "Brown",
+            "Jones",
+            "Garcia",
+            "Miller",
+            "Davis",
+            "Rodriguez",
+            "Martinez",
+            "Hernandez",
+            "Lopez",
+            "Gonzalez",
+            "Wilson",
+            "Anderson",
+            "Thomas",
+            "Taylor",
+            "Moore",
+            "Jackson",
+            "Martin",
+            "Lee",
+            "Perez",
+            "Thompson",
+            "White",
         ]
-        departments = ["Engineering", "IT", "HR", "Finance", "Sales", "Marketing", "Legal", "Executive"]
+        departments = [
+            "Engineering",
+            "IT",
+            "HR",
+            "Finance",
+            "Sales",
+            "Marketing",
+            "Legal",
+            "Executive",
+        ]
         job_titles = [
-            "Software Engineer", "DevOps Engineer", "Systems Administrator",
-            "Network Engineer", "Database Administrator", "Security Analyst",
-            "Help Desk Technician", "IT Manager", "Product Manager",
-            "Project Manager", "HR Coordinator", "Financial Analyst",
-            "Sales Representative", "Marketing Specialist", "Legal Counsel",
-            "CEO", "CFO", "CTO", "CIO", "CISO",
+            "Software Engineer",
+            "DevOps Engineer",
+            "Systems Administrator",
+            "Network Engineer",
+            "Database Administrator",
+            "Security Analyst",
+            "Help Desk Technician",
+            "IT Manager",
+            "Product Manager",
+            "Project Manager",
+            "HR Coordinator",
+            "Financial Analyst",
+            "Sales Representative",
+            "Marketing Specialist",
+            "Legal Counsel",
+            "CEO",
+            "CFO",
+            "CTO",
+            "CIO",
+            "CISO",
         ]
-        domain_groups = ["Domain Admins", "Domain Users", "Enterprise Admins", "Schema Admins",
-                         "Server Admins", "Workstation Admins", "Backup Operators",
-                         "Account Operators", "Print Operators", "Remote Desktop Users",
-                         "SQL Admins", "Exchange Admins", "SharePoint Admins",
-                         "Azure AD Connect", "DNS Admins", "Group Policy Creator Owners"]
+        domain_groups = [
+            "Domain Admins",
+            "Domain Users",
+            "Enterprise Admins",
+            "Schema Admins",
+            "Server Admins",
+            "Workstation Admins",
+            "Backup Operators",
+            "Account Operators",
+            "Print Operators",
+            "Remote Desktop Users",
+            "SQL Admins",
+            "Exchange Admins",
+            "SharePoint Admins",
+            "Azure AD Connect",
+            "DNS Admins",
+            "Group Policy Creator Owners",
+        ]
 
         users: List[Dict[str, Any]] = []
         for i in range(count):
@@ -1347,43 +1703,60 @@ class WindowsDomainController:
             upn = f"{sam}@{self._domain}"
             groups = random.sample(domain_groups, random.randint(2, 5))
             if i == 0:
-                groups = ["Domain Admins", "Enterprise Admins", "Schema Admins", "Domain Users"]
+                groups = [
+                    "Domain Admins",
+                    "Enterprise Admins",
+                    "Schema Admins",
+                    "Domain Users",
+                ]
 
             last_logon = datetime.now(timezone.utc) - timedelta(
                 days=random.randint(0, 30),
                 hours=random.randint(0, 23),
             )
 
-            users.append({
-                "samAccountName": sam,
-                "userPrincipalName": upn,
-                "displayName": f"{first} {last}",
-                "givenName": first,
-                "surname": last,
-                "mail": f"{sam}@{self._domain}",
-                "department": random.choice(departments),
-                "title": random.choice(job_titles),
-                "manager": None,
-                "memberOf": groups,
-                "servicePrincipalName": self._generate_spn(sam) if random.random() < 0.3 else [],
-                "lastLogon": last_logon.isoformat(),
-                "lastLogonTimestamp": last_logon.isoformat(),
-                "pwdLastSet": (datetime.now(timezone.utc) - timedelta(days=random.randint(1, 90))).isoformat(),
-                "badPwdCount": random.randint(0, 3),
-                "accountEnabled": True,
-                "userAccountControl": "66048",
-                "sID": f"S-1-5-21-{random.randint(1000000000, 4294967295)}-{random.randint(1000000000, 4294967295)}-{random.randint(1000000000, 4294967295)}-{random.randint(1000, 9999)}",
-                "objectGUID": str(uuid.uuid4()).upper(),
-                "whenCreated": (datetime.now(timezone.utc) - timedelta(days=random.randint(100, 365))).isoformat(),
-                "passwordNeverExpires": random.random() < 0.15,
-                "canonicalName": f"{self._domain}/Users/{first} {last}",
-                "distinguishedName": f"CN={first} {last},CN=Users,DC={self._netbios},DC={self._domain.split('.')[1] if len(self._domain.split('.')) > 1 else 'local'}",
-            })
+            users.append(
+                {
+                    "samAccountName": sam,
+                    "userPrincipalName": upn,
+                    "displayName": f"{first} {last}",
+                    "givenName": first,
+                    "surname": last,
+                    "mail": f"{sam}@{self._domain}",
+                    "department": random.choice(departments),
+                    "title": random.choice(job_titles),
+                    "manager": None,
+                    "memberOf": groups,
+                    "servicePrincipalName": self._generate_spn(sam)
+                    if random.random() < 0.3
+                    else [],
+                    "lastLogon": last_logon.isoformat(),
+                    "lastLogonTimestamp": last_logon.isoformat(),
+                    "pwdLastSet": (
+                        datetime.now(timezone.utc)
+                        - timedelta(days=random.randint(1, 90))
+                    ).isoformat(),
+                    "badPwdCount": random.randint(0, 3),
+                    "accountEnabled": True,
+                    "userAccountControl": "66048",
+                    "sID": f"S-1-5-21-{random.randint(1000000000, 4294967295)}-{random.randint(1000000000, 4294967295)}-{random.randint(1000000000, 4294967295)}-{random.randint(1000, 9999)}",
+                    "objectGUID": str(uuid.uuid4()).upper(),
+                    "whenCreated": (
+                        datetime.now(timezone.utc)
+                        - timedelta(days=random.randint(100, 365))
+                    ).isoformat(),
+                    "passwordNeverExpires": random.random() < 0.15,
+                    "canonicalName": f"{self._domain}/Users/{first} {last}",
+                    "distinguishedName": f"CN={first} {last},CN=Users,DC={self._netbios},DC={self._domain.split('.')[1] if len(self._domain.split('.')) > 1 else 'local'}",
+                }
+            )
 
         # Set up management hierarchy
         if len(users) > 3:
             for i in range(3, len(users)):
-                users[i]["manager"] = users[random.randint(0, min(i - 1, 4))]["distinguishedName"]
+                users[i]["manager"] = users[random.randint(0, min(i - 1, 4))][
+                    "distinguishedName"
+                ]
 
         return users
 
@@ -1420,30 +1793,50 @@ class WindowsDomainController:
         _ = domain or self._domain
         users = self._generate_users(random.randint(8, 15))
         group_names = [
-            "Domain Admins", "Enterprise Admins", "Domain Users", "Schema Admins",
-            "Server Admins", "Workstation Admins", "Backup Operators",
-            "Account Operators", "Print Operators", "Remote Desktop Users",
-            "SQL Admins", "Exchange Admins", "SharePoint Admins",
-            "DNS Admins", "DHCP Admins", "Hyper-V Admins",
-            "Group Policy Creator Owners", "Certificate Publishers",
-            "Windows Update Admins", "File Server Admins",
+            "Domain Admins",
+            "Enterprise Admins",
+            "Domain Users",
+            "Schema Admins",
+            "Server Admins",
+            "Workstation Admins",
+            "Backup Operators",
+            "Account Operators",
+            "Print Operators",
+            "Remote Desktop Users",
+            "SQL Admins",
+            "Exchange Admins",
+            "SharePoint Admins",
+            "DNS Admins",
+            "DHCP Admins",
+            "Hyper-V Admins",
+            "Group Policy Creator Owners",
+            "Certificate Publishers",
+            "Windows Update Admins",
+            "File Server Admins",
         ]
         selected = random.sample(group_names, random.randint(5, 10))
         groups: List[Dict[str, Any]] = []
         for name in selected:
             member_count = random.randint(1, min(len(users), 10))
             members = random.sample(users, member_count)
-            groups.append({
-                "name": name,
-                "sAMAccountName": name.replace(" ", ""),
-                "distinguishedName": f"CN={name},CN=Groups,DC={self._netbios},DC={self._domain.split('.')[1]}",
-                "description": f"Members of this group have {name.lower()} permissions",
-                "groupType": "GLOBAL_SECURITY" if "Admin" in name else "DOMAIN_LOCAL",
-                "member": [u["distinguishedName"] for u in members],
-                "memberCount": len(members),
-                "sID": f"S-1-5-21-{random.randint(1000000000, 4294967295)}-{random.randint(1000000000, 4294967295)}-{random.randint(1000000000, 4294967295)}-{random.randint(10000, 99999)}",
-                "whenCreated": (datetime.now(timezone.utc) - timedelta(days=random.randint(200, 1000))).isoformat(),
-            })
+            groups.append(
+                {
+                    "name": name,
+                    "sAMAccountName": name.replace(" ", ""),
+                    "distinguishedName": f"CN={name},CN=Groups,DC={self._netbios},DC={self._domain.split('.')[1]}",
+                    "description": f"Members of this group have {name.lower()} permissions",
+                    "groupType": "GLOBAL_SECURITY"
+                    if "Admin" in name
+                    else "DOMAIN_LOCAL",
+                    "member": [u["distinguishedName"] for u in members],
+                    "memberCount": len(members),
+                    "sID": f"S-1-5-21-{random.randint(1000000000, 4294967295)}-{random.randint(1000000000, 4294967295)}-{random.randint(1000000000, 4294967295)}-{random.randint(10000, 99999)}",
+                    "whenCreated": (
+                        datetime.now(timezone.utc)
+                        - timedelta(days=random.randint(200, 1000))
+                    ).isoformat(),
+                }
+            )
         return groups
 
     def query_computers(self, domain: str = "") -> List[Dict[str, Any]]:
@@ -1451,67 +1844,135 @@ class WindowsDomainController:
         _simulate_internal_delay()
         _ = domain or self._domain
         os_list = [
-            "Windows Server 2022", "Windows Server 2019", "Windows Server 2016",
-            "Windows 11 Pro", "Windows 10 Enterprise", "Windows 10 Pro",
+            "Windows Server 2022",
+            "Windows Server 2019",
+            "Windows Server 2016",
+            "Windows 11 Pro",
+            "Windows 10 Enterprise",
+            "Windows 10 Pro",
         ]
         computers: List[Dict[str, Any]] = []
         for i in range(random.randint(10, 25)):
             is_server = random.random() < 0.35
             prefix = "SRV" if is_server else "WS"
-            role = (random.choice(["DC", "SQL", "WEB", "APP", "FILE", "EXCH", "RDP", "DNS", "DHCP", "BACKUP"])
-                    if is_server else f"DESKTOP")
+            role = (
+                random.choice(
+                    [
+                        "DC",
+                        "SQL",
+                        "WEB",
+                        "APP",
+                        "FILE",
+                        "EXCH",
+                        "RDP",
+                        "DNS",
+                        "DHCP",
+                        "BACKUP",
+                    ]
+                )
+                if is_server
+                else "DESKTOP"
+            )
             name = f"{prefix}-{role}-{random.randint(100, 999)}"
             os_name = random.choice(os_list)
             os_version = os_name.split(" ")[-1] if "Server" in os_name else "10.0"
 
-            computers.append({
-                "name": name,
-                "dnsHostName": f"{name}.{self._domain}",
-                "operatingSystem": os_name,
-                "operatingSystemVersion": os_version,
-                "ipAddress": f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}",
-                "macAddress": _generate_mac(),
-                "description": f"{'Critical' if is_server else 'Standard'} {role.lower()} server" if is_server else f"{role.lower()} workstation",
-                "distinguishedName": f"CN={name},CN=Computers,DC={self._netbios},DC={self._domain.split('.')[1]}",
-                "sID": f"S-1-5-21-{random.randint(1000000000, 4294967295)}-{random.randint(1000000000, 4294967295)}-{random.randint(1000000000, 4294967295)}-{random.randint(10000, 99999)}",
-                "objectGUID": str(uuid.uuid4()).upper(),
-                "whenCreated": (datetime.now(timezone.utc) - timedelta(days=random.randint(30, 500))).isoformat(),
-                "lastLogonTimestamp": (datetime.now(timezone.utc) - timedelta(days=random.randint(0, 30))).isoformat(),
-                "operatingSystemServicePack": "",
-                "dNSHostName": f"{name}.{self._domain}",
-                "servicePrincipalName": [
-                    f"HOST/{name}.{self._domain}",
-                    f"HOST/{name}",
-                    f"RestrictedKrbHost/{name}.{self._domain}",
-                    f"RestrictedKrbHost/{name}",
-                ] if is_server else [
-                    f"HOST/{name}.{self._domain}",
-                    f"HOST/{name}",
-                ],
-                "userAccountControl": "4096" if is_server else "4128",
-                "memberOf": ["CN=Domain Computers,CN=Users,..."] if not is_server else
-                            random.sample(["CN=Domain Controllers,CN=Users,...",
-                                           "CN=Server Admins,CN=Groups,...",
-                                           "CN=Backup Operators,CN=Groups,..."], random.randint(1, 3)),
-            })
+            computers.append(
+                {
+                    "name": name,
+                    "dnsHostName": f"{name}.{self._domain}",
+                    "operatingSystem": os_name,
+                    "operatingSystemVersion": os_version,
+                    "ipAddress": f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}",
+                    "macAddress": _generate_mac(),
+                    "description": f"{'Critical' if is_server else 'Standard'} {role.lower()} server"
+                    if is_server
+                    else f"{role.lower()} workstation",
+                    "distinguishedName": f"CN={name},CN=Computers,DC={self._netbios},DC={self._domain.split('.')[1]}",
+                    "sID": f"S-1-5-21-{random.randint(1000000000, 4294967295)}-{random.randint(1000000000, 4294967295)}-{random.randint(1000000000, 4294967295)}-{random.randint(10000, 99999)}",
+                    "objectGUID": str(uuid.uuid4()).upper(),
+                    "whenCreated": (
+                        datetime.now(timezone.utc)
+                        - timedelta(days=random.randint(30, 500))
+                    ).isoformat(),
+                    "lastLogonTimestamp": (
+                        datetime.now(timezone.utc)
+                        - timedelta(days=random.randint(0, 30))
+                    ).isoformat(),
+                    "operatingSystemServicePack": "",
+                    "dNSHostName": f"{name}.{self._domain}",
+                    "servicePrincipalName": [
+                        f"HOST/{name}.{self._domain}",
+                        f"HOST/{name}",
+                        f"RestrictedKrbHost/{name}.{self._domain}",
+                        f"RestrictedKrbHost/{name}",
+                    ]
+                    if is_server
+                    else [
+                        f"HOST/{name}.{self._domain}",
+                        f"HOST/{name}",
+                    ],
+                    "userAccountControl": "4096" if is_server else "4128",
+                    "memberOf": ["CN=Domain Computers,CN=Users,..."]
+                    if not is_server
+                    else random.sample(
+                        [
+                            "CN=Domain Controllers,CN=Users,...",
+                            "CN=Server Admins,CN=Groups,...",
+                            "CN=Backup Operators,CN=Groups,...",
+                        ],
+                        random.randint(1, 3),
+                    ),
+                }
+            )
         return computers
 
     def query_domain_trusts(self) -> List[Dict[str, Any]]:
         """Return a list of domain trust relationships."""
         _simulate_internal_delay()
         trusted_domains = [
-            {"name": "acme.child.corp", "trustType": "ParentChild", "trustDirection": "Bidirectional",
-             "trustAttributes": "32", "trusted": True},
-            {"name": "acme-staging.local", "trustType": "External", "trustDirection": "Inbound",
-             "trustAttributes": "8", "trusted": True},
-            {"name": "partner.acme.com", "trustType": "External", "trustDirection": "Bidirectional",
-             "trustAttributes": "0", "trusted": True},
-            {"name": "azure.acme-corp.com", "trustType": "AzureAD", "trustDirection": "Outbound",
-             "trustAttributes": "0", "trusted": True},
-            {"name": "legacy.local", "trustType": "External", "trustDirection": "Bidirectional",
-             "trustAttributes": "0", "trusted": True},
-            {"name": "forest-root.local", "trustType": "Forest", "trustDirection": "Bidirectional",
-             "trustAttributes": "8", "trusted": True},
+            {
+                "name": "acme.child.corp",
+                "trustType": "ParentChild",
+                "trustDirection": "Bidirectional",
+                "trustAttributes": "32",
+                "trusted": True,
+            },
+            {
+                "name": "acme-staging.local",
+                "trustType": "External",
+                "trustDirection": "Inbound",
+                "trustAttributes": "8",
+                "trusted": True,
+            },
+            {
+                "name": "partner.acme.com",
+                "trustType": "External",
+                "trustDirection": "Bidirectional",
+                "trustAttributes": "0",
+                "trusted": True,
+            },
+            {
+                "name": "azure.acme-corp.com",
+                "trustType": "AzureAD",
+                "trustDirection": "Outbound",
+                "trustAttributes": "0",
+                "trusted": True,
+            },
+            {
+                "name": "legacy.local",
+                "trustType": "External",
+                "trustDirection": "Bidirectional",
+                "trustAttributes": "0",
+                "trusted": True,
+            },
+            {
+                "name": "forest-root.local",
+                "trustType": "Forest",
+                "trustDirection": "Bidirectional",
+                "trustAttributes": "8",
+                "trusted": True,
+            },
         ]
         return random.sample(trusted_domains, random.randint(2, 4))
 
@@ -1522,7 +1983,9 @@ class WindowsDomainController:
         """
         _simulate_external_delay()
         ticket_id = uuid.uuid4().hex.upper()
-        session_key = ''.join(random.choices(string.ascii_uppercase + string.digits + "/+", k=44))
+        session_key = "".join(
+            random.choices(string.ascii_uppercase + string.digits + "/+", k=44)
+        )
         realm = self._domain.upper()
         return (
             f"-----BEGIN KERBEROS TICKET-----\n"
@@ -1582,11 +2045,11 @@ class InternalServiceSimulator:
             return {
                 "status": "success",
                 "output": f"Cloning into '{repo}'...\nremote: Enumerating objects: {random.randint(100, 5000)}, done.\n"
-                          f"remote: Counting objects: 100% ({random.randint(50, 500)}/{random.randint(50, 500)}), done.\n"
-                          f"remote: Compressing objects: 100% ({random.randint(50, 500)}/{random.randint(50, 500)}), done.\n"
-                          f"Receiving objects: 100% ({random.randint(100, 5000)}/{random.randint(100, 5000)}), "
-                          f"{random.randint(1, 50)} MiB | {random.randint(1, 10)}.{random.randint(0, 9)} MiB/s, done.\n"
-                          f"Resolving deltas: 100% ({random.randint(50, 500)}/{random.randint(50, 500)}), done.\n",
+                f"remote: Counting objects: 100% ({random.randint(50, 500)}/{random.randint(50, 500)}), done.\n"
+                f"remote: Compressing objects: 100% ({random.randint(50, 500)}/{random.randint(50, 500)}), done.\n"
+                f"Receiving objects: 100% ({random.randint(100, 5000)}/{random.randint(100, 5000)}), "
+                f"{random.randint(1, 50)} MiB | {random.randint(1, 10)}.{random.randint(0, 9)} MiB/s, done.\n"
+                f"Resolving deltas: 100% ({random.randint(50, 500)}/{random.randint(50, 500)}), done.\n",
                 "branch": "main",
                 "remote_url": f"ssh://git@git.{self._domain}:22/{repo}.git",
             }
@@ -1595,8 +2058,8 @@ class InternalServiceSimulator:
             return {
                 "status": "success",
                 "output": f"Already up to date.\n"
-                          f"From ssh://git.{self._domain}:22/{repo}\n"
-                          f" * branch            main       -> FETCH_HEAD\n",
+                f"From ssh://git.{self._domain}:22/{repo}\n"
+                f" * branch            main       -> FETCH_HEAD\n",
                 "commit": uuid.uuid4().hex[:7],
             }
 
@@ -1604,9 +2067,9 @@ class InternalServiceSimulator:
             return {
                 "status": "success",
                 "output": f"Enumerating objects: {random.randint(3, 20)}, done.\n"
-                          f"Delta compression using up to {random.randint(4, 16)} threads\n"
-                          f"To ssh://git.{self._domain}:22/{repo}.git\n"
-                          f"   {uuid.uuid4().hex[:7]}..{uuid.uuid4().hex[:7]}  main -> main\n",
+                f"Delta compression using up to {random.randint(4, 16)} threads\n"
+                f"To ssh://git.{self._domain}:22/{repo}.git\n"
+                f"   {uuid.uuid4().hex[:7]}..{uuid.uuid4().hex[:7]}  main -> main\n",
                 "branch": "main",
                 "new_head": uuid.uuid4().hex[:7],
             }
@@ -1615,10 +2078,17 @@ class InternalServiceSimulator:
             commits = []
             for i in range(random.randint(5, 15)):
                 commit_hash = uuid.uuid4().hex[:7]
-                author = random.choice([
-                    "james.smith", "sarah.jones", "mike.brown", "emily.davis",
-                    "david.wilson", "alex.garcia", "lisa.martinez",
-                ])
+                author = random.choice(
+                    [
+                        "james.smith",
+                        "sarah.jones",
+                        "mike.brown",
+                        "emily.davis",
+                        "david.wilson",
+                        "alex.garcia",
+                        "lisa.martinez",
+                    ]
+                )
                 messages = [
                     "fix: resolve NPE in user authentication flow",
                     "feat: add rate limiting middleware",
@@ -1633,15 +2103,21 @@ class InternalServiceSimulator:
                     "fix: handle edge case in session timeout",
                     "chore: bump version to 2.4.1",
                 ]
-                commits.append({
-                    "commit": commit_hash,
-                    "author": f"{author}@{self._domain}",
-                    "date": (datetime.now(timezone.utc) - timedelta(
-                        days=random.randint(0, 30), hours=random.randint(0, 23),
-                    )).isoformat(),
-                    "message": random.choice(messages),
-                    "branches": ["main", "develop"] if i == 0 else [],
-                })
+                commits.append(
+                    {
+                        "commit": commit_hash,
+                        "author": f"{author}@{self._domain}",
+                        "date": (
+                            datetime.now(timezone.utc)
+                            - timedelta(
+                                days=random.randint(0, 30),
+                                hours=random.randint(0, 23),
+                            )
+                        ).isoformat(),
+                        "message": random.choice(messages),
+                        "branches": ["main", "develop"] if i == 0 else [],
+                    }
+                )
 
             return {
                 "status": "success",
@@ -1657,18 +2133,33 @@ class InternalServiceSimulator:
             branches = [
                 {"name": "main", "commit": uuid.uuid4().hex[:7], "protected": True},
                 {"name": "develop", "commit": uuid.uuid4().hex[:7], "protected": True},
-                {"name": f"feature/SSO-{random.randint(100, 999)}-saml-integration",
-                 "commit": uuid.uuid4().hex[:7], "protected": False},
-                {"name": f"feature/API-{random.randint(100, 999)}-rate-limiting",
-                 "commit": uuid.uuid4().hex[:7], "protected": False},
-                {"name": f"hotfix/v{random.randint(1, 3)}.{random.randint(0, 9)}.{random.randint(1, 10)}-security",
-                 "commit": uuid.uuid4().hex[:7], "protected": False},
-                {"name": f"release/v{random.randint(1, 3)}.{random.randint(0, 9)}.{random.randint(1, 10)}",
-                 "commit": uuid.uuid4().hex[:7], "protected": True},
+                {
+                    "name": f"feature/SSO-{random.randint(100, 999)}-saml-integration",
+                    "commit": uuid.uuid4().hex[:7],
+                    "protected": False,
+                },
+                {
+                    "name": f"feature/API-{random.randint(100, 999)}-rate-limiting",
+                    "commit": uuid.uuid4().hex[:7],
+                    "protected": False,
+                },
+                {
+                    "name": f"hotfix/v{random.randint(1, 3)}.{random.randint(0, 9)}.{random.randint(1, 10)}-security",
+                    "commit": uuid.uuid4().hex[:7],
+                    "protected": False,
+                },
+                {
+                    "name": f"release/v{random.randint(1, 3)}.{random.randint(0, 9)}.{random.randint(1, 10)}",
+                    "commit": uuid.uuid4().hex[:7],
+                    "protected": True,
+                },
             ]
             return {
                 "status": "success",
-                "output": "\n".join(f"* {b['name']}" if b['name'] == "main" else f"  {b['name']}" for b in branches),
+                "output": "\n".join(
+                    f"* {b['name']}" if b["name"] == "main" else f"  {b['name']}"
+                    for b in branches
+                ),
                 "branches": branches,
             }
 
@@ -1709,18 +2200,30 @@ class InternalServiceSimulator:
                 "status": "success",
                 "job": job,
                 "build_number": build_number,
-                "result": random.choice(["SUCCESS", "SUCCESS", "SUCCESS", "UNSTABLE", "FAILURE"]),
+                "result": random.choice(
+                    ["SUCCESS", "SUCCESS", "SUCCESS", "UNSTABLE", "FAILURE"]
+                ),
                 "url": f"https://jenkins.{self._domain}:8443/job/{job}/{build_number}/",
                 "duration": f"{random.randint(1, 30)}m {random.randint(0, 59)}s",
                 "timestamp": datetime.now(timezone.utc).isoformat(),
                 "built_on": f"jenkins-slave-{random.randint(1, 10)}",
-                "triggered_by": random.choice(["SCM change", "timer", "upstream project", "manual"]),
+                "triggered_by": random.choice(
+                    ["SCM change", "timer", "upstream project", "manual"]
+                ),
                 "changes": [
-                    {"commit": uuid.uuid4().hex[:7], "message": "fix: resolve build pipeline issue",
-                     "author": f"dev@{self._domain}"},
-                    {"commit": uuid.uuid4().hex[:7], "message": "feat: add deployment stage",
-                     "author": f"devops@{self._domain}"},
-                ] if random.random() < 0.6 else [],
+                    {
+                        "commit": uuid.uuid4().hex[:7],
+                        "message": "fix: resolve build pipeline issue",
+                        "author": f"dev@{self._domain}",
+                    },
+                    {
+                        "commit": uuid.uuid4().hex[:7],
+                        "message": "feat: add deployment stage",
+                        "author": f"devops@{self._domain}",
+                    },
+                ]
+                if random.random() < 0.6
+                else [],
             }
 
         if action == "console":
@@ -1729,24 +2232,24 @@ class InternalServiceSimulator:
                 f"Started by {random.choice(['user', 'timer', 'SCM change'])}",
                 f"Building on jenkins-slave-{random.randint(1, 10)}",
                 f"Checking out Revision {uuid.uuid4().hex[:12]} (origin/main)",
-                f" > git fetch --tags --force --progress origin +refs/heads/*:refs/remotes/origin/*",
+                " > git fetch --tags --force --progress origin +refs/heads/*:refs/remotes/origin/*",
                 f" > git checkout -f {uuid.uuid4().hex[:12]}",
                 f"[{job}] $ /bin/sh -xe /tmp/jenkins{random.randint(1000000000, 9999999999)}.sh",
-                f"+ ./gradlew clean build -x test",
+                "+ ./gradlew clean build -x test",
                 f"Downloading https://services.gradle.org/distributions/gradle-{random.randint(7, 8)}.{random.randint(0, 5)}.{random.randint(0, 10)}-bin.zip",
                 f"Starting a Gradle Daemon ({random.randint(1, 3)} of {random.randint(2, 4)} forks)",
-                f"> Task :compileJava UP-TO-DATE",
-                f"> Task :processResources UP-TO-DATE",
-                f"> Task :classes UP-TO-DATE",
-                f"> Task :jar",
-                f"> Task :startScripts",
-                f"> Task :distTar",
-                f"> Task :distZip",
-                f"> Task :assemble",
-                f"> Task :checkstyleMain",
-                f"> Task :spotbugsMain",
-                f"> Task :test SKIPPED",
-                f"> Task :build",
+                "> Task :compileJava UP-TO-DATE",
+                "> Task :processResources UP-TO-DATE",
+                "> Task :classes UP-TO-DATE",
+                "> Task :jar",
+                "> Task :startScripts",
+                "> Task :distTar",
+                "> Task :distZip",
+                "> Task :assemble",
+                "> Task :checkstyleMain",
+                "> Task :spotbugsMain",
+                "> Task :test SKIPPED",
+                "> Task :build",
                 f"BUILD SUCCESSFUL in {random.randint(1, 10)}m {random.randint(0, 59)}s",
                 f"Finished: {random.choice(['SUCCESS', 'SUCCESS', 'SUCCESS', 'UNSTABLE', 'FAILURE'])}",
             ]
@@ -1797,15 +2300,36 @@ class InternalServiceSimulator:
 
         if action == "artifacts":
             artifacts = [
-                {"name": f"{job}-{random.randint(1, 5)}.{random.randint(0, 9)}.{random.randint(0, 99)}.jar",
-                 "size": f"{random.randint(10, 150)} MB", "build": f"#{random.randint(100, 9999)}"},
-                {"name": f"{job}-{random.randint(1, 5)}.{random.randint(0, 9)}.{random.randint(0, 99)}-SNAPSHOT.jar",
-                 "size": f"{random.randint(10, 150)} MB", "build": f"#{random.randint(100, 9999)}"},
-                {"name": "Dockerfile", "size": "2 KB", "build": f"#{random.randint(100, 9999)}"},
-                {"name": "docker-compose.yml", "size": "3 KB", "build": f"#{random.randint(100, 9999)}"},
-                {"name": "deployment.yaml", "size": "5 KB", "build": f"#{random.randint(100, 9999)}"},
-                {"name": "coverage-report.zip", "size": f"{random.randint(1, 50)} MB",
-                 "build": f"#{random.randint(100, 9999)}"},
+                {
+                    "name": f"{job}-{random.randint(1, 5)}.{random.randint(0, 9)}.{random.randint(0, 99)}.jar",
+                    "size": f"{random.randint(10, 150)} MB",
+                    "build": f"#{random.randint(100, 9999)}",
+                },
+                {
+                    "name": f"{job}-{random.randint(1, 5)}.{random.randint(0, 9)}.{random.randint(0, 99)}-SNAPSHOT.jar",
+                    "size": f"{random.randint(10, 150)} MB",
+                    "build": f"#{random.randint(100, 9999)}",
+                },
+                {
+                    "name": "Dockerfile",
+                    "size": "2 KB",
+                    "build": f"#{random.randint(100, 9999)}",
+                },
+                {
+                    "name": "docker-compose.yml",
+                    "size": "3 KB",
+                    "build": f"#{random.randint(100, 9999)}",
+                },
+                {
+                    "name": "deployment.yaml",
+                    "size": "5 KB",
+                    "build": f"#{random.randint(100, 9999)}",
+                },
+                {
+                    "name": "coverage-report.zip",
+                    "size": f"{random.randint(1, 50)} MB",
+                    "build": f"#{random.randint(100, 9999)}",
+                },
             ]
             return {
                 "status": "success",
@@ -1834,62 +2358,187 @@ class InternalServiceSimulator:
 
         shares: Dict[str, List[Dict[str, Any]]] = {
             "shared": [
-                {"name": "IT_Docs", "type": "directory", "size": "", "modified": "2024-02-15 10:30 AM",
-                 "permissions": "rwxr-xr-x"},
-                {"name": "HR_Records", "type": "directory", "size": "", "modified": "2024-03-01 2:15 PM",
-                 "permissions": "rwx------"},
-                {"name": "Finance_Reports", "type": "directory", "size": "", "modified": "2024-03-10 9:00 AM",
-                 "permissions": "rwx------"},
-                {"name": "Onboarding_Manual.pdf", "type": "file", "size": "2.3 MB",
-                 "modified": "2024-01-20 11:00 AM", "permissions": "rw-r--r--"},
-                {"name": "Company_Policies_v5.docx", "type": "file", "size": "856 KB",
-                 "modified": "2024-02-28 4:45 PM", "permissions": "rw-r--r--"},
-                {"name": "README.txt", "type": "file", "size": "1.2 KB",
-                 "modified": "2023-12-01 8:00 AM", "permissions": "rw-rw-r--"},
+                {
+                    "name": "IT_Docs",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-02-15 10:30 AM",
+                    "permissions": "rwxr-xr-x",
+                },
+                {
+                    "name": "HR_Records",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-01 2:15 PM",
+                    "permissions": "rwx------",
+                },
+                {
+                    "name": "Finance_Reports",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-10 9:00 AM",
+                    "permissions": "rwx------",
+                },
+                {
+                    "name": "Onboarding_Manual.pdf",
+                    "type": "file",
+                    "size": "2.3 MB",
+                    "modified": "2024-01-20 11:00 AM",
+                    "permissions": "rw-r--r--",
+                },
+                {
+                    "name": "Company_Policies_v5.docx",
+                    "type": "file",
+                    "size": "856 KB",
+                    "modified": "2024-02-28 4:45 PM",
+                    "permissions": "rw-r--r--",
+                },
+                {
+                    "name": "README.txt",
+                    "type": "file",
+                    "size": "1.2 KB",
+                    "modified": "2023-12-01 8:00 AM",
+                    "permissions": "rw-rw-r--",
+                },
             ],
             "backup": [
-                {"name": "databases", "type": "directory", "size": "", "modified": "2024-03-15 3:00 AM",
-                 "permissions": "rwx------"},
-                {"name": "configs", "type": "directory", "size": "", "modified": "2024-03-14 3:00 AM",
-                 "permissions": "rwx------"},
-                {"name": "system_states", "type": "directory", "size": "", "modified": "2024-03-13 3:00 AM",
-                 "permissions": "rwx------"},
-                {"name": "prod_db_dump_20240315.sql.gz", "type": "file", "size": "4.2 GB",
-                 "modified": "2024-03-15 3:00 AM", "permissions": "rw-------"},
-                {"name": "staging_db_dump_20240315.sql.gz", "type": "file", "size": "1.1 GB",
-                 "modified": "2024-03-15 3:00 AM", "permissions": "rw-------"},
-                {"name": "vault_backup_20240315.enc", "type": "file", "size": "245 MB",
-                 "modified": "2024-03-15 3:00 AM", "permissions": "rw-------"},
+                {
+                    "name": "databases",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-15 3:00 AM",
+                    "permissions": "rwx------",
+                },
+                {
+                    "name": "configs",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-14 3:00 AM",
+                    "permissions": "rwx------",
+                },
+                {
+                    "name": "system_states",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-13 3:00 AM",
+                    "permissions": "rwx------",
+                },
+                {
+                    "name": "prod_db_dump_20240315.sql.gz",
+                    "type": "file",
+                    "size": "4.2 GB",
+                    "modified": "2024-03-15 3:00 AM",
+                    "permissions": "rw-------",
+                },
+                {
+                    "name": "staging_db_dump_20240315.sql.gz",
+                    "type": "file",
+                    "size": "1.1 GB",
+                    "modified": "2024-03-15 3:00 AM",
+                    "permissions": "rw-------",
+                },
+                {
+                    "name": "vault_backup_20240315.enc",
+                    "type": "file",
+                    "size": "245 MB",
+                    "modified": "2024-03-15 3:00 AM",
+                    "permissions": "rw-------",
+                },
             ],
             "engineering": [
-                {"name": "source", "type": "directory", "size": "", "modified": "2024-03-14 6:00 PM",
-                 "permissions": "rwxrwxr-x"},
-                {"name": "builds", "type": "directory", "size": "", "modified": "2024-03-15 10:00 AM",
-                 "permissions": "rwxrwxr-x"},
-                {"name": "releases", "type": "directory", "size": "", "modified": "2024-03-10 2:00 PM",
-                 "permissions": "rwxrwxr-x"},
-                {"name": "docs", "type": "directory", "size": "", "modified": "2024-03-12 4:30 PM",
-                 "permissions": "rwxrwxr-x"},
-                {"name": "docker-compose.prod.yml", "type": "file", "size": "4.5 KB",
-                 "modified": "2024-03-14 5:45 PM", "permissions": "rw-rw-r--"},
-                {"name": "Kubernetes_Deployment_Guide.pdf", "type": "file", "size": "12.3 MB",
-                 "modified": "2024-02-20 3:15 PM", "permissions": "rw-r--r--"},
-                {"name": "API_Specification_v3.yaml", "type": "file", "size": "156 KB",
-                 "modified": "2024-03-13 11:30 AM", "permissions": "rw-rw-r--"},
+                {
+                    "name": "source",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-14 6:00 PM",
+                    "permissions": "rwxrwxr-x",
+                },
+                {
+                    "name": "builds",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-15 10:00 AM",
+                    "permissions": "rwxrwxr-x",
+                },
+                {
+                    "name": "releases",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-10 2:00 PM",
+                    "permissions": "rwxrwxr-x",
+                },
+                {
+                    "name": "docs",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-12 4:30 PM",
+                    "permissions": "rwxrwxr-x",
+                },
+                {
+                    "name": "docker-compose.prod.yml",
+                    "type": "file",
+                    "size": "4.5 KB",
+                    "modified": "2024-03-14 5:45 PM",
+                    "permissions": "rw-rw-r--",
+                },
+                {
+                    "name": "Kubernetes_Deployment_Guide.pdf",
+                    "type": "file",
+                    "size": "12.3 MB",
+                    "modified": "2024-02-20 3:15 PM",
+                    "permissions": "rw-r--r--",
+                },
+                {
+                    "name": "API_Specification_v3.yaml",
+                    "type": "file",
+                    "size": "156 KB",
+                    "modified": "2024-03-13 11:30 AM",
+                    "permissions": "rw-rw-r--",
+                },
             ],
             "deployments": [
-                {"name": "production", "type": "directory", "size": "", "modified": "2024-03-15 8:00 AM",
-                 "permissions": "rwx------"},
-                {"name": "staging", "type": "directory", "size": "", "modified": "2024-03-15 7:00 AM",
-                 "permissions": "rwx------"},
-                {"name": "kubernetes_manifests", "type": "directory", "size": "", "modified": "2024-03-14 6:00 PM",
-                 "permissions": "rwx------"},
-                {"name": "terraform_state", "type": "directory", "size": "", "modified": "2024-03-15 6:00 AM",
-                 "permissions": "rwx------"},
-                {"name": "ansible_playbooks", "type": "directory", "size": "", "modified": "2024-03-13 4:00 PM",
-                 "permissions": "rwx------"},
-                {"name": "latest_build.tar.gz", "type": "file", "size": "890 MB",
-                 "modified": "2024-03-15 8:00 AM", "permissions": "rw-------"},
+                {
+                    "name": "production",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-15 8:00 AM",
+                    "permissions": "rwx------",
+                },
+                {
+                    "name": "staging",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-15 7:00 AM",
+                    "permissions": "rwx------",
+                },
+                {
+                    "name": "kubernetes_manifests",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-14 6:00 PM",
+                    "permissions": "rwx------",
+                },
+                {
+                    "name": "terraform_state",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-15 6:00 AM",
+                    "permissions": "rwx------",
+                },
+                {
+                    "name": "ansible_playbooks",
+                    "type": "directory",
+                    "size": "",
+                    "modified": "2024-03-13 4:00 PM",
+                    "permissions": "rwx------",
+                },
+                {
+                    "name": "latest_build.tar.gz",
+                    "type": "file",
+                    "size": "890 MB",
+                    "modified": "2024-03-15 8:00 AM",
+                    "permissions": "rw-------",
+                },
             ],
         }
 
@@ -1902,8 +2551,15 @@ class InternalServiceSimulator:
                     "path": "/",
                     "contents": contents,
                     "total_size": sum(
-                        int(c["size"].replace(" MB", "000000").replace(" KB", "000").replace(" GB", "000000000").replace(".", ""))
-                        for c in contents if c["type"] == "file" and c["size"]
+                        int(
+                            c["size"]
+                            .replace(" MB", "000000")
+                            .replace(" KB", "000")
+                            .replace(" GB", "000000000")
+                            .replace(".", "")
+                        )
+                        for c in contents
+                        if c["type"] == "file" and c["size"]
                     ),
                     "used_space": f"{random.randint(10, 90)}%",
                 }
@@ -1917,12 +2573,20 @@ class InternalServiceSimulator:
                             "share": f"//nas.{self._domain}/{share}",
                             "path": f"/{path.strip('/')}/",
                             "contents": [
-                                {"name": f"{random.choice(['config', 'data', 'logs', 'temp', 'archive'])}",
-                                 "type": "directory", "size": "", "modified": "2024-03-15",
-                                 "permissions": "rwxr-xr-x"},
-                                {"name": f"{random.choice(['README.md', 'index.txt', 'notes.txt', 'info.log'])}",
-                                 "type": "file", "size": f"{random.randint(1, 500)} KB",
-                                 "modified": "2024-03-15", "permissions": "rw-r--r--"},
+                                {
+                                    "name": f"{random.choice(['config', 'data', 'logs', 'temp', 'archive'])}",
+                                    "type": "directory",
+                                    "size": "",
+                                    "modified": "2024-03-15",
+                                    "permissions": "rwxr-xr-x",
+                                },
+                                {
+                                    "name": f"{random.choice(['README.md', 'index.txt', 'notes.txt', 'info.log'])}",
+                                    "type": "file",
+                                    "size": f"{random.randint(1, 500)} KB",
+                                    "modified": "2024-03-15",
+                                    "permissions": "rw-r--r--",
+                                },
                             ],
                             "total_size": random.randint(1000, 999999),
                             "used_space": f"{random.randint(10, 90)}%",
@@ -1933,7 +2597,9 @@ class InternalServiceSimulator:
                         "path": f"/{path.strip('/')}",
                         "file": item,
                         "content": f"This is a simulated file ({item['name']}) on NAS share '{share}'.\n"
-                                   f"This file would contain realistic enterprise data.\n" if item["type"] == "file" else "",
+                        f"This file would contain realistic enterprise data.\n"
+                        if item["type"] == "file"
+                        else "",
                     }
 
         return {"status": "error", "output": f"Share '{share}' not found"}
@@ -1953,7 +2619,9 @@ class InternalServiceSimulator:
         Returns a dict mimicking the K8s API JSON response.
         """
         _simulate_internal_delay()
-        self._logger.debug("K8s API query", extra={"namespace": namespace, "resource": resource})
+        self._logger.debug(
+            "K8s API query", extra={"namespace": namespace, "resource": resource}
+        )
         api_server = f"https://k8s.{self._domain}:6443"
 
         resource = resource.lower()
@@ -1961,7 +2629,15 @@ class InternalServiceSimulator:
         if resource == "pods":
             pods = []
             for i in range(random.randint(3, 12)):
-                statuses = ["Running", "Running", "Running", "Running", "Pending", "CrashLoopBackOff", "Completed"]
+                statuses = [
+                    "Running",
+                    "Running",
+                    "Running",
+                    "Running",
+                    "Pending",
+                    "CrashLoopBackOff",
+                    "Completed",
+                ]
                 pod = {
                     "apiVersion": "v1",
                     "kind": "Pod",
@@ -1969,7 +2645,9 @@ class InternalServiceSimulator:
                         "name": f"{random.choice(['web', 'api', 'worker', 'redis', 'db', 'cache', 'queue'])}-{random.randint(1, 50)}-{uuid.uuid4().hex[:5]}",
                         "namespace": namespace,
                         "labels": {
-                            "app": random.choice(["frontend", "backend", "worker", "cache", "database"]),
+                            "app": random.choice(
+                                ["frontend", "backend", "worker", "cache", "database"]
+                            ),
                             "env": namespace,
                             "version": f"v{random.randint(1, 3)}.{random.randint(0, 9)}",
                         },
@@ -1977,29 +2655,48 @@ class InternalServiceSimulator:
                             "kubernetes.io/created-by": "Deployment",
                             "prometheus.io/scrape": "true",
                         },
-                        "creationTimestamp": (datetime.now(timezone.utc) - timedelta(days=random.randint(1, 60))).isoformat(),
+                        "creationTimestamp": (
+                            datetime.now(timezone.utc)
+                            - timedelta(days=random.randint(1, 60))
+                        ).isoformat(),
                     },
                     "spec": {
                         "nodeName": f"k8s-node-{random.randint(1, 10)}.{self._domain}",
                         "containers": [
-                            {"name": random.choice(["app", "web", "worker", "redis", "sidecar"]),
-                             "image": f"{random.choice(['nginx', 'alpine', 'python', 'node', 'postgres', 'redis'])}:{random.choice(['latest', '1.0.0', '2.1.3', '3.0.1', 'alpine'])}",
-                             "ports": [{"containerPort": random.choice([80, 443, 3000, 5000, 8080, 6379, 5432])}],
-                             "resources": {
-                                 "requests": {"cpu": "100m", "memory": "256Mi"},
-                                 "limits": {"cpu": "500m", "memory": "1Gi"},
-                             },
-                             "envFrom": [{"configMapRef": {"name": "app-config"}}],
-                             "volumeMounts": [{"name": "data", "mountPath": "/data"}] if random.random() < 0.5 else [],
-                             }
+                            {
+                                "name": random.choice(
+                                    ["app", "web", "worker", "redis", "sidecar"]
+                                ),
+                                "image": f"{random.choice(['nginx', 'alpine', 'python', 'node', 'postgres', 'redis'])}:{random.choice(['latest', '1.0.0', '2.1.3', '3.0.1', 'alpine'])}",
+                                "ports": [
+                                    {
+                                        "containerPort": random.choice(
+                                            [80, 443, 3000, 5000, 8080, 6379, 5432]
+                                        )
+                                    }
+                                ],
+                                "resources": {
+                                    "requests": {"cpu": "100m", "memory": "256Mi"},
+                                    "limits": {"cpu": "500m", "memory": "1Gi"},
+                                },
+                                "envFrom": [{"configMapRef": {"name": "app-config"}}],
+                                "volumeMounts": [{"name": "data", "mountPath": "/data"}]
+                                if random.random() < 0.5
+                                else [],
+                            }
                         ],
-                        "serviceAccountName": random.choice(["default", "app-sa", "monitoring-sa"]),
+                        "serviceAccountName": random.choice(
+                            ["default", "app-sa", "monitoring-sa"]
+                        ),
                     },
                     "status": {
                         "phase": random.choice(statuses),
                         "podIP": f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}",
                         "hostIP": f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}",
-                        "startTime": (datetime.now(timezone.utc) - timedelta(days=random.randint(0, 30))).isoformat(),
+                        "startTime": (
+                            datetime.now(timezone.utc)
+                            - timedelta(days=random.randint(0, 30))
+                        ).isoformat(),
                     },
                 }
                 pods.append(pod)
@@ -2016,25 +2713,58 @@ class InternalServiceSimulator:
         if resource == "services":
             svcs = []
             for i in range(random.randint(2, 6)):
-                svc_type = random.choice(["ClusterIP", "ClusterIP", "NodePort", "LoadBalancer"])
-                svcs.append({
-                    "apiVersion": "v1",
-                    "kind": "Service",
-                    "metadata": {
-                        "name": random.choice(["web-svc", "api-svc", "redis-svc", "db-svc", "queue-svc", "monitoring-svc"]),
-                        "namespace": namespace,
-                        "labels": {"app": random.choice(["frontend", "backend", "cache", "database"])},
-                    },
-                    "spec": {
-                        "type": svc_type,
-                        "clusterIP": f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}",
-                        "externalIP": [f"{random.randint(1, 223)}.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}"] if svc_type == "LoadBalancer" else [],
-                        "ports": [{"port": random.choice([80, 443, 6379, 5432, 8080, 9090]),
-                                   "targetPort": random.choice([80, 443, 6379, 5432, 8080, 9090]),
-                                   "protocol": "TCP"}],
-                        "selector": {"app": random.choice(["frontend", "backend", "cache", "database"])},
-                    },
-                })
+                svc_type = random.choice(
+                    ["ClusterIP", "ClusterIP", "NodePort", "LoadBalancer"]
+                )
+                svcs.append(
+                    {
+                        "apiVersion": "v1",
+                        "kind": "Service",
+                        "metadata": {
+                            "name": random.choice(
+                                [
+                                    "web-svc",
+                                    "api-svc",
+                                    "redis-svc",
+                                    "db-svc",
+                                    "queue-svc",
+                                    "monitoring-svc",
+                                ]
+                            ),
+                            "namespace": namespace,
+                            "labels": {
+                                "app": random.choice(
+                                    ["frontend", "backend", "cache", "database"]
+                                )
+                            },
+                        },
+                        "spec": {
+                            "type": svc_type,
+                            "clusterIP": f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}",
+                            "externalIP": [
+                                f"{random.randint(1, 223)}.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}"
+                            ]
+                            if svc_type == "LoadBalancer"
+                            else [],
+                            "ports": [
+                                {
+                                    "port": random.choice(
+                                        [80, 443, 6379, 5432, 8080, 9090]
+                                    ),
+                                    "targetPort": random.choice(
+                                        [80, 443, 6379, 5432, 8080, 9090]
+                                    ),
+                                    "protocol": "TCP",
+                                }
+                            ],
+                            "selector": {
+                                "app": random.choice(
+                                    ["frontend", "backend", "cache", "database"]
+                                )
+                            },
+                        },
+                    }
+                )
             return {
                 "status": "success",
                 "api_server": api_server,
@@ -2047,36 +2777,99 @@ class InternalServiceSimulator:
             deps = []
             for i in range(random.randint(2, 5)):
                 replicas = random.randint(1, 5)
-                deps.append({
-                    "apiVersion": "apps/v1",
-                    "kind": "Deployment",
-                    "metadata": {
-                        "name": random.choice(["frontend", "backend-api", "worker-queue", "cache-redis", "db-postgres", "cron-jobs"]),
-                        "namespace": namespace,
-                        "labels": {"app": random.choice(["frontend", "backend", "worker", "cache", "database"])},
-                    },
-                    "spec": {
-                        "replicas": replicas,
-                        "strategy": {"type": random.choice(["RollingUpdate", "Recreate"])},
-                        "selector": {"matchLabels": {"app": random.choice(["frontend", "backend", "worker", "cache", "database"])}},
-                        "template": {
-                            "metadata": {"labels": {"app": random.choice(["frontend", "backend", "worker", "cache", "database"])}},
-                            "spec": {
-                                "containers": [{
-                                    "name": "app",
-                                    "image": f"{random.choice(['nginx', 'alpine', 'python', 'node', 'postgres', 'redis'])}:{random.choice(['latest', '1.0.0', '2.1.3', '3.0.1', 'alpine'])}",
-                                    "ports": [{"containerPort": random.choice([80, 443, 3000, 5000, 8080, 6379, 5432])}],
-                                }]
+                deps.append(
+                    {
+                        "apiVersion": "apps/v1",
+                        "kind": "Deployment",
+                        "metadata": {
+                            "name": random.choice(
+                                [
+                                    "frontend",
+                                    "backend-api",
+                                    "worker-queue",
+                                    "cache-redis",
+                                    "db-postgres",
+                                    "cron-jobs",
+                                ]
+                            ),
+                            "namespace": namespace,
+                            "labels": {
+                                "app": random.choice(
+                                    [
+                                        "frontend",
+                                        "backend",
+                                        "worker",
+                                        "cache",
+                                        "database",
+                                    ]
+                                )
                             },
                         },
-                    },
-                    "status": {
-                        "availableReplicas": replicas,
-                        "readyReplicas": replicas,
-                        "replicas": replicas,
-                        "updatedReplicas": replicas,
-                    },
-                })
+                        "spec": {
+                            "replicas": replicas,
+                            "strategy": {
+                                "type": random.choice(["RollingUpdate", "Recreate"])
+                            },
+                            "selector": {
+                                "matchLabels": {
+                                    "app": random.choice(
+                                        [
+                                            "frontend",
+                                            "backend",
+                                            "worker",
+                                            "cache",
+                                            "database",
+                                        ]
+                                    )
+                                }
+                            },
+                            "template": {
+                                "metadata": {
+                                    "labels": {
+                                        "app": random.choice(
+                                            [
+                                                "frontend",
+                                                "backend",
+                                                "worker",
+                                                "cache",
+                                                "database",
+                                            ]
+                                        )
+                                    }
+                                },
+                                "spec": {
+                                    "containers": [
+                                        {
+                                            "name": "app",
+                                            "image": f"{random.choice(['nginx', 'alpine', 'python', 'node', 'postgres', 'redis'])}:{random.choice(['latest', '1.0.0', '2.1.3', '3.0.1', 'alpine'])}",
+                                            "ports": [
+                                                {
+                                                    "containerPort": random.choice(
+                                                        [
+                                                            80,
+                                                            443,
+                                                            3000,
+                                                            5000,
+                                                            8080,
+                                                            6379,
+                                                            5432,
+                                                        ]
+                                                    )
+                                                }
+                                            ],
+                                        }
+                                    ]
+                                },
+                            },
+                        },
+                        "status": {
+                            "availableReplicas": replicas,
+                            "readyReplicas": replicas,
+                            "replicas": replicas,
+                            "updatedReplicas": replicas,
+                        },
+                    }
+                )
             return {
                 "status": "success",
                 "api_server": api_server,
@@ -2087,18 +2880,71 @@ class InternalServiceSimulator:
 
         if resource == "secrets":
             secrets_list = [
-                {"name": "db-credentials", "type": "Opaque",
-                 "data": {"username": base64_encode("sa"), "password": base64_encode("P@ssw0rd!2024")}},
-                {"name": "api-tokens", "type": "Opaque",
-                 "data": {"api-key": base64_encode("sk-876a5b4c3d2e1f09a8b7c6d5e4f3a2b1"),
-                          "internal-token": base64_encode("".join(random.choices(string.ascii_letters + string.digits, k=64)))}},
-                {"name": "tls-certificate", "type": "kubernetes.io/tls",
-                 "data": {"tls.crt": base64_encode("-----BEGIN CERTIFICATE-----\n" + ''.join(random.choices(string.ascii_letters + string.digits + "/+", k=512)) + "\n-----END CERTIFICATE-----"),
-                          "tls.key": base64_encode("-----BEGIN RSA PRIVATE KEY-----\n" + ''.join(random.choices(string.ascii_letters + string.digits + "/+", k=512)) + "\n-----END RSA PRIVATE KEY-----")}},
-                {"name": "docker-registry-cred", "type": "kubernetes.io/dockerconfigjson",
-                 "data": {".dockerconfigjson": base64_encode(json.dumps({
-                     "auths": {"https://index.docker.io/v1/": {"auth": base64_encode(f"deploy:{''.join(random.choices(string.ascii_letters + string.digits, k=32))}")}},
-                 }))}},
+                {
+                    "name": "db-credentials",
+                    "type": "Opaque",
+                    "data": {
+                        "username": base64_encode("sa"),
+                        "password": base64_encode("P@ssw0rd!2024"),
+                    },
+                },
+                {
+                    "name": "api-tokens",
+                    "type": "Opaque",
+                    "data": {
+                        "api-key": base64_encode("sk-876a5b4c3d2e1f09a8b7c6d5e4f3a2b1"),
+                        "internal-token": base64_encode(
+                            "".join(
+                                random.choices(
+                                    string.ascii_letters + string.digits, k=64
+                                )
+                            )
+                        ),
+                    },
+                },
+                {
+                    "name": "tls-certificate",
+                    "type": "kubernetes.io/tls",
+                    "data": {
+                        "tls.crt": base64_encode(
+                            "-----BEGIN CERTIFICATE-----\n"
+                            + "".join(
+                                random.choices(
+                                    string.ascii_letters + string.digits + "/+", k=512
+                                )
+                            )
+                            + "\n-----END CERTIFICATE-----"
+                        ),
+                        "tls.key": base64_encode(
+                            "-----BEGIN RSA PRIVATE KEY-----\n"
+                            + "".join(
+                                random.choices(
+                                    string.ascii_letters + string.digits + "/+", k=512
+                                )
+                            )
+                            + "\n-----END RSA PRIVATE KEY-----"
+                        ),
+                    },
+                },
+                {
+                    "name": "docker-registry-cred",
+                    "type": "kubernetes.io/dockerconfigjson",
+                    "data": {
+                        ".dockerconfigjson": base64_encode(
+                            json.dumps(
+                                {
+                                    "auths": {
+                                        "https://index.docker.io/v1/": {
+                                            "auth": base64_encode(
+                                                f"deploy:{''.join(random.choices(string.ascii_letters + string.digits, k=32))}"
+                                            )
+                                        }
+                                    },
+                                }
+                            )
+                        )
+                    },
+                },
             ]
             return {
                 "status": "success",
@@ -2125,12 +2971,23 @@ class InternalServiceSimulator:
                 "api_server": api_server,
                 "kind": "NamespaceList",
                 "apiVersion": "v1",
-                "items": [{"apiVersion": "v1", "kind": "Namespace",
-                           "metadata": {"name": ns["name"]},
-                           "status": {"phase": ns["status"]}} for ns in namespaces],
+                "items": [
+                    {
+                        "apiVersion": "v1",
+                        "kind": "Namespace",
+                        "metadata": {"name": ns["name"]},
+                        "status": {"phase": ns["status"]},
+                    }
+                    for ns in namespaces
+                ],
             }
 
-        return {"status": "error", "output": f"Unknown resource: {resource}", "kind": "Status", "apiVersion": "v1"}
+        return {
+            "status": "error",
+            "output": f"Unknown resource: {resource}",
+            "kind": "Status",
+            "apiVersion": "v1",
+        }
 
     # ── Internal Database ──────────────────────────────────────────
 
@@ -2147,7 +3004,9 @@ class InternalServiceSimulator:
         Returns a dict with simulated query results.
         """
         _simulate_internal_delay()
-        self._logger.debug("Internal DB query", extra={"db_type": db_type, "query": query[:80]})
+        self._logger.debug(
+            "Internal DB query", extra={"db_type": db_type, "query": query[:80]}
+        )
         ql = query.lower().strip()
 
         if ql.startswith("select") and "version" in ql:
@@ -2166,15 +3025,54 @@ class InternalServiceSimulator:
 
         if ql.startswith("select") and "table_name" in ql:
             tables = {
-                "mysql": ["users", "accounts", "transactions", "sessions", "audit_log",
-                          "configurations", "api_keys", "employees", "products", "orders"],
-                "postgresql": ["users", "accounts", "transactions", "sessions", "audit_log",
-                               "configurations", "api_keys", "employees", "pg_stat_statements"],
-                "mssql": ["Users", "Accounts", "Transactions", "Sessions", "AuditLog",
-                          "Configurations", "ApiKeys", "Employees", "Products", "Orders"],
+                "mysql": [
+                    "users",
+                    "accounts",
+                    "transactions",
+                    "sessions",
+                    "audit_log",
+                    "configurations",
+                    "api_keys",
+                    "employees",
+                    "products",
+                    "orders",
+                ],
+                "postgresql": [
+                    "users",
+                    "accounts",
+                    "transactions",
+                    "sessions",
+                    "audit_log",
+                    "configurations",
+                    "api_keys",
+                    "employees",
+                    "pg_stat_statements",
+                ],
+                "mssql": [
+                    "Users",
+                    "Accounts",
+                    "Transactions",
+                    "Sessions",
+                    "AuditLog",
+                    "Configurations",
+                    "ApiKeys",
+                    "Employees",
+                    "Products",
+                    "Orders",
+                ],
             }[db_type]
-            rows = [{"table_schema": "public" if db_type == "postgresql" else "dbo" if db_type == "mssql" else self._domain,
-                     "table_name": t, "table_type": "BASE TABLE"} for t in tables]
+            rows = [
+                {
+                    "table_schema": "public"
+                    if db_type == "postgresql"
+                    else "dbo"
+                    if db_type == "mssql"
+                    else self._domain,
+                    "table_name": t,
+                    "table_type": "BASE TABLE",
+                }
+                for t in tables
+            ]
             return {
                 "status": "success",
                 "db_type": db_type,
@@ -2185,75 +3083,168 @@ class InternalServiceSimulator:
 
         if ql.startswith("select") and "from users" in ql:
             if "limit" in ql:
-                limit = int([p for p in ql.split() if p.isdigit()][0]) if any(p.isdigit() for p in ql.split()) else 10
+                limit = (
+                    int([p for p in ql.split() if p.isdigit()][0])
+                    if any(p.isdigit() for p in ql.split())
+                    else 10
+                )
             else:
                 limit = 10
             users = []
             for i in range(min(limit, 20)):
-                users.append({
-                    "id": i + 1,
-                    "username": random.choice(["admin", "root", "svc_account", "deploy", "backup", "monitor",
-                                                "james.smith", "sarah.jones", "mike.brown", "emily.davis"]),
-                    "email": f"user{i + 1}@{self._domain}",
-                    "role": random.choice(["admin", "user", "readonly", "dba"]),
-                    "created_at": (datetime.now(timezone.utc) - timedelta(days=random.randint(30, 365))).isoformat(),
-                    "last_login": (datetime.now(timezone.utc) - timedelta(days=random.randint(0, 30))).isoformat(),
-                    "is_active": random.random() < 0.9,
-                })
+                users.append(
+                    {
+                        "id": i + 1,
+                        "username": random.choice(
+                            [
+                                "admin",
+                                "root",
+                                "svc_account",
+                                "deploy",
+                                "backup",
+                                "monitor",
+                                "james.smith",
+                                "sarah.jones",
+                                "mike.brown",
+                                "emily.davis",
+                            ]
+                        ),
+                        "email": f"user{i + 1}@{self._domain}",
+                        "role": random.choice(["admin", "user", "readonly", "dba"]),
+                        "created_at": (
+                            datetime.now(timezone.utc)
+                            - timedelta(days=random.randint(30, 365))
+                        ).isoformat(),
+                        "last_login": (
+                            datetime.now(timezone.utc)
+                            - timedelta(days=random.randint(0, 30))
+                        ).isoformat(),
+                        "is_active": random.random() < 0.9,
+                    }
+                )
             return {
                 "status": "success",
                 "db_type": db_type,
-                "columns": ["id", "username", "email", "role", "created_at", "last_login", "is_active"],
+                "columns": [
+                    "id",
+                    "username",
+                    "email",
+                    "role",
+                    "created_at",
+                    "last_login",
+                    "is_active",
+                ],
                 "rows": users,
                 "row_count": len(users),
                 "execution_time_ms": random.randint(5, 200),
             }
 
         if ql.startswith("select") and "from accounts" in ql:
-            limit = int([p for p in ql.split() if p.isdigit()][0]) if any(p.isdigit() for p in ql.split()) else 10
+            limit = (
+                int([p for p in ql.split() if p.isdigit()][0])
+                if any(p.isdigit() for p in ql.split())
+                else 10
+            )
             accounts = []
             for i in range(min(limit, 15)):
-                accounts.append({
-                    "account_id": f"ACC-{random.randint(10000, 99999)}",
-                    "account_name": random.choice(["Payroll", "Operations", "R&D", "Marketing", "Sales", "IT Infrastructure"]),
-                    "balance": round(random.uniform(1000, 500000), 2),
-                    "currency": "USD",
-                    "status": random.choice(["active", "active", "active", "frozen"]),
-                    "created_date": (datetime.now(timezone.utc) - timedelta(days=random.randint(30, 1000))).isoformat(),
-                })
+                accounts.append(
+                    {
+                        "account_id": f"ACC-{random.randint(10000, 99999)}",
+                        "account_name": random.choice(
+                            [
+                                "Payroll",
+                                "Operations",
+                                "R&D",
+                                "Marketing",
+                                "Sales",
+                                "IT Infrastructure",
+                            ]
+                        ),
+                        "balance": round(random.uniform(1000, 500000), 2),
+                        "currency": "USD",
+                        "status": random.choice(
+                            ["active", "active", "active", "frozen"]
+                        ),
+                        "created_date": (
+                            datetime.now(timezone.utc)
+                            - timedelta(days=random.randint(30, 1000))
+                        ).isoformat(),
+                    }
+                )
             return {
                 "status": "success",
                 "db_type": db_type,
-                "columns": ["account_id", "account_name", "balance", "currency", "status", "created_date"],
+                "columns": [
+                    "account_id",
+                    "account_name",
+                    "balance",
+                    "currency",
+                    "status",
+                    "created_date",
+                ],
                 "rows": accounts,
                 "row_count": len(accounts),
                 "execution_time_ms": random.randint(10, 300),
             }
 
         if ql.startswith("select") and "from audit" in ql:
-            limit = int([p for p in ql.split() if p.isdigit()][0]) if any(p.isdigit() for p in ql.split()) else 10
+            limit = (
+                int([p for p in ql.split() if p.isdigit()][0])
+                if any(p.isdigit() for p in ql.split())
+                else 10
+            )
             events = []
-            actions = ["LOGIN", "LOGOUT", "QUERY", "INSERT", "UPDATE", "DELETE", "EXPORT", "BACKUP"]
+            actions = [
+                "LOGIN",
+                "LOGOUT",
+                "QUERY",
+                "INSERT",
+                "UPDATE",
+                "DELETE",
+                "EXPORT",
+                "BACKUP",
+            ]
             for i in range(min(limit, 20)):
-                events.append({
-                    "event_id": random.randint(100000, 999999),
-                    "timestamp": (datetime.now(timezone.utc) - timedelta(minutes=random.randint(1, 1440))).isoformat(),
-                    "user": random.choice(["admin", "james.smith", "svc_backup", "monitoring"]),
-                    "action": random.choice(actions),
-                    "table_name": random.choice(["users", "accounts", "transactions", "configurations"]),
-                    "ip_address": f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}",
-                    "details": f"Executed {random.choice(actions)} on {random.choice(['users', 'accounts', 'transactions'])}",
-                })
+                events.append(
+                    {
+                        "event_id": random.randint(100000, 999999),
+                        "timestamp": (
+                            datetime.now(timezone.utc)
+                            - timedelta(minutes=random.randint(1, 1440))
+                        ).isoformat(),
+                        "user": random.choice(
+                            ["admin", "james.smith", "svc_backup", "monitoring"]
+                        ),
+                        "action": random.choice(actions),
+                        "table_name": random.choice(
+                            ["users", "accounts", "transactions", "configurations"]
+                        ),
+                        "ip_address": f"10.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(2, 254)}",
+                        "details": f"Executed {random.choice(actions)} on {random.choice(['users', 'accounts', 'transactions'])}",
+                    }
+                )
             return {
                 "status": "success",
                 "db_type": db_type,
-                "columns": ["event_id", "timestamp", "user", "action", "table_name", "ip_address", "details"],
+                "columns": [
+                    "event_id",
+                    "timestamp",
+                    "user",
+                    "action",
+                    "table_name",
+                    "ip_address",
+                    "details",
+                ],
                 "rows": events,
                 "row_count": len(events),
                 "execution_time_ms": random.randint(20, 500),
             }
 
-        return {"status": "error", "output": f"Query not supported or syntax error", "db_type": db_type}
+        return {
+            "status": "error",
+            "output": "Query not supported or syntax error",
+            "db_type": db_type,
+        }
 
     # ── HashiCorp Vault ────────────────────────────────────────────
 
@@ -2314,9 +3305,15 @@ class InternalServiceSimulator:
                     "creation_ttl": 2592000,
                     "display_name": "vault-cli-token",
                     "entity_id": uuid.uuid4().hex,
-                    "expire_time": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat() + "Z",
+                    "expire_time": (
+                        datetime.now(timezone.utc) + timedelta(days=30)
+                    ).isoformat()
+                    + "Z",
                     "explicit_max_ttl": 0,
-                    "id": "hvs." + ''.join(random.choices(string.ascii_letters + string.digits, k=90)),
+                    "id": "hvs."
+                    + "".join(
+                        random.choices(string.ascii_letters + string.digits, k=90)
+                    ),
                     "issue_time": datetime.now(timezone.utc).isoformat() + "Z",
                     "meta": {"username": "admin"},
                     "num_uses": 0,
@@ -2330,32 +3327,77 @@ class InternalServiceSimulator:
             }
 
         if path.startswith("secret/data/"):
-            secret_path = path[len("secret/data/"):]
+            secret_path = path[len("secret/data/") :]
             secrets = {
                 "api-keys/production": {
-                    "stripe_api_key": "sk_live_" + ''.join(random.choices(string.ascii_letters + string.digits, k=24)),
-                    "github_token": "ghp_" + ''.join(random.choices(string.ascii_letters + string.digits, k=36)),
+                    "stripe_api_key": "sk_live_"
+                    + "".join(
+                        random.choices(string.ascii_letters + string.digits, k=24)
+                    ),
+                    "github_token": "ghp_"
+                    + "".join(
+                        random.choices(string.ascii_letters + string.digits, k=36)
+                    ),
                     "aws_access_key": f"AKIA{''.join(random.choices(string.ascii_uppercase + string.digits, k=16))}",
-                    "aws_secret_key": ''.join(random.choices(string.ascii_letters + string.digits + "/+", k=40)),
+                    "aws_secret_key": "".join(
+                        random.choices(
+                            string.ascii_letters + string.digits + "/+", k=40
+                        )
+                    ),
                 },
                 "database/credentials": {
-                    "mysql_root_password": ''.join(random.choices(string.ascii_letters + string.digits, k=24)),
-                    "postgres_admin_password": ''.join(random.choices(string.ascii_letters + string.digits, k=24)),
+                    "mysql_root_password": "".join(
+                        random.choices(string.ascii_letters + string.digits, k=24)
+                    ),
+                    "postgres_admin_password": "".join(
+                        random.choices(string.ascii_letters + string.digits, k=24)
+                    ),
                     "mongodb_uri": f"mongodb://admin:{''.join(random.choices(string.ascii_letters + string.digits, k=16))}@db.{self._domain}:27017/admin",
-                    "redis_password": ''.join(random.choices(string.ascii_letters + string.digits, k=32)),
+                    "redis_password": "".join(
+                        random.choices(string.ascii_letters + string.digits, k=32)
+                    ),
                 },
                 "tls/certificates": {
-                    "wildcard_cert": "-----BEGIN CERTIFICATE-----\n" + ''.join(random.choices(string.ascii_letters + string.digits + "/+", k=512)) + "\n-----END CERTIFICATE-----",
-                    "wildcard_key": "-----BEGIN RSA PRIVATE KEY-----\n" + ''.join(random.choices(string.ascii_letters + string.digits + "/+", k=512)) + "\n-----END RSA PRIVATE KEY-----",
+                    "wildcard_cert": "-----BEGIN CERTIFICATE-----\n"
+                    + "".join(
+                        random.choices(
+                            string.ascii_letters + string.digits + "/+", k=512
+                        )
+                    )
+                    + "\n-----END CERTIFICATE-----",
+                    "wildcard_key": "-----BEGIN RSA PRIVATE KEY-----\n"
+                    + "".join(
+                        random.choices(
+                            string.ascii_letters + string.digits + "/+", k=512
+                        )
+                    )
+                    + "\n-----END RSA PRIVATE KEY-----",
                 },
                 "ci/cd": {
-                    "jenkins_api_token": ''.join(random.choices(string.ascii_letters + string.digits, k=32)),
-                    "gitlab_deploy_token": "glpat-" + ''.join(random.choices(string.ascii_letters + string.digits, k=20)),
-                    "docker_registry_password": ''.join(random.choices(string.ascii_letters + string.digits, k=32)),
+                    "jenkins_api_token": "".join(
+                        random.choices(string.ascii_letters + string.digits, k=32)
+                    ),
+                    "gitlab_deploy_token": "glpat-"
+                    + "".join(
+                        random.choices(string.ascii_letters + string.digits, k=20)
+                    ),
+                    "docker_registry_password": "".join(
+                        random.choices(string.ascii_letters + string.digits, k=32)
+                    ),
                 },
                 "ssh/keys": {
-                    "bastion_private_key": "-----BEGIN OPENSSH PRIVATE KEY-----\n" + ''.join(random.choices(string.ascii_letters + string.digits + "/+", k=512)) + "\n-----END OPENSSH PRIVATE KEY-----",
-                    "bastion_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" + ''.join(random.choices(string.ascii_letters + string.digits, k=40)) + f" bastion@{self._domain}",
+                    "bastion_private_key": "-----BEGIN OPENSSH PRIVATE KEY-----\n"
+                    + "".join(
+                        random.choices(
+                            string.ascii_letters + string.digits + "/+", k=512
+                        )
+                    )
+                    + "\n-----END OPENSSH PRIVATE KEY-----",
+                    "bastion_public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI"
+                    + "".join(
+                        random.choices(string.ascii_letters + string.digits, k=40)
+                    )
+                    + f" bastion@{self._domain}",
                 },
                 "cloud/aws": {
                     "role_arn": f"arn:aws:iam::123456789012:role/{self._domain.replace('.', '-')}-admin",
@@ -2364,17 +3406,20 @@ class InternalServiceSimulator:
             }
             # Fuzzy match
             matched_data = None
-            matched_key = None
             for key, data in secrets.items():
                 if secret_path.startswith(key) or key.startswith(secret_path):
                     matched_data = data
-                    matched_key = key
                     break
             if matched_data is None:
                 matched_data = {
-                    "credentials": ''.join(random.choices(string.ascii_letters + string.digits, k=32)),
+                    "credentials": "".join(
+                        random.choices(string.ascii_letters + string.digits, k=32)
+                    ),
                     "endpoint": f"https://internal.{self._domain}",
-                    "token": "hvs." + ''.join(random.choices(string.ascii_letters + string.digits, k=90)),
+                    "token": "hvs."
+                    + "".join(
+                        random.choices(string.ascii_letters + string.digits, k=90)
+                    ),
                 }
 
             return {
@@ -2382,7 +3427,11 @@ class InternalServiceSimulator:
                 "data": {
                     "data": matched_data,
                     "metadata": {
-                        "created_time": (datetime.now(timezone.utc) - timedelta(days=random.randint(1, 180))).isoformat() + "Z",
+                        "created_time": (
+                            datetime.now(timezone.utc)
+                            - timedelta(days=random.randint(1, 180))
+                        ).isoformat()
+                        + "Z",
                         "deletion_time": "",
                         "destroyed": False,
                         "version": random.randint(1, 10),
@@ -2398,17 +3447,27 @@ class InternalServiceSimulator:
                 "status": "success",
                 "data": {
                     "cas_required": False,
-                    "created_time": (datetime.now(timezone.utc) - timedelta(days=random.randint(1, 180))).isoformat() + "Z",
+                    "created_time": (
+                        datetime.now(timezone.utc)
+                        - timedelta(days=random.randint(1, 180))
+                    ).isoformat()
+                    + "Z",
                     "current_version": random.randint(1, 10),
                     "delete_version_after": "0s",
                     "max_versions": 0,
                     "oldest_version": 0,
                     "updated_time": datetime.now(timezone.utc).isoformat() + "Z",
-                    "versions": {str(i): {
-                        "created_time": (datetime.now(timezone.utc) - timedelta(days=i * 10)).isoformat() + "Z",
-                        "deletion_time": "",
-                        "destroyed": False,
-                    } for i in range(1, random.randint(2, 5))},
+                    "versions": {
+                        str(i): {
+                            "created_time": (
+                                datetime.now(timezone.utc) - timedelta(days=i * 10)
+                            ).isoformat()
+                            + "Z",
+                            "deletion_time": "",
+                            "destroyed": False,
+                        }
+                        for i in range(1, random.randint(2, 5))
+                    },
                 },
             }
 
@@ -2416,24 +3475,32 @@ class InternalServiceSimulator:
             return {
                 "status": "success",
                 "data": {
-                    "aliases": [{
-                        "canonical_id": uuid.uuid4().hex,
-                        "creation_time": datetime.now(timezone.utc).isoformat() + "Z",
-                        "id": uuid.uuid4().hex,
-                        "last_update_time": datetime.now(timezone.utc).isoformat() + "Z",
-                        "local": False,
-                        "merged_from_canonical_ids": [],
-                        "metadata": {"username": "admin", "role": "administrator"},
-                        "mount_accessor": "auth_ldap_" + uuid.uuid4().hex[:8],
-                        "mount_path": "auth/ldap/",
-                        "mount_type": "ldap",
-                        "name": "admin",
-                    }],
+                    "aliases": [
+                        {
+                            "canonical_id": uuid.uuid4().hex,
+                            "creation_time": datetime.now(timezone.utc).isoformat()
+                            + "Z",
+                            "id": uuid.uuid4().hex,
+                            "last_update_time": datetime.now(timezone.utc).isoformat()
+                            + "Z",
+                            "local": False,
+                            "merged_from_canonical_ids": [],
+                            "metadata": {"username": "admin", "role": "administrator"},
+                            "mount_accessor": "auth_ldap_" + uuid.uuid4().hex[:8],
+                            "mount_path": "auth/ldap/",
+                            "mount_type": "ldap",
+                            "name": "admin",
+                        }
+                    ],
                     "creation_time": datetime.now(timezone.utc).isoformat() + "Z",
-                    "direct_group_ids": [uuid.uuid4().hex for _ in range(random.randint(1, 3))],
+                    "direct_group_ids": [
+                        uuid.uuid4().hex for _ in range(random.randint(1, 3))
+                    ],
                     "disabled": False,
                     "id": uuid.uuid4().hex,
-                    "inherited_group_ids": [uuid.uuid4().hex for _ in range(random.randint(0, 2))],
+                    "inherited_group_ids": [
+                        uuid.uuid4().hex for _ in range(random.randint(0, 2))
+                    ],
                     "last_update_time": datetime.now(timezone.utc).isoformat() + "Z",
                     "merged_entity_ids": [],
                     "metadata": {"username": "admin", "role": "administrator"},
@@ -2446,18 +3513,57 @@ class InternalServiceSimulator:
             return {
                 "status": "success",
                 "data": {
-                    "keys": ["admin", "default", "app-policy", "devops-policy", "readonly"],
+                    "keys": [
+                        "admin",
+                        "default",
+                        "app-policy",
+                        "devops-policy",
+                        "readonly",
+                    ],
                     "policies": [
-                        {"name": "admin", "path": {"*": {"capabilities": ["sudo", "create", "read", "update", "delete", "list"]}}},
-                        {"name": "default", "path": {"secret/data/*": {"capabilities": ["read", "list"]}}},
-                        {"name": "app-policy", "path": {
-                            "secret/data/app/*": {"capabilities": ["read", "list"]},
-                            "secret/data/ci/*": {"capabilities": ["read", "list"]},
-                        }},
-                        {"name": "devops-policy", "path": {
-                            "secret/data/deployments/*": {"capabilities": ["create", "read", "update", "delete", "list"]},
-                            "sys/health": {"capabilities": ["read", "list"]},
-                        }},
+                        {
+                            "name": "admin",
+                            "path": {
+                                "*": {
+                                    "capabilities": [
+                                        "sudo",
+                                        "create",
+                                        "read",
+                                        "update",
+                                        "delete",
+                                        "list",
+                                    ]
+                                }
+                            },
+                        },
+                        {
+                            "name": "default",
+                            "path": {
+                                "secret/data/*": {"capabilities": ["read", "list"]}
+                            },
+                        },
+                        {
+                            "name": "app-policy",
+                            "path": {
+                                "secret/data/app/*": {"capabilities": ["read", "list"]},
+                                "secret/data/ci/*": {"capabilities": ["read", "list"]},
+                            },
+                        },
+                        {
+                            "name": "devops-policy",
+                            "path": {
+                                "secret/data/deployments/*": {
+                                    "capabilities": [
+                                        "create",
+                                        "read",
+                                        "update",
+                                        "delete",
+                                        "list",
+                                    ]
+                                },
+                                "sys/health": {"capabilities": ["read", "list"]},
+                            },
+                        },
                     ],
                 },
             }
@@ -2476,10 +3582,12 @@ class InternalServiceSimulator:
 def base64_encode(data: str) -> str:
     """Base64-encode a string (standard base64, not URL-safe)."""
     import base64 as _b64
+
     return _b64.b64encode(data.encode()).decode()
 
 
 def base64_decode(data: str) -> str:
     """Decode a base64-encoded string."""
     import base64 as _b64
+
     return _b64.b64decode(data.encode()).decode()

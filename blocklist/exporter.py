@@ -1,4 +1,5 @@
 """Blocklist exporter — iptables, pf, Windows netsh, plaintext formats."""
+
 import os
 import json
 import logging
@@ -35,11 +36,13 @@ class BlocklistExporter:
         for ip in self.ips:
             lines.append(f"iptables -A CRUXTRAP_BLOCK -s {ip} -j DROP")
 
-        lines.extend([
-            "",
-            "# Apply chain to INPUT",
-            "iptables -A INPUT -j CRUXTRAP_BLOCK",
-        ])
+        lines.extend(
+            [
+                "",
+                "# Apply chain to INPUT",
+                "iptables -A INPUT -j CRUXTRAP_BLOCK",
+            ]
+        )
 
         content = "\n".join(lines)
         if filepath:
@@ -52,15 +55,17 @@ class BlocklistExporter:
         lines = [
             f"# CRUXTRAP Blocklist — Generated {self.export_time.isoformat()}",
             f"# Total IPs: {len(self.ips)}",
-            f"table <cruxtrap_block> persist",
+            "table <cruxtrap_block> persist",
         ]
         for ip in self.ips:
             lines.append(f"  {ip}")
 
-        lines.extend([
-            "",
-            "block in on egress from <cruxtrap_block>",
-        ])
+        lines.extend(
+            [
+                "",
+                "block in on egress from <cruxtrap_block>",
+            ]
+        )
 
         content = "\n".join(lines)
         if filepath:
@@ -75,7 +80,9 @@ class BlocklistExporter:
             "",
         ]
         for ip in self.ips:
-            lines.append(f"netsh advfirewall firewall add rule name=\"CRUXTRAP Block {ip}\" dir=in action=block remoteip={ip}")
+            lines.append(
+                f'netsh advfirewall firewall add rule name="CRUXTRAP Block {ip}" dir=in action=block remoteip={ip}'
+            )
 
         content = "\n".join(lines)
         if filepath:

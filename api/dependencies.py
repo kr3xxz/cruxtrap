@@ -1,4 +1,5 @@
 """FastAPI dependencies — DB, Redis, ML singletons."""
+
 import asyncio
 import json
 import os
@@ -33,15 +34,19 @@ class AppDependencies:
         self.intelligence: Optional[IntelligenceEngine] = None
 
     async def _run_migrations(self):
-        import subprocess, sys
+        import subprocess
+        import sys
+
         for attempt in range(5):
             try:
                 result = subprocess.run(
                     [sys.executable, "-m", "scripts.run_migrations"],
-                    capture_output=True, text=True, timeout=60,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
                 )
                 if result.returncode == 0:
-                    logger.info(f"Database schema is up to date")
+                    logger.info("Database schema is up to date")
                     return
                 if "No module named 'alembic'" in result.stderr:
                     logger.warning("alembic not available, falling back to create_all")
@@ -50,13 +55,15 @@ class AppDependencies:
                     logger.info("Tables already exist — stamping and continuing")
                     self._stamp_alembic()
                     return
-                logger.warning(f"Migration attempt {attempt + 1} failed: {result.stderr[:200]}")
+                logger.warning(
+                    f"Migration attempt {attempt + 1} failed: {result.stderr[:200]}"
+                )
             except subprocess.TimeoutExpired:
                 logger.warning(f"Migration attempt {attempt + 1} timed out")
             except Exception as e:
                 logger.warning(f"Migration attempt {attempt + 1} error: {e}")
             if attempt < 4:
-                await asyncio.sleep(2 ** attempt)
+                await asyncio.sleep(2**attempt)
         logger.info("Falling back to create_all")
         await self._create_all_fallback()
 
@@ -64,8 +71,12 @@ class AppDependencies:
         try:
             from alembic.config import Config
             from alembic.command import stamp
+
             cfg = Config("/app/alembic.ini")
-            cfg.set_main_option("sqlalchemy.url", PG_DSN.replace("postgresql://", "postgresql+asyncpg://"))
+            cfg.set_main_option(
+                "sqlalchemy.url",
+                PG_DSN.replace("postgresql://", "postgresql+asyncpg://"),
+            )
             stamp(cfg, "0001")
         except Exception:
             pass
@@ -79,11 +90,15 @@ class AppDependencies:
                 break
             except Exception as e:
                 if attempt < 4:
-                    wait = 2 ** attempt
-                    logger.warning(f"Schema init attempt {attempt + 1} failed, retrying in {wait}s: {e}")
+                    wait = 2**attempt
+                    logger.warning(
+                        f"Schema init attempt {attempt + 1} failed, retrying in {wait}s: {e}"
+                    )
                     await asyncio.sleep(wait)
                 else:
-                    logger.warning(f"Schema initialization failed (may already exist): {e}")
+                    logger.warning(
+                        f"Schema initialization failed (may already exist): {e}"
+                    )
 
     async def initialize(self):
         await self._run_migrations()
@@ -95,8 +110,10 @@ class AppDependencies:
                 break
             except Exception as e:
                 if attempt < 4:
-                    wait = 2 ** attempt
-                    logger.warning(f"PostgreSQL connection attempt {attempt + 1} failed, retrying in {wait}s: {e}")
+                    wait = 2**attempt
+                    logger.warning(
+                        f"PostgreSQL connection attempt {attempt + 1} failed, retrying in {wait}s: {e}"
+                    )
                     await asyncio.sleep(wait)
                 else:
                     logger.error(f"PostgreSQL connection failed after 5 attempts: {e}")

@@ -1,11 +1,17 @@
 """FastAPI application entrypoint."""
+
 import os
 import time
-import logging
-import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends, Request, HTTPException
+from fastapi import (
+    FastAPI,
+    WebSocket,
+    WebSocketDisconnect,
+    Depends,
+    Request,
+    HTTPException,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import make_asgi_app, Counter, Histogram, generate_latest
@@ -16,8 +22,20 @@ from slowapi.errors import RateLimitExceeded
 from api.dependencies import deps, get_pg
 from api.websocket import manager
 from api.auth import api_key_middleware, verify_api_key
-from api.errors import global_exception_handler, http_exception_handler, ErrorCode, raise_error, error_response
-from api.routers import attacks, dashboard, ml, threat_intel, correlation, attackers_reputation, geo, sessions, attackers, investigation, health
+from api.errors import global_exception_handler, http_exception_handler, ErrorCode
+from api.routers import (
+    attacks,
+    dashboard,
+    ml,
+    threat_intel,
+    correlation,
+    attackers_reputation,
+    geo,
+    sessions,
+    attackers,
+    investigation,
+    health,
+)
 from logging_config import configure_logging, get_logger
 
 configure_logging()
@@ -27,7 +45,9 @@ START_TIME = time.time()
 CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
 
 # Prometheus metrics
-REQUEST_COUNT = Counter("api_requests_total", "Total API requests", ["method", "endpoint"])
+REQUEST_COUNT = Counter(
+    "api_requests_total", "Total API requests", ["method", "endpoint"]
+)
 REQUEST_DURATION = Histogram(
     "api_requests_duration_seconds",
     "Request duration in seconds",
@@ -68,14 +88,17 @@ if RATE_LIMIT_ENABLED:
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+
 # Exception handlers for consistent JSON error format
 @app.exception_handler(HTTPException)
 async def custom_http_handler(request: Request, exc: HTTPException):
     return await http_exception_handler(request, exc)
 
+
 @app.exception_handler(Exception)
 async def custom_global_handler(request: Request, exc: Exception):
     return await global_exception_handler(request, exc)
+
 
 cors_origins = CORS_ORIGINS.split(",") if CORS_ORIGINS != "*" else ["*"]
 app.add_middleware(
@@ -133,10 +156,15 @@ async def metrics():
 @app.post("/api/clear-data")
 async def clear_all_data(pg=Depends(get_pg), _=Depends(verify_api_key)):
     if pg is None:
-        raise HTTPException(503, {"error": "Database unavailable", "code": ErrorCode.DB_UNAVAILABLE})
+        raise HTTPException(
+            503, {"error": "Database unavailable", "code": ErrorCode.DB_UNAVAILABLE}
+        )
     tables = [
-        "attack_events", "attacker_campaigns", "session_replays",
-        "attacker_profiles", "attacker_reputation",
+        "attack_events",
+        "attacker_campaigns",
+        "session_replays",
+        "attacker_profiles",
+        "attacker_reputation",
     ]
     cleared = []
     for table in tables:
@@ -180,5 +208,7 @@ async def metrics_middleware(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
-    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Strict-Transport-Security"] = (
+        "max-age=31536000; includeSubDomains"
+    )
     return response

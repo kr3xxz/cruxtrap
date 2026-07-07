@@ -12,107 +12,207 @@ TECHNIQUE_TO_LOGS: Dict[str, Dict[str, Any]] = {
     "T1059": {
         "title": "Command and Scripting Interpreter",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"Image": {"endswith": ["/sh", "/bash", "/zsh", "/dash"]}}, "condition": "selection"},
+        "detection_template": {
+            "selection": {"Image": {"endswith": ["/sh", "/bash", "/zsh", "/dash"]}},
+            "condition": "selection",
+        },
     },
     "T1082": {
         "title": "System Information Discovery",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["uname", "hostnamectl", "lscpu", "free"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {
+                "CommandLine|contains": ["uname", "hostnamectl", "lscpu", "free"]
+            },
+            "condition": "selection",
+        },
     },
     "T1049": {
         "title": "System Network Connections Discovery",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["netstat", "ss "], "Image": {"endswith": ["/ss", "/netstat"]}}, "condition": "selection"},
+        "detection_template": {
+            "selection": {
+                "CommandLine|contains": ["netstat", "ss "],
+                "Image": {"endswith": ["/ss", "/netstat"]},
+            },
+            "condition": "selection",
+        },
     },
     "T1016": {
         "title": "System Network Configuration Discovery",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["ifconfig", "ip addr", "route", "arp"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {
+                "CommandLine|contains": ["ifconfig", "ip addr", "route", "arp"]
+            },
+            "condition": "selection",
+        },
     },
     "T1033": {
         "title": "System Owner/User Discovery",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["whoami", "id ", "who ", "w ", "last"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {
+                "CommandLine|contains": ["whoami", "id ", "who ", "w ", "last"]
+            },
+            "condition": "selection",
+        },
     },
     "T1057": {
         "title": "Process Discovery",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["ps aux", "top", "htop"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {"CommandLine|contains": ["ps aux", "top", "htop"]},
+            "condition": "selection",
+        },
     },
     "T1003": {
         "title": "OS Credential Dumping via /etc/shadow",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["/etc/shadow", "/etc/security"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {"CommandLine|contains": ["/etc/shadow", "/etc/security"]},
+            "condition": "selection",
+        },
     },
     "T1053": {
         "title": "Cron Job Creation",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["crontab", "cron.d", "@reboot"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {"CommandLine|contains": ["crontab", "cron.d", "@reboot"]},
+            "condition": "selection",
+        },
     },
     "T1098": {
         "title": "SSH Authorized Key Manipulation",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["authorized_keys", ".ssh/authorized"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {
+                "CommandLine|contains": ["authorized_keys", ".ssh/authorized"]
+            },
+            "condition": "selection",
+        },
     },
     "T1021": {
         "title": "Remote Service SSH Connection",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["ssh ", "scp "], "Image": {"endswith": ["/ssh", "/scp"]}}, "condition": "selection"},
+        "detection_template": {
+            "selection": {
+                "CommandLine|contains": ["ssh ", "scp "],
+                "Image": {"endswith": ["/ssh", "/scp"]},
+            },
+            "condition": "selection",
+        },
     },
     "T1046": {
         "title": "Network Service Scanning",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["nmap", "masscan", "zmap"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {"CommandLine|contains": ["nmap", "masscan", "zmap"]},
+            "condition": "selection",
+        },
     },
     "T1105": {
         "title": "Remote File Download via Curl or Wget",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"Image": {"endswith": ["/curl", "/wget"]}}, "condition": "selection"},
+        "detection_template": {
+            "selection": {"Image": {"endswith": ["/curl", "/wget"]}},
+            "condition": "selection",
+        },
     },
     "T1562": {
         "title": "Firewall Disable Attempt",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["iptables -F", "ufw disable", "firewall-cmd"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {
+                "CommandLine|contains": ["iptables -F", "ufw disable", "firewall-cmd"]
+            },
+            "condition": "selection",
+        },
     },
     "T1490": {
         "title": "Volume Shadow Copy Deletion",
         "logsource": {"category": "process_creation", "product": "windows"},
-        "detection_template": {"selection": {"CommandLine|contains": ["vssadmin delete shadows", "wmic shadowcopy delete"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {
+                "CommandLine|contains": [
+                    "vssadmin delete shadows",
+                    "wmic shadowcopy delete",
+                ]
+            },
+            "condition": "selection",
+        },
     },
     "T1110": {
         "title": "Brute Force Tool Execution",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["hydra", "medusa", "ncrack", "crowbar"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {
+                "CommandLine|contains": ["hydra", "medusa", "ncrack", "crowbar"]
+            },
+            "condition": "selection",
+        },
     },
     "T1190": {
         "title": "Exploitation Framework Detected",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["msfconsole", "sqlmap", "nikto", "wpscan"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {
+                "CommandLine|contains": ["msfconsole", "sqlmap", "nikto", "wpscan"]
+            },
+            "condition": "selection",
+        },
     },
     "T1203": {
         "title": "Known Vulnerability Exploitation Attempt",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["CVE-", "log4j", "log4shell", "eternalblue", "shellshock"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {
+                "CommandLine|contains": [
+                    "CVE-",
+                    "log4j",
+                    "log4shell",
+                    "eternalblue",
+                    "shellshock",
+                ]
+            },
+            "condition": "selection",
+        },
     },
     "T1496": {
         "title": "Cryptominer Execution",
         "logsource": {"category": "process_creation", "product": "linux"},
-        "detection_template": {"selection": {"CommandLine|contains": ["xmrig", "minerd", "ccminer", "stratum+tcp"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {
+                "CommandLine|contains": ["xmrig", "minerd", "ccminer", "stratum+tcp"]
+            },
+            "condition": "selection",
+        },
     },
     "T1486": {
         "title": "Data Encryption for Impact",
         "logsource": {"category": "process_creation", "product": "windows"},
-        "detection_template": {"selection": {"CommandLine|contains": ["cipher.exe /e"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {"CommandLine|contains": ["cipher.exe /e"]},
+            "condition": "selection",
+        },
     },
     "T1078": {
         "title": "Valid Account Login",
         "logsource": {"category": "authentication", "product": "linux"},
-        "detection_template": {"selection": {"EventID": 4624}, "condition": "selection"},
+        "detection_template": {
+            "selection": {"EventID": 4624},
+            "condition": "selection",
+        },
     },
     "T1505": {
         "title": "Web Shell Installation",
         "logsource": {"category": "file_event", "product": "linux"},
-        "detection_template": {"selection": {"TargetFilename|contains": ["/shell.php", "/cmd.asp", "/webshell"]}, "condition": "selection"},
+        "detection_template": {
+            "selection": {
+                "TargetFilename|contains": ["/shell.php", "/cmd.asp", "/webshell"]
+            },
+            "condition": "selection",
+        },
     },
 }
 
@@ -141,7 +241,11 @@ class SigmaRuleGeneratorImpl(SigmaRuleGenerator):
         if template is None:
             return None
 
-        rule_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"sigma-{technique_id}-{tactic}-{technique_name}"))
+        rule_id = str(
+            uuid.uuid5(
+                uuid.NAMESPACE_DNS, f"sigma-{technique_id}-{tactic}-{technique_name}"
+            )
+        )
         level = self._severity_from_confidence(confidence)
         tags = [f"attack.{technique_id.lower()}", f"attack.{tactic}"]
         references = [f"https://attack.mitre.org/techniques/{technique_id}/"]
@@ -165,16 +269,18 @@ class SigmaRuleGeneratorImpl(SigmaRuleGenerator):
         ]
 
         self._append_detection_yaml(yaml_lines, detection, indent=2)
-        yaml_lines.extend([
-            "",
-            "falsepositives:",
-            "  - Legitimate administrative activity",
-            f"  - Authorized penetration testing",
-            "",
-            f"level: {level}",
-            "",
-            "references:",
-        ])
+        yaml_lines.extend(
+            [
+                "",
+                "falsepositives:",
+                "  - Legitimate administrative activity",
+                "  - Authorized penetration testing",
+                "",
+                f"level: {level}",
+                "",
+                "references:",
+            ]
+        )
         for ref in references:
             yaml_lines.append(f"  - {ref}")
         for tag in tags:
@@ -190,7 +296,10 @@ class SigmaRuleGeneratorImpl(SigmaRuleGenerator):
             author="CruXTrap Intelligence Engine",
             logsource=logsource,
             detection=detection,
-            false_positives=["Legitimate administrative activity", "Authorized penetration testing"],
+            false_positives=[
+                "Legitimate administrative activity",
+                "Authorized penetration testing",
+            ],
             level=level,
             references=references,
             tags=tags,
@@ -235,7 +344,9 @@ class SigmaRuleGeneratorImpl(SigmaRuleGenerator):
             return "low"
         return "informational"
 
-    def _append_detection_yaml(self, lines: List[str], detection: Dict[str, Any], indent: int = 0) -> None:
+    def _append_detection_yaml(
+        self, lines: List[str], detection: Dict[str, Any], indent: int = 0
+    ) -> None:
         prefix = "  " * indent
         for key, value in detection.items():
             if isinstance(value, dict):

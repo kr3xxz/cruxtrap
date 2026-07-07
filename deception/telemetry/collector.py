@@ -12,7 +12,7 @@ import logging
 import os
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Dict, List, Optional, cast
+from typing import Any
 
 import redis.asyncio as aioredis
 
@@ -191,7 +191,9 @@ class TelemetryCollector(TelemetryCollectorABC):
         """Emit a session action to ``honeypot:session:{honeypot}:{session_id}``."""
         redis_conn = await self._get_redis()
         honeypot = data.get("honeypot", "unknown")
-        action_type_str = action_type.value if isinstance(action_type, EventType) else action_type
+        action_type_str = (
+            action_type.value if isinstance(action_type, EventType) else action_type
+        )
         stream = f"honeypot:session:{honeypot}:{session_id}"
 
         payload = {
@@ -249,7 +251,9 @@ class TelemetryCollector(TelemetryCollectorABC):
         event = {
             "timestamp": _now_iso(),
             "honeypot": honeypot,
-            "event_type": event_type.value if isinstance(event_type, EventType) else event_type,
+            "event_type": event_type.value
+            if isinstance(event_type, EventType)
+            else event_type,
             "src_ip": src_ip,
             "data": data,
             "raw": raw,
@@ -336,7 +340,9 @@ class EventNormalizer:
         base = {
             "timestamp": _now_iso(),
             "honeypot": honeypot,
-            "event_type": event_type.value if isinstance(event_type, EventType) else event_type,
+            "event_type": event_type.value
+            if isinstance(event_type, EventType)
+            else event_type,
             "src_ip": ip,
             "src_port": port,
             "data": {},
@@ -533,7 +539,9 @@ class EventNormalizer:
         args: dict[str, Any] | None = None,
         session_id: str | None = None,
     ) -> dict[str, Any]:
-        event_type = EventType.SERVICE_START if action == "start" else EventType.SERVICE_STOP
+        event_type = (
+            EventType.SERVICE_START if action == "start" else EventType.SERVICE_STOP
+        )
         base = self._base(honeypot, event_type, ip, session_id=session_id)
         return self._build(
             base,

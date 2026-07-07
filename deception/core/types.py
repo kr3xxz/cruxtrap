@@ -7,7 +7,7 @@ All shared type definitions for the deception platform.
 from __future__ import annotations
 
 from enum import Enum, auto
-from typing import Any, Dict, List, Optional, TypedDict
+from typing import Any, Dict, List, TypedDict
 
 
 class HoneypotProtocol(Enum):

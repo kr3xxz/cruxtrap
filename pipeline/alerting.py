@@ -1,11 +1,9 @@
 """Webhook dispatcher for Slack/Discord with dedup + cooldown."""
+
 import os
-import json
 import logging
-import asyncio
 from datetime import datetime, timedelta
-from typing import Optional, Dict, Any
-from collections import defaultdict
+from typing import Optional, Dict
 
 import aiohttp
 
@@ -31,7 +29,9 @@ class AlertDispatcher:
     def _dedup_key(self, alert: dict) -> str:
         """Create a dedup key from attacker IP + technique."""
         ip = alert.get("src_ip", "unknown")
-        technique = alert.get("data", {}).get("event_type", alert.get("event_type", "unknown"))
+        technique = alert.get("data", {}).get(
+            "event_type", alert.get("event_type", "unknown")
+        )
         return f"{ip}:{technique}"
 
     def _should_dispatch(self, alert: dict) -> bool:
@@ -48,7 +48,9 @@ class AlertDispatcher:
 
     async def dispatch(self, alert: dict):
         if not self.slack_url and not self.discord_url:
-            logger.info(f"Alert (no webhook configured): {alert.get('raw', alert.get('event_type', 'unknown'))}")
+            logger.info(
+                f"Alert (no webhook configured): {alert.get('raw', alert.get('event_type', 'unknown'))}"
+            )
             return
 
         if not self._should_dispatch(alert):
@@ -88,7 +90,9 @@ class AlertDispatcher:
     async def _send_slack(self, message: str):
         try:
             payload = {"text": message}
-            async with self._session.post(self.slack_url, json=payload, timeout=10) as resp:
+            async with self._session.post(
+                self.slack_url, json=payload, timeout=10
+            ) as resp:
                 if resp.status != 200:
                     logger.error(f"Slack webhook returned {resp.status}")
         except Exception as e:
@@ -98,13 +102,17 @@ class AlertDispatcher:
         try:
             color = 0xFF0000 if "CRITICAL" in message or "HIGH" in message else 0xFFA500
             payload = {
-                "embeds": [{
-                    "description": message,
-                    "color": color,
-                    "timestamp": datetime.utcnow().isoformat(),
-                }]
+                "embeds": [
+                    {
+                        "description": message,
+                        "color": color,
+                        "timestamp": datetime.utcnow().isoformat(),
+                    }
+                ]
             }
-            async with self._session.post(self.discord_url, json=payload, timeout=10) as resp:
+            async with self._session.post(
+                self.discord_url, json=payload, timeout=10
+            ) as resp:
                 if resp.status != 204 and resp.status != 200:
                     logger.error(f"Discord webhook returned {resp.status}")
         except Exception as e:

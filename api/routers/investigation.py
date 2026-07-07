@@ -4,16 +4,14 @@ from __future__ import annotations
 
 import json
 import gzip
-import hashlib
 import logging
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from datetime import datetime
+from typing import Any, Dict, List
 from collections import Counter, defaultdict
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 
-from api.dependencies import get_pg, get_redis, get_intelligence, cache_or_fetch
-from intelligence.engine import IntelligenceEngine
+from api.dependencies import get_pg, get_redis, cache_or_fetch
 
 logger = logging.getLogger("api.investigation")
 router = APIRouter(prefix="/api/investigation", tags=["investigation"])
@@ -21,10 +19,20 @@ router = APIRouter(prefix="/api/investigation", tags=["investigation"])
 SEVERITY_ORDER = {"low": 1, "medium": 2, "high": 3, "critical": 4}
 
 MITRE_TACTIC_ORDER = [
-    "reconnaissance", "resource_development", "initial_access", "execution",
-    "persistence", "privilege_escalation", "defense_evasion", "credential_access",
-    "discovery", "lateral_movement", "collection", "command_and_control",
-    "exfiltration", "impact",
+    "reconnaissance",
+    "resource_development",
+    "initial_access",
+    "execution",
+    "persistence",
+    "privilege_escalation",
+    "defense_evasion",
+    "credential_access",
+    "discovery",
+    "lateral_movement",
+    "collection",
+    "command_and_control",
+    "exfiltration",
+    "impact",
 ]
 
 PHASE_LABELS: Dict[str, str] = {
@@ -67,7 +75,6 @@ def _parse_intel(intel: Any) -> Dict[str, Any]:
 
 def _compute_risk_score(profile: Dict[str, Any]) -> Dict[str, Any]:
     score = float(profile.get("reputation_score") or 0)
-    level = profile.get("reputation_level", "low")
 
     signals: List[str] = []
     if profile.get("is_tor"):
@@ -93,10 +100,14 @@ def _compute_risk_score(profile: Dict[str, Any]) -> Dict[str, Any]:
 
     score = min(max(score, 0), 100)
     classification = (
-        "critical" if score >= 70
-        else "high" if score >= 50
-        else "medium" if score >= 30
-        else "suspicious" if score >= 10
+        "critical"
+        if score >= 70
+        else "high"
+        if score >= 50
+        else "medium"
+        if score >= 30
+        else "suspicious"
+        if score >= 10
         else "low"
     )
 
@@ -107,18 +118,30 @@ def _compute_risk_score(profile: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _build_attack_story(session: Dict[str, Any], intel: Dict[str, Any]) -> Dict[str, Any]:
+def _build_attack_story(
+    session: Dict[str, Any], intel: Dict[str, Any]
+) -> Dict[str, Any]:
     honeypot = session.get("honeypot", "unknown").upper()
     src_ip = session.get("src_ip", "unknown")
 
     attack_chain = intel.get("attack_chain", {})
-    mappings = attack_chain.get("mappings", []) if isinstance(attack_chain, dict) else []
+    mappings = (
+        attack_chain.get("mappings", []) if isinstance(attack_chain, dict) else []
+    )
     intents = intel.get("intents", [])
     iocs = intel.get("iocs", [])
     narrative = intel.get("narrative", "")
 
     techniques = [m.get("technique_id", "") for m in mappings if isinstance(m, dict)]
-    tactics = list(dict.fromkeys([m.get("tactic", "") for m in mappings if isinstance(m, dict) and m.get("tactic")]))
+    tactics = list(
+        dict.fromkeys(
+            [
+                m.get("tactic", "")
+                for m in mappings
+                if isinstance(m, dict) and m.get("tactic")
+            ]
+        )
+    )
     tools = session.get("tools_detected") or []
     if isinstance(tools, str):
         tools = json.loads(tools)
@@ -134,7 +157,12 @@ def _build_attack_story(session: Dict[str, Any], intel: Dict[str, Any]) -> Dict[
         evidence.append({"type": "tool", "value": str(t)})
     for ioc in iocs[:10] if isinstance(iocs, list) else []:
         if isinstance(ioc, dict):
-            evidence.append({"type": ioc.get("ioc_type", "ioc"), "value": str(ioc.get("value", ""))[:200]})
+            evidence.append(
+                {
+                    "type": ioc.get("ioc_type", "ioc"),
+                    "value": str(ioc.get("value", ""))[:200],
+                }
+            )
 
     detected_objectives = [i.get("intent", "") for i in intents if isinstance(i, dict)]
 
@@ -147,11 +175,17 @@ def _build_attack_story(session: Dict[str, Any], intel: Dict[str, Any]) -> Dict[
     return {
         "session_id": session.get("session_id", ""),
         "title": f"Attack Report: {honeypot} Session from {src_ip}",
-        "overview": narrative or _generate_fallback_narrative(honeypot, src_ip, intents, techniques, tools, commands),
+        "overview": narrative
+        or _generate_fallback_narrative(
+            honeypot, src_ip, intents, techniques, tools, commands
+        ),
         "tactics_observed": tactics or ["initial_access"],
         "techniques_observed": techniques[:15],
-        "detected_objectives": detected_objectives or _infer_objectives(tools, commands, techniques),
-        "confidence": round(float(confidence) * 100, 1) if confidence else _compute_empirical_confidence(session, evidence),
+        "detected_objectives": detected_objectives
+        or _infer_objectives(tools, commands, techniques),
+        "confidence": round(float(confidence) * 100, 1)
+        if confidence
+        else _compute_empirical_confidence(session, evidence),
         "severity": severity,
         "evidence": evidence[:25],
         "ioc_count": len(iocs) if isinstance(iocs, list) else 0,
@@ -165,8 +199,12 @@ def _build_attack_story(session: Dict[str, Any], intel: Dict[str, Any]) -> Dict[
 
 
 def _generate_fallback_narrative(
-    honeypot: str, src_ip: str, intents: List[Any],
-    techniques: List[str], tools: List[str], commands: List[str],
+    honeypot: str,
+    src_ip: str,
+    intents: List[Any],
+    techniques: List[str],
+    tools: List[str],
+    commands: List[str],
 ) -> str:
     parts = []
     parts.append(f"Attacker at {src_ip} connected to {honeypot} service.")
@@ -177,21 +215,33 @@ def _generate_fallback_narrative(
     if techniques:
         parts.append(f"Mapped to MITRE techniques: {', '.join(techniques[:5])}.")
     if intents:
-        intent_names = [i.get("intent", str(i))[:40] for i in intents[:3] if isinstance(i, dict)]
+        intent_names = [
+            i.get("intent", str(i))[:40] for i in intents[:3] if isinstance(i, dict)
+        ]
         if intent_names:
             parts.append(f"Detected intent(s): {', '.join(intent_names)}.")
     return " ".join(parts)
 
 
-def _infer_objectives(tools: List[str], commands: List[str], techniques: List[str]) -> List[str]:
+def _infer_objectives(
+    tools: List[str], commands: List[str], techniques: List[str]
+) -> List[str]:
     objectives = []
     tl = [t.lower() for t in tools]
-    cl = " ".join(commands).lower()
     tl_set = set(tl)
 
-    if "hydra" in tl_set or "medusa" in tl_set or "ncrack" in tl_set or any("brute" in c for c in tl):
+    if (
+        "hydra" in tl_set
+        or "medusa" in tl_set
+        or "ncrack" in tl_set
+        or any("brute" in c for c in tl)
+    ):
         objectives.append("credential_brute_force")
-    if any("wget" in c for c in commands) or any("curl" in c for c in commands) or any("download" in c for c in commands):
+    if (
+        any("wget" in c for c in commands)
+        or any("curl" in c for c in commands)
+        or any("download" in c for c in commands)
+    ):
         objectives.append("payload_download")
     if any("chmod" in c for c in commands) or any("chown" in c for c in commands):
         objectives.append("privilege_escalation")
@@ -206,7 +256,9 @@ def _infer_objectives(tools: List[str], commands: List[str], techniques: List[st
     return objectives
 
 
-def _compute_empirical_confidence(session: Dict[str, Any], evidence: List[Any]) -> float:
+def _compute_empirical_confidence(
+    session: Dict[str, Any], evidence: List[Any]
+) -> float:
     base = 30.0
     if session.get("action_count", 0) > 5:
         base += 15
@@ -216,7 +268,15 @@ def _compute_empirical_confidence(session: Dict[str, Any], evidence: List[Any]) 
         base += 15
     if session.get("has_c2_beacon"):
         base += 15
-    if session.get("tools_detected") and len(json.loads(session["tools_detected"]) if isinstance(session["tools_detected"], str) else session["tools_detected"]) > 0:
+    if (
+        session.get("tools_detected")
+        and len(
+            json.loads(session["tools_detected"])
+            if isinstance(session["tools_detected"], str)
+            else session["tools_detected"]
+        )
+        > 0
+    ):
         base += 10
     if session.get("credentials_captured"):
         base += 10
@@ -232,10 +292,14 @@ def _compute_empirical_confidence(session: Dict[str, Any], evidence: List[Any]) 
     return min(base, 99.0)
 
 
-def _build_mitre_timeline(session: Dict[str, Any], intel: Dict[str, Any]) -> List[Dict[str, Any]]:
+def _build_mitre_timeline(
+    session: Dict[str, Any], intel: Dict[str, Any]
+) -> List[Dict[str, Any]]:
     timeline: List[Dict[str, Any]] = []
     attack_chain = intel.get("attack_chain", {})
-    mappings = attack_chain.get("mappings", []) if isinstance(attack_chain, dict) else []
+    mappings = (
+        attack_chain.get("mappings", []) if isinstance(attack_chain, dict) else []
+    )
     intents = intel.get("intents", [])
     actions_raw = session.get("actions_compressed")
     actions: List[Dict[str, Any]] = []
@@ -246,8 +310,16 @@ def _build_mitre_timeline(session: Dict[str, Any], intel: Dict[str, Any]) -> Lis
             actions = []
     elif isinstance(actions_raw, str):
         try:
-            raw_bytes = actions_raw.encode("latin1") if not actions_raw.startswith("[") else actions_raw.encode()
-            actions = json.loads(gzip.decompress(raw_bytes)) if actions_raw[0] != '[' else json.loads(actions_raw)
+            raw_bytes = (
+                actions_raw.encode("latin1")
+                if not actions_raw.startswith("[")
+                else actions_raw.encode()
+            )
+            actions = (
+                json.loads(gzip.decompress(raw_bytes))
+                if actions_raw[0] != "["
+                else json.loads(actions_raw)
+            )
         except Exception:
             try:
                 actions = json.loads(actions_raw)
@@ -258,58 +330,77 @@ def _build_mitre_timeline(session: Dict[str, Any], intel: Dict[str, Any]) -> Lis
     for m in mappings:
         if isinstance(m, dict):
             tactic = m.get("tactic", "unknown")
-            tactic_groups[tactic].append({
-                "technique_id": m.get("technique_id", ""),
-                "technique_name": m.get("technique_name", ""),
-                "confidence": m.get("confidence", 0),
-                "evidence": m.get("evidence", []),
-            })
+            tactic_groups[tactic].append(
+                {
+                    "technique_id": m.get("technique_id", ""),
+                    "technique_name": m.get("technique_name", ""),
+                    "confidence": m.get("confidence", 0),
+                    "evidence": m.get("evidence", []),
+                }
+            )
 
     for action in actions:
         if isinstance(action, dict):
             atype = action.get("type", "")
             ts = action.get("timestamp", "")
             mitre_tactic = action.get("mitre_tactic") or _map_action_to_tactic(atype)
-            mitre_technique = action.get("mitre_technique") or _map_action_to_technique(atype)
+            mitre_technique = action.get("mitre_technique") or _map_action_to_technique(
+                atype
+            )
             action["mitre_tactic"] = mitre_tactic
             action["mitre_technique"] = mitre_technique
             key = mitre_tactic or "other"
-            tactic_groups[key].append({
-                "technique_id": mitre_technique,
-                "technique_name": _technique_name(mitre_technique),
-                "action_type": atype,
-                "timestamp": ts.isoformat() if hasattr(ts, "isoformat") else str(ts),
-                "raw": str(action.get("raw", ""))[:200] or str(action.get("data", {}))[:200],
-            })
+            tactic_groups[key].append(
+                {
+                    "technique_id": mitre_technique,
+                    "technique_name": _technique_name(mitre_technique),
+                    "action_type": atype,
+                    "timestamp": ts.isoformat()
+                    if hasattr(ts, "isoformat")
+                    else str(ts),
+                    "raw": str(action.get("raw", ""))[:200]
+                    or str(action.get("data", {}))[:200],
+                }
+            )
 
     for intent in intents:
         if isinstance(intent, dict):
             phase = intent.get("phase", "")
             if phase:
-                tactic_groups[phase].append({
-                    "technique_id": "",
-                    "intent": intent.get("intent", ""),
-                    "confidence": intent.get("confidence", 0),
-                })
+                tactic_groups[phase].append(
+                    {
+                        "technique_id": "",
+                        "intent": intent.get("intent", ""),
+                        "confidence": intent.get("confidence", 0),
+                    }
+                )
 
     for tactic in MITRE_TACTIC_ORDER:
         if tactic in tactic_groups:
-            timeline.append({
-                "phase": tactic,
-                "label": PHASE_LABELS.get(tactic, tactic.replace("_", " ").title()),
-                "techniques": tactic_groups[tactic],
-                "technique_count": len(tactic_groups[tactic]),
-            })
+            timeline.append(
+                {
+                    "phase": tactic,
+                    "label": PHASE_LABELS.get(tactic, tactic.replace("_", " ").title()),
+                    "techniques": tactic_groups[tactic],
+                    "technique_count": len(tactic_groups[tactic]),
+                }
+            )
 
     for tactic, entries in tactic_groups.items():
-        if tactic not in PHASE_LABELS and tactic not in MITRE_TACTIC_ORDER and tactic != "unknown":
+        if (
+            tactic not in PHASE_LABELS
+            and tactic not in MITRE_TACTIC_ORDER
+            and tactic != "unknown"
+        ):
             lower = tactic.lower().replace(" ", "_")
-            timeline.append({
-                "phase": lower,
-                "label": tactic.replace("_", " ").title(),
-                "techniques": entries,
-                "technique_count": len(entries),
-            })
+            timeline.append(
+                {
+                    "phase": lower,
+                    "label": tactic.replace("_", " ").title(),
+                    "techniques": entries,
+                    "technique_count": len(entries),
+                }
+            )
 
     return timeline
 
@@ -370,18 +461,34 @@ def _map_action_to_technique(action_type: str) -> str:
 
 
 TECHNIQUE_NAMES: Dict[str, str] = {
-    "T1078": "Valid Accounts", "T1110": "Brute Force", "T1105": "Ingress Tool Transfer",
-    "T1560": "Archive Collected Data", "T1053": "Scheduled Task/Job", "T1098": "Account Manipulation",
-    "T1046": "Network Service Discovery", "T1087": "Account Discovery", "T1059": "Command and Scripting Interpreter",
-    "T1204": "User Execution", "T1071": "Application Layer Protocol", "T1041": "Exfiltration Over C2 Channel",
-    "T1003": "OS Credential Dumping", "T1005": "Data from Local System",
-    "T1190": "Exploit Public-Facing Application", "T1133": "External Remote Services",
-    "T1562": "Impair Defenses", "T1027": "Obfuscated Files or Information",
-    "T1505": "Server Software Component", "T1136": "Create Account",
-    "T1021": "Remote Services", "T1570": "Lateral Tool Transfer",
-    "T1486": "Data Encrypted for Impact", "T1490": "Inhibit System Recovery",
-    "T1595": "Active Scanning", "T1580": "Container Administration",
-    "T1610": "Deploy Container", "T1555": "Credentials from Password Stores",
+    "T1078": "Valid Accounts",
+    "T1110": "Brute Force",
+    "T1105": "Ingress Tool Transfer",
+    "T1560": "Archive Collected Data",
+    "T1053": "Scheduled Task/Job",
+    "T1098": "Account Manipulation",
+    "T1046": "Network Service Discovery",
+    "T1087": "Account Discovery",
+    "T1059": "Command and Scripting Interpreter",
+    "T1204": "User Execution",
+    "T1071": "Application Layer Protocol",
+    "T1041": "Exfiltration Over C2 Channel",
+    "T1003": "OS Credential Dumping",
+    "T1005": "Data from Local System",
+    "T1190": "Exploit Public-Facing Application",
+    "T1133": "External Remote Services",
+    "T1562": "Impair Defenses",
+    "T1027": "Obfuscated Files or Information",
+    "T1505": "Server Software Component",
+    "T1136": "Create Account",
+    "T1021": "Remote Services",
+    "T1570": "Lateral Tool Transfer",
+    "T1486": "Data Encrypted for Impact",
+    "T1490": "Inhibit System Recovery",
+    "T1595": "Active Scanning",
+    "T1580": "Container Administration",
+    "T1610": "Deploy Container",
+    "T1555": "Credentials from Password Stores",
     "T1529": "System Shutdown/Reboot",
 }
 
@@ -435,8 +542,18 @@ def _extract_evidence(session: Dict[str, Any], intel: Dict[str, Any]) -> Dict[st
 
     iocs = intel.get("iocs", []) if isinstance(intel, dict) else []
     attack_chain = intel.get("attack_chain", {}) if isinstance(intel, dict) else {}
-    mappings = attack_chain.get("mappings", []) if isinstance(attack_chain, dict) else []
-    techniques = [{"id": m.get("technique_id", ""), "name": m.get("technique_name", ""), "tactic": m.get("tactic", "")} for m in mappings if isinstance(m, dict) and m.get("technique_id")]
+    mappings = (
+        attack_chain.get("mappings", []) if isinstance(attack_chain, dict) else []
+    )
+    techniques = [
+        {
+            "id": m.get("technique_id", ""),
+            "name": m.get("technique_name", ""),
+            "tactic": m.get("tactic", ""),
+        }
+        for m in mappings
+        if isinstance(m, dict) and m.get("technique_id")
+    ]
 
     actions_raw = session.get("actions_compressed")
     actions: List[Dict[str, Any]] = []
@@ -447,7 +564,11 @@ def _extract_evidence(session: Dict[str, Any], intel: Dict[str, Any]) -> Dict[st
             pass
     elif isinstance(actions_raw, str):
         try:
-            raw_bytes = actions_raw.encode("latin1") if not actions_raw.startswith("[") else actions_raw.encode()
+            raw_bytes = (
+                actions_raw.encode("latin1")
+                if not actions_raw.startswith("[")
+                else actions_raw.encode()
+            )
             actions = json.loads(gzip.decompress(raw_bytes))
         except Exception:
             try:
@@ -461,36 +582,68 @@ def _extract_evidence(session: Dict[str, Any], intel: Dict[str, Any]) -> Dict[st
         if isinstance(action, dict):
             atype = action.get("type", "")
             if "network" in atype or "connect" in atype or "dns" in atype:
-                network_activity.append({"type": atype, "data": str(action.get("data", {}))[:200], "timestamp": str(action.get("timestamp", ""))[:30]})
+                network_activity.append(
+                    {
+                        "type": atype,
+                        "data": str(action.get("data", {}))[:200],
+                        "timestamp": str(action.get("timestamp", ""))[:30],
+                    }
+                )
             if "process" in atype or "exec" in atype:
-                processes.append({"command": str(action.get("raw", ""))[:200] or str(action.get("data", {}))[:200], "timestamp": str(action.get("timestamp", ""))[:30]})
+                processes.append(
+                    {
+                        "command": str(action.get("raw", ""))[:200]
+                        or str(action.get("data", {}))[:200],
+                        "timestamp": str(action.get("timestamp", ""))[:30],
+                    }
+                )
 
     narrative = intel.get("narrative", "") if isinstance(intel, dict) else ""
     if not narrative:
         narrative = _generate_fallback_narrative(
-            session.get("honeypot", ""), session.get("src_ip", ""),
+            session.get("honeypot", ""),
+            session.get("src_ip", ""),
             intel.get("intents", []) if isinstance(intel, dict) else [],
             [m.get("technique_id", "") for m in mappings if isinstance(m, dict)][:5],
-            tools, commands,
+            tools,
+            commands,
         )
 
     return {
         "commands": [{"text": str(c)[:500]} for c in commands[:50]],
         "files": [{"path": str(f)[:300]} for f in files[:20]],
         "urls": [{"url": str(u)[:500]} for u in urls[:20]],
-        "credentials": [{"username": str(c.get("username", c.get("user", "")))[:100], "password": str(c.get("password", c.get("pass", "")))[:100]} for c in credentials[:20] if isinstance(c, dict)],
+        "credentials": [
+            {
+                "username": str(c.get("username", c.get("user", "")))[:100],
+                "password": str(c.get("password", c.get("pass", "")))[:100],
+            }
+            for c in credentials[:20]
+            if isinstance(c, dict)
+        ],
         "queries": [{"query": str(q)[:500]} for q in queries[:20]],
         "processes": processes[:30],
         "network_activity": network_activity[:30],
         "tools_detected": [{"name": str(t)} for t in tools[:15]],
         "mitre_techniques": techniques[:20],
-        "iocs": [{"type": str(i.get("ioc_type", "")), "value": str(i.get("value", ""))[:300]} for i in iocs[:30] if isinstance(i, dict)],
+        "iocs": [
+            {"type": str(i.get("ioc_type", "")), "value": str(i.get("value", ""))[:300]}
+            for i in iocs[:30]
+            if isinstance(i, dict)
+        ],
         "ai_analysis": narrative,
-        "intent_summary": [{"intent": str(i.get("intent", "")), "confidence": i.get("confidence", 0)} for i in intel.get("intents", [])[:5] if isinstance(i, dict)] if isinstance(intel, dict) else [],
+        "intent_summary": [
+            {"intent": str(i.get("intent", "")), "confidence": i.get("confidence", 0)}
+            for i in intel.get("intents", [])[:5]
+            if isinstance(i, dict)
+        ]
+        if isinstance(intel, dict)
+        else [],
     }
 
 
 # ── API Endpoints ──────────────────────────────────────────────────────
+
 
 @router.get("/dossier/{ip}")
 async def get_attacker_dossier(
@@ -512,7 +665,8 @@ async def get_attacker_dossier(
 
 async def _build_dossier(ip: str, pg):
     profile = await pg.fetchrow(
-        "SELECT * FROM attacker_profiles WHERE ip = $1", ip,
+        "SELECT * FROM attacker_profiles WHERE ip = $1",
+        ip,
     )
     if not profile:
         raise HTTPException(404, "Attacker not found")
@@ -611,10 +765,16 @@ async def _build_dossier(ip: str, pg):
                 creds = []
         for cred in creds if isinstance(creds, list) else []:
             if isinstance(cred, dict):
-                all_credentials.append({
-                    "username": str(cred.get("username", cred.get("user", "")))[:80],
-                    "password": str(cred.get("password", cred.get("pass", "")))[:80],
-                })
+                all_credentials.append(
+                    {
+                        "username": str(cred.get("username", cred.get("user", "")))[
+                            :80
+                        ],
+                        "password": str(cred.get("password", cred.get("pass", "")))[
+                            :80
+                        ],
+                    }
+                )
             elif isinstance(cred, str):
                 all_credentials.append({"raw": cred[:160]})
 
@@ -631,17 +791,21 @@ async def _build_dossier(ip: str, pg):
 
         start = s.get("start_time")
         if start and hasattr(start, "isoformat"):
-            timeline_entries.append({
-                "timestamp": start.isoformat(),
-                "session_id": s["session_id"],
-                "honeypot": s.get("honeypot", ""),
-                "severity": s.get("severity", "info"),
-                "action_count": s.get("action_count", 0),
-            })
+            timeline_entries.append(
+                {
+                    "timestamp": start.isoformat(),
+                    "session_id": s["session_id"],
+                    "honeypot": s.get("honeypot", ""),
+                    "severity": s.get("severity", "info"),
+                    "action_count": s.get("action_count", 0),
+                }
+            )
 
     timeline_entries.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
 
-    top_commands = [{"command": cmd, "count": count} for cmd, count in commands_set.most_common(30)]
+    top_commands = [
+        {"command": cmd, "count": count} for cmd, count in commands_set.most_common(30)
+    ]
     all_iocs_dedup = list(dict.fromkeys(all_iocs))
 
     return {
@@ -655,10 +819,25 @@ async def _build_dossier(ip: str, pg):
             "is_scanner": profile_dict.get("is_scanner", False),
         },
         "identity": {
-            "country": profile_dict.get("country") or next((s.get("country") for s in session_list if s.get("country")), None),
-            "first_seen": profile_dict.get("first_seen").isoformat() if profile_dict.get("first_seen") and hasattr(profile_dict["first_seen"], "isoformat") else str(profile_dict.get("first_seen", "")),
-            "last_seen": profile_dict.get("last_seen").isoformat() if profile_dict.get("last_seen") and hasattr(profile_dict["last_seen"], "isoformat") else str(profile_dict.get("last_seen", "")),
-            "active_days": max(1, (profile_dict.get("last_seen") - profile_dict.get("first_seen")).days + 1) if profile_dict.get("first_seen") and profile_dict.get("last_seen") and hasattr(profile_dict["last_seen"], "__sub__") else 1,
+            "country": profile_dict.get("country")
+            or next((s.get("country") for s in session_list if s.get("country")), None),
+            "first_seen": profile_dict.get("first_seen").isoformat()
+            if profile_dict.get("first_seen")
+            and hasattr(profile_dict["first_seen"], "isoformat")
+            else str(profile_dict.get("first_seen", "")),
+            "last_seen": profile_dict.get("last_seen").isoformat()
+            if profile_dict.get("last_seen")
+            and hasattr(profile_dict["last_seen"], "isoformat")
+            else str(profile_dict.get("last_seen", "")),
+            "active_days": max(
+                1,
+                (profile_dict.get("last_seen") - profile_dict.get("first_seen")).days
+                + 1,
+            )
+            if profile_dict.get("first_seen")
+            and profile_dict.get("last_seen")
+            and hasattr(profile_dict["last_seen"], "__sub__")
+            else 1,
             "total_sessions": profile_dict.get("total_sessions", 0),
             "total_actions": profile_dict.get("total_actions", 0),
             "total_commands": profile_dict.get("total_commands", 0),
@@ -683,7 +862,8 @@ async def _build_dossier(ip: str, pg):
                 "tactic": e.get("mitre_tactic") or "",
                 "count": e.get("cnt", 0),
             }
-            for e in event_list if e.get("mitre_technique_id")
+            for e in event_list
+            if e.get("mitre_technique_id")
         ],
         "unique_techniques": sorted(all_techniques),
         "tools_used": sorted(all_tools),
@@ -696,7 +876,9 @@ async def _build_dossier(ip: str, pg):
             {
                 "session_id": s.get("session_id"),
                 "honeypot": s.get("honeypot"),
-                "start_time": s["start_time"].isoformat() if s.get("start_time") and hasattr(s["start_time"], "isoformat") else str(s.get("start_time", "")),
+                "start_time": s["start_time"].isoformat()
+                if s.get("start_time") and hasattr(s["start_time"], "isoformat")
+                else str(s.get("start_time", "")),
                 "severity": s.get("severity", "info"),
                 "action_count": s.get("action_count", 0),
                 "has_intelligence": s.get("intelligence_data") is not None,
@@ -705,7 +887,9 @@ async def _build_dossier(ip: str, pg):
         ],
         "related_attackers": [
             {
-                "ip": c.get("source_ip") if c.get("source_ip") != ip else c.get("target_ip"),
+                "ip": c.get("source_ip")
+                if c.get("source_ip") != ip
+                else c.get("target_ip"),
                 "correlation_type": c.get("correlation_type"),
                 "confidence": c.get("confidence"),
             }
@@ -760,7 +944,9 @@ async def get_investigation_timeline(session_id: str, pg=Depends(get_pg)):
         "session_id": session_id,
         "honeypot": session.get("honeypot", ""),
         "src_ip": session.get("src_ip", ""),
-        "start_time": session["start_time"].isoformat() if session.get("start_time") and hasattr(session["start_time"], "isoformat") else str(session.get("start_time", "")),
+        "start_time": session["start_time"].isoformat()
+        if session.get("start_time") and hasattr(session["start_time"], "isoformat")
+        else str(session.get("start_time", "")),
         "phases": timeline,
         "total_phases": len(timeline),
         "total_techniques": sum(p.get("technique_count", 0) for p in timeline),
@@ -792,7 +978,9 @@ async def get_session_evidence(session_id: str, pg=Depends(get_pg)):
         "session_id": session_id,
         "honeypot": session.get("honeypot", ""),
         "src_ip": session.get("src_ip", ""),
-        "start_time": session["start_time"].isoformat() if session.get("start_time") and hasattr(session["start_time"], "isoformat") else str(session.get("start_time", "")),
+        "start_time": session["start_time"].isoformat()
+        if session.get("start_time") and hasattr(session["start_time"], "isoformat")
+        else str(session.get("start_time", "")),
         **evidence,
     }
 
@@ -803,7 +991,8 @@ async def get_attacker_summary(ip: str, pg=Depends(get_pg)):
         raise HTTPException(503, "Database not available")
 
     profile = await pg.fetchrow(
-        "SELECT * FROM attacker_profiles WHERE ip = $1", ip,
+        "SELECT * FROM attacker_profiles WHERE ip = $1",
+        ip,
     )
     if not profile:
         raise HTTPException(404, "Attacker not found")
@@ -820,9 +1009,15 @@ async def get_attacker_summary(ip: str, pg=Depends(get_pg)):
             honeypots = []
 
     summary_parts = []
-    summary_parts.append(f"Attacker {ip} is classified as {risk['classification']} risk (score: {risk['score']}/100).")
-    summary_parts.append(f"Active for {profile_dict.get('total_sessions', 0)} session(s) across {len(honeypots)} honeypot(s).")
-    summary_parts.append(f"Reputation level: {profile_dict.get('reputation_level', 'unknown')}.")
+    summary_parts.append(
+        f"Attacker {ip} is classified as {risk['classification']} risk (score: {risk['score']}/100)."
+    )
+    summary_parts.append(
+        f"Active for {profile_dict.get('total_sessions', 0)} session(s) across {len(honeypots)} honeypot(s)."
+    )
+    summary_parts.append(
+        f"Reputation level: {profile_dict.get('reputation_level', 'unknown')}."
+    )
     if profile_dict.get("tools_detected"):
         tools = profile_dict["tools_detected"]
         if isinstance(tools, str):
@@ -886,12 +1081,24 @@ async def get_attacker_graph(ip: str, pg=Depends(get_pg)):
     def add_node(nid: str, ntype: str, label: str, meta: Dict[str, Any] = None):
         if nid not in node_ids:
             node_ids.add(nid)
-            nodes.append({"id": nid, "type": ntype, "label": label, "metadata": meta or {}})
+            nodes.append(
+                {"id": nid, "type": ntype, "label": label, "metadata": meta or {}}
+            )
 
     def add_edge(src: str, tgt: str, rel: str, meta: Dict[str, Any] = None):
-        edges.append({"source": src, "target": tgt, "relationship": rel, "metadata": meta or {}})
+        edges.append(
+            {"source": src, "target": tgt, "relationship": rel, "metadata": meta or {}}
+        )
 
-    add_node(f"attacker:{ip}", "attacker", ip, {"total_sessions": profile.get("total_sessions", 0), "reputation_level": profile.get("reputation_level", "")})
+    add_node(
+        f"attacker:{ip}",
+        "attacker",
+        ip,
+        {
+            "total_sessions": profile.get("total_sessions", 0),
+            "reputation_level": profile.get("reputation_level", ""),
+        },
+    )
 
     all_commands: set = set()
     all_techniques: set = set()
@@ -901,7 +1108,16 @@ async def get_attacker_graph(ip: str, pg=Depends(get_pg)):
     for s in sessions:
         sd = dict(s)
         sid = sd["session_id"]
-        add_node(f"session:{sid}", "session", sid[:12] + "...", {"honeypot": sd.get("honeypot", ""), "severity": sd.get("severity", "info"), "action_count": sd.get("action_count", 0)})
+        add_node(
+            f"session:{sid}",
+            "session",
+            sid[:12] + "...",
+            {
+                "honeypot": sd.get("honeypot", ""),
+                "severity": sd.get("severity", "info"),
+                "action_count": sd.get("action_count", 0),
+            },
+        )
         add_edge(f"attacker:{ip}", f"session:{sid}", "executed")
 
         if sd.get("honeypot"):
@@ -950,14 +1166,26 @@ async def get_attacker_graph(ip: str, pg=Depends(get_pg)):
                 if ioc_val and ioc_val not in all_iocs:
                     all_iocs.add(ioc_val)
                     iid = f"ioc:{hash(ioc_val) % 10**8}"
-                    add_node(iid, "ioc", ioc_val, {"type": str(ioc.get("ioc_type", ""))})
+                    add_node(
+                        iid, "ioc", ioc_val, {"type": str(ioc.get("ioc_type", ""))}
+                    )
                 if ioc_val:
-                    add_edge(f"session:{sid}", f"ioc:{hash(ioc_val) % 10**8}", "indicates")
+                    add_edge(
+                        f"session:{sid}", f"ioc:{hash(ioc_val) % 10**8}", "indicates"
+                    )
 
     for c in campaigns:
         cd = dict(c)
         cid_str = f"campaign:{cd['id']}"
-        add_node(cid_str, "campaign", cd.get("name", "Campaign"), {"severity": cd.get("severity", ""), "session_count": cd.get("session_count", 0)})
+        add_node(
+            cid_str,
+            "campaign",
+            cd.get("name", "Campaign"),
+            {
+                "severity": cd.get("severity", ""),
+                "session_count": cd.get("session_count", 0),
+            },
+        )
         add_edge(f"attacker:{ip}", cid_str, "part_of")
 
     for proto in protocols:
@@ -965,7 +1193,12 @@ async def get_attacker_graph(ip: str, pg=Depends(get_pg)):
         add_node(protid, "protocol", proto)
         add_edge(f"attacker:{ip}", protid, "uses")
 
-    return {"nodes": nodes, "edges": edges, "total_nodes": len(nodes), "total_edges": len(edges)}
+    return {
+        "nodes": nodes,
+        "edges": edges,
+        "total_nodes": len(nodes),
+        "total_edges": len(edges),
+    }
 
 
 @router.get("/attack-path/{session_id}")
@@ -1016,10 +1249,24 @@ async def get_attack_path(session_id: str, pg=Depends(get_pg)):
     stage_events: Dict[str, List[Dict[str, Any]]] = {s["id"]: [] for s in stages}
 
     attack_chain = intel.get("attack_chain", {}) if isinstance(intel, dict) else {}
-    mappings = attack_chain.get("mappings", []) if isinstance(attack_chain, dict) else []
+    mappings = (
+        attack_chain.get("mappings", []) if isinstance(attack_chain, dict) else []
+    )
 
-    stage_events["internet"].append({"label": f"Connection from {session.get('src_ip', 'unknown')}", "detail": f"Source IP: {session.get('src_ip')}", "timestamp": str(session.get("start_time", ""))[:19]})
-    stage_events["protocol"].append({"label": f"Honeypot: {session.get('honeypot', 'unknown')}", "detail": f"Service type: {session.get('honeypot')}", "timestamp": str(session.get("start_time", ""))[:19]})
+    stage_events["internet"].append(
+        {
+            "label": f"Connection from {session.get('src_ip', 'unknown')}",
+            "detail": f"Source IP: {session.get('src_ip')}",
+            "timestamp": str(session.get("start_time", ""))[:19],
+        }
+    )
+    stage_events["protocol"].append(
+        {
+            "label": f"Honeypot: {session.get('honeypot', 'unknown')}",
+            "detail": f"Service type: {session.get('honeypot')}",
+            "timestamp": str(session.get("start_time", ""))[:19],
+        }
+    )
 
     for action in actions[:50]:
         if isinstance(action, dict):
@@ -1030,9 +1277,13 @@ async def get_attack_path(session_id: str, pg=Depends(get_pg)):
 
             if any(k in atype for k in ["login", "auth", "password"]):
                 stage_events["authentication"].append(entry)
-            elif any(k in atype for k in ["scan", "enum", "probe", "discover", "fingerprint"]):
+            elif any(
+                k in atype for k in ["scan", "enum", "probe", "discover", "fingerprint"]
+            ):
                 stage_events["recon"].append(entry)
-            elif any(k in atype for k in ["command", "shell", "exec", "download", "payload"]):
+            elif any(
+                k in atype for k in ["command", "shell", "exec", "download", "payload"]
+            ):
                 stage_events["execution"].append(entry)
             elif any(k in atype for k in ["cron", "persist", "ssh_key", "backdoor"]):
                 stage_events["persistence"].append(entry)
@@ -1049,7 +1300,9 @@ async def get_attack_path(session_id: str, pg=Depends(get_pg)):
             commands = []
 
     for cmd in commands[:10]:
-        stage_events["execution"].append({"label": "command", "detail": str(cmd)[:200], "timestamp": ""})
+        stage_events["execution"].append(
+            {"label": "command", "detail": str(cmd)[:200], "timestamp": ""}
+        )
 
     creds = session.get("credentials_captured") or []
     if isinstance(creds, str):
@@ -1059,7 +1312,13 @@ async def get_attack_path(session_id: str, pg=Depends(get_pg)):
             creds = []
     for cred in creds[:5] if isinstance(creds, list) else []:
         if isinstance(cred, dict):
-            stage_events["authentication"].append({"label": "credential", "detail": f"{cred.get('username','')}:{cred.get('password','')}", "timestamp": ""})
+            stage_events["authentication"].append(
+                {
+                    "label": "credential",
+                    "detail": f"{cred.get('username','')}:{cred.get('password','')}",
+                    "timestamp": "",
+                }
+            )
 
     for m in mappings:
         if isinstance(m, dict):
@@ -1076,20 +1335,24 @@ async def get_attack_path(session_id: str, pg=Depends(get_pg)):
                 target = "exfiltration"
             if not target:
                 target = "execution"
-            stage_events[target].append({"label": tid, "detail": m.get("technique_name", ""), "timestamp": ""})
+            stage_events[target].append(
+                {"label": tid, "detail": m.get("technique_name", ""), "timestamp": ""}
+            )
 
     paths = []
     for stage in stages:
         events = stage_events[stage["id"]]
-        paths.append({
-            "stage_id": stage["id"],
-            "label": stage["label"],
-            "icon": stage["icon"],
-            "order": stage["order"],
-            "events": events,
-            "event_count": len(events),
-            "has_activity": len(events) > 0,
-        })
+        paths.append(
+            {
+                "stage_id": stage["id"],
+                "label": stage["label"],
+                "icon": stage["icon"],
+                "order": stage["order"],
+                "events": events,
+                "event_count": len(events),
+                "has_activity": len(events) > 0,
+            }
+        )
 
     return {
         "session_id": session_id,

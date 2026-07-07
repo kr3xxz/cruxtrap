@@ -5,7 +5,7 @@ import json
 import logging
 import math
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Set, Tuple
 from dataclasses import dataclass, field
 
@@ -13,6 +13,7 @@ logger = logging.getLogger("intelligence.correlation.similarity")
 
 
 # ─── Distance & Similarity Primitives ─────────────────────────────────
+
 
 def jaccard_similarity(a: Set[str], b: Set[str]) -> float:
     if not a or not b:
@@ -32,7 +33,9 @@ def cosine_similarity(vec_a: Dict[str, float], vec_b: Dict[str, float]) -> float
     return dot / (norm_a * norm_b)
 
 
-def weighted_rank_score(counter_a: Counter[str], counter_b: Counter[str], top_n: int = 20) -> float:
+def weighted_rank_score(
+    counter_a: Counter[str], counter_b: Counter[str], top_n: int = 20
+) -> float:
     top_a = set(k for k, _ in counter_a.most_common(top_n))
     top_b = set(k for k, _ in counter_b.most_common(top_n))
     if not top_a or not top_b:
@@ -42,8 +45,12 @@ def weighted_rank_score(counter_a: Counter[str], counter_b: Counter[str], top_n:
         return 0.0
     rank_score = 0.0
     for item in overlap:
-        rank_a = next(i for i, (k, _) in enumerate(counter_a.most_common(top_n)) if k == item)
-        rank_b = next(i for i, (k, _) in enumerate(counter_b.most_common(top_n)) if k == item)
+        rank_a = next(
+            i for i, (k, _) in enumerate(counter_a.most_common(top_n)) if k == item
+        )
+        rank_b = next(
+            i for i, (k, _) in enumerate(counter_b.most_common(top_n)) if k == item
+        )
         rank_score += 1.0 / (1.0 + abs(rank_a - rank_b))
     return rank_score / max(len(overlap), 1)
 
@@ -55,13 +62,20 @@ def exponential_decay(t_seconds: float, half_life_hours: float = 24.0) -> float:
 
 # ─── Feature Extraction ───────────────────────────────────────────────
 
+
 class CommandProfileBuilder:
     def __init__(self) -> None:
         self._bigram_counter: Dict[str, Counter[str]] = {}
 
     def build_profile(self, commands: List[str]) -> Dict[str, Any]:
         if not commands:
-            return {"unigrams": {}, "bigrams": {}, "lengths": [], "avg_len": 0.0, "entropy": 0.0}
+            return {
+                "unigrams": {},
+                "bigrams": {},
+                "lengths": [],
+                "avg_len": 0.0,
+                "entropy": 0.0,
+            }
 
         unigrams: Counter[str] = Counter()
         bigrams: Counter[str] = Counter()
@@ -88,7 +102,9 @@ class CommandProfileBuilder:
         total = sum(unigrams.values())
         unigram_probs = {k: v / total for k, v in unigrams.items()}
         total_b = sum(bigrams.values())
-        bigram_probs = {k: v / total_b for k, v in bigrams.items()} if total_b > 0 else {}
+        bigram_probs = (
+            {k: v / total_b for k, v in bigrams.items()} if total_b > 0 else {}
+        )
 
         entropy = 0.0
         for p in unigram_probs.values():
@@ -108,23 +124,48 @@ class CommandProfileBuilder:
     def profile_similarity(self, p_a: Dict[str, Any], p_b: Dict[str, Any]) -> float:
         uni_sim = cosine_similarity(p_a.get("unigrams", {}), p_b.get("unigrams", {}))
         bi_sim = cosine_similarity(p_a.get("bigrams", {}), p_b.get("bigrams", {}))
-        len_sim = 1.0 - min(1.0, abs(p_a.get("avg_len", 0) - p_b.get("avg_len", 0)) / 200.0)
-        entropy_sim = 1.0 - min(1.0, abs(p_a.get("entropy", 0) - p_b.get("entropy", 0)) / 5.0)
+        len_sim = 1.0 - min(
+            1.0, abs(p_a.get("avg_len", 0) - p_b.get("avg_len", 0)) / 200.0
+        )
+        entropy_sim = 1.0 - min(
+            1.0, abs(p_a.get("entropy", 0) - p_b.get("entropy", 0)) / 5.0
+        )
         return 0.40 * uni_sim + 0.35 * bi_sim + 0.15 * len_sim + 0.10 * entropy_sim
 
 
 class BehavioralVectorizer:
     def __init__(self) -> None:
         self._dimensions: List[str] = [
-            "recon", "credential_access", "execution", "persistence",
-            "privilege_escalation", "defense_evasion", "lateral_movement",
-            "collection", "command_and_control", "exfiltration", "impact",
-            "file_ops", "network_ops", "process_ops", "registry_ops",
-            "service_ops", "scheduled_task", "wmi_ops", "powershell_ops",
-            "shell_ops", "crypto_mining", "ransomware_indicators",
-            "data_theft_indicators", "worm_like_behavior",
-            "slow_scan", "aggressive_scan", "stealth_mode",
-            "credential_dumping", "token_theft", "pass_the_hash",
+            "recon",
+            "credential_access",
+            "execution",
+            "persistence",
+            "privilege_escalation",
+            "defense_evasion",
+            "lateral_movement",
+            "collection",
+            "command_and_control",
+            "exfiltration",
+            "impact",
+            "file_ops",
+            "network_ops",
+            "process_ops",
+            "registry_ops",
+            "service_ops",
+            "scheduled_task",
+            "wmi_ops",
+            "powershell_ops",
+            "shell_ops",
+            "crypto_mining",
+            "ransomware_indicators",
+            "data_theft_indicators",
+            "worm_like_behavior",
+            "slow_scan",
+            "aggressive_scan",
+            "stealth_mode",
+            "credential_dumping",
+            "token_theft",
+            "pass_the_hash",
         ]
 
     def extract_vector(self, session: Dict[str, Any]) -> Dict[str, float]:
@@ -136,45 +177,134 @@ class BehavioralVectorizer:
 
         vector: Dict[str, float] = {}
 
-        recon_keywords = ["nmap", "scan", "enum", "ping", "traceroute", "whoami", "hostname", "ifconfig", "netstat"]
-        vector["recon"] = sum(1 for kw in recon_keywords if kw in all_text) / max(len(recon_keywords), 1)
+        recon_keywords = [
+            "nmap",
+            "scan",
+            "enum",
+            "ping",
+            "traceroute",
+            "whoami",
+            "hostname",
+            "ifconfig",
+            "netstat",
+        ]
+        vector["recon"] = sum(1 for kw in recon_keywords if kw in all_text) / max(
+            len(recon_keywords), 1
+        )
 
-        cred_keywords = ["passwd", "shadow", "credential", "login", "auth", "mimikatz", "sekurlsa", "wdigest"]
-        vector["credential_access"] = sum(1 for kw in cred_keywords if kw in all_text) / max(len(cred_keywords), 1)
+        cred_keywords = [
+            "passwd",
+            "shadow",
+            "credential",
+            "login",
+            "auth",
+            "mimikatz",
+            "sekurlsa",
+            "wdigest",
+        ]
+        vector["credential_access"] = sum(
+            1 for kw in cred_keywords if kw in all_text
+        ) / max(len(cred_keywords), 1)
 
-        exec_keywords = ["wget", "curl", "exec", "eval", "invoke", "start-process", "bash -c", "python -c"]
-        vector["execution"] = sum(1 for kw in exec_keywords if kw in all_text) / max(len(exec_keywords), 1)
+        exec_keywords = [
+            "wget",
+            "curl",
+            "exec",
+            "eval",
+            "invoke",
+            "start-process",
+            "bash -c",
+            "python -c",
+        ]
+        vector["execution"] = sum(1 for kw in exec_keywords if kw in all_text) / max(
+            len(exec_keywords), 1
+        )
 
-        persist_keywords = ["crontab", "schtasks", "at ", "systemctl enable", "rc.local", "startup", "run", "service"]
-        vector["persistence"] = sum(1 for kw in persist_keywords if kw in all_text) / max(len(persist_keywords), 1)
+        persist_keywords = [
+            "crontab",
+            "schtasks",
+            "at ",
+            "systemctl enable",
+            "rc.local",
+            "startup",
+            "run",
+            "service",
+        ]
+        vector["persistence"] = sum(
+            1 for kw in persist_keywords if kw in all_text
+        ) / max(len(persist_keywords), 1)
 
-        lateral_keywords = ["ssh ", "scp ", "smbclient", "psexec", "wmic /node", "winrm", "mstsc"]
-        vector["lateral_movement"] = sum(1 for kw in lateral_keywords if kw in all_text) / max(len(lateral_keywords), 1)
+        lateral_keywords = [
+            "ssh ",
+            "scp ",
+            "smbclient",
+            "psexec",
+            "wmic /node",
+            "winrm",
+            "mstsc",
+        ]
+        vector["lateral_movement"] = sum(
+            1 for kw in lateral_keywords if kw in all_text
+        ) / max(len(lateral_keywords), 1)
 
-        c2_keywords = ["beacon", "reverse", "callback", "c2", "command.*control", "meterpreter", "empire"]
-        vector["command_and_control"] = sum(1 for kw in c2_keywords if kw in all_text) / max(len(c2_keywords), 1)
+        c2_keywords = [
+            "beacon",
+            "reverse",
+            "callback",
+            "c2",
+            "command.*control",
+            "meterpreter",
+            "empire",
+        ]
+        vector["command_and_control"] = sum(
+            1 for kw in c2_keywords if kw in all_text
+        ) / max(len(c2_keywords), 1)
 
-        file_ops = sum(1 for a in actions if isinstance(a, dict) and a.get("type") in ("file_upload", "file_download"))
+        file_ops = sum(
+            1
+            for a in actions
+            if isinstance(a, dict) and a.get("type") in ("file_upload", "file_download")
+        )
         vector["file_ops"] = min(1.0, file_ops / 20.0)
 
-        powershell_keywords = ["powershell", "Invoke-", "Get-Wmi", "New-Object", "System.Net"]
-        vector["powershell_ops"] = sum(1 for kw in powershell_keywords if kw in all_text) / max(len(powershell_keywords), 1)
+        powershell_keywords = [
+            "powershell",
+            "Invoke-",
+            "Get-Wmi",
+            "New-Object",
+            "System.Net",
+        ]
+        vector["powershell_ops"] = sum(
+            1 for kw in powershell_keywords if kw in all_text
+        ) / max(len(powershell_keywords), 1)
 
         for tech in techniques:
             base = tech.split(".")[0]
             if base in self._dimensions:
                 pass
             tactic_map = {
-                "T1046": "recon", "T1595": "recon", "T1082": "recon",
-                "T1110": "credential_access", "T1003": "credential_access",
-                "T1059": "execution", "T1204": "execution",
-                "T1053": "persistence", "T1505": "persistence", "T1098": "persistence",
-                "T1543": "privilege_escalation", "T1068": "privilege_escalation",
-                "T1562": "defense_evasion", "T1070": "defense_evasion",
-                "T1021": "lateral_movement", "T1570": "lateral_movement",
-                "T1071": "command_and_control", "T1573": "command_and_control",
-                "T1567": "exfiltration", "T1041": "exfiltration",
-                "T1496": "impact", "T1486": "impact",
+                "T1046": "recon",
+                "T1595": "recon",
+                "T1082": "recon",
+                "T1110": "credential_access",
+                "T1003": "credential_access",
+                "T1059": "execution",
+                "T1204": "execution",
+                "T1053": "persistence",
+                "T1505": "persistence",
+                "T1098": "persistence",
+                "T1543": "privilege_escalation",
+                "T1068": "privilege_escalation",
+                "T1562": "defense_evasion",
+                "T1070": "defense_evasion",
+                "T1021": "lateral_movement",
+                "T1570": "lateral_movement",
+                "T1071": "command_and_control",
+                "T1573": "command_and_control",
+                "T1567": "exfiltration",
+                "T1041": "exfiltration",
+                "T1496": "impact",
+                "T1486": "impact",
             }
             dimension = tactic_map.get(base, "")
             if dimension:
@@ -187,7 +317,9 @@ class BehavioralVectorizer:
             if "miner" in tl or "coin" in tl:
                 vector["crypto_mining"] = vector.get("crypto_mining", 0) + 0.5
             if "ransom" in tl:
-                vector["ransomware_indicators"] = vector.get("ransomware_indicators", 0) + 0.5
+                vector["ransomware_indicators"] = (
+                    vector.get("ransomware_indicators", 0) + 0.5
+                )
             if "mimikatz" in tl or "lsassy" in tl:
                 vector["credential_dumping"] = vector.get("credential_dumping", 0) + 0.6
             if "cobalt" in tl or "strike" in tl:
@@ -211,6 +343,7 @@ class BehavioralVectorizer:
 
 
 # ─── Re-Identification Scoring ────────────────────────────────────────
+
 
 @dataclass
 class ReIdentificationScore:
@@ -237,9 +370,9 @@ class ReIdentificationScorer:
         techniques = sorted(set(session.get("techniques_used", [])))
 
         timing_pattern = self._extract_timing_pattern(commands)
-        cmd_order_hash = hashlib.md5(
-            "|".join(cmd_hashes[:20]).encode()
-        ).hexdigest()[:16]
+        cmd_order_hash = hashlib.md5("|".join(cmd_hashes[:20]).encode()).hexdigest()[
+            :16
+        ]
 
         return {
             "cmd_order_hash": cmd_order_hash,
@@ -262,7 +395,11 @@ class ReIdentificationScorer:
             return {}
         mean = sum(delays) / len(delays)
         variance = sum((d - mean) ** 2 for d in delays) / len(delays)
-        return {"mean_delay": mean, "std_delay": math.sqrt(variance), "burst_index": max(delays) / max(mean, 0.01) if delays else 0}
+        return {
+            "mean_delay": mean,
+            "std_delay": math.sqrt(variance),
+            "burst_index": max(delays) / max(mean, 0.01) if delays else 0,
+        }
 
     def score_reidentification(
         self,
@@ -273,7 +410,9 @@ class ReIdentificationScorer:
         scores: List[float] = []
 
         if sig_a.get("cmd_order_hash") and sig_b.get("cmd_order_hash"):
-            cmd_match = 1.0 if sig_a["cmd_order_hash"] == sig_b["cmd_order_hash"] else 0.0
+            cmd_match = (
+                1.0 if sig_a["cmd_order_hash"] == sig_b["cmd_order_hash"] else 0.0
+            )
             dimensions.append("command_order")
             scores.append(cmd_match)
 
@@ -295,22 +434,33 @@ class ReIdentificationScorer:
         dimensions.append("techniques")
         scores.append(tech_jaccard)
 
-        count_diff = abs(sig_a.get("unique_command_count", 0) - sig_b.get("unique_command_count", 0))
+        count_diff = abs(
+            sig_a.get("unique_command_count", 0) - sig_b.get("unique_command_count", 0)
+        )
         count_sim = 1.0 - min(1.0, count_diff / 50.0)
         dimensions.append("command_count")
         scores.append(count_sim)
 
         if not scores:
             return ReIdentificationScore(
-                uniqueness=0.0, stability=0.0, total_confidence=0.0,
+                uniqueness=0.0,
+                stability=0.0,
+                total_confidence=0.0,
                 signature_quality="insufficient_data",
-                stable_features=[], volatile_features=[],
+                stable_features=[],
+                volatile_features=[],
             )
 
         weighted = sum(scores) / len(scores)
-        uniqueness = weighted * 0.7 + (1.0 - cmd_jaccard) * 0.3 if hashes_a and hashes_b else weighted
+        uniqueness = (
+            weighted * 0.7 + (1.0 - cmd_jaccard) * 0.3
+            if hashes_a and hashes_b
+            else weighted
+        )
 
-        quality = "high" if weighted >= 0.7 else ("medium" if weighted >= 0.4 else "low")
+        quality = (
+            "high" if weighted >= 0.7 else ("medium" if weighted >= 0.4 else "low")
+        )
 
         stable = [d for d, s in zip(dimensions, scores) if s >= 0.6]
         volatile = [d for d, s in zip(dimensions, scores) if s < 0.4]
@@ -325,15 +475,18 @@ class ReIdentificationScorer:
         )
 
     def update_history(self, session_id: str, signature: Dict[str, Any]) -> None:
-        self._feature_history[session_id].append({
-            "timestamp": datetime.utcnow().isoformat(),
-            "signature": signature,
-        })
+        self._feature_history[session_id].append(
+            {
+                "timestamp": datetime.utcnow().isoformat(),
+                "signature": signature,
+            }
+        )
         if len(self._feature_history[session_id]) > 10:
             self._feature_history[session_id] = self._feature_history[session_id][-10:]
 
 
 # ─── Graph Relationship Mapping ───────────────────────────────────────
+
 
 @dataclass
 class InfrastructureNode:
@@ -368,18 +521,25 @@ class InfrastructureGraph:
         return {
             "nodes": [
                 {
-                    "id": n.node_id, "type": n.node_type, "label": n.label,
-                    "first_seen": n.first_seen, "last_seen": n.last_seen,
-                    "session_count": n.session_count, "ip_count": n.ip_count,
+                    "id": n.node_id,
+                    "type": n.node_type,
+                    "label": n.label,
+                    "first_seen": n.first_seen,
+                    "last_seen": n.last_seen,
+                    "session_count": n.session_count,
+                    "ip_count": n.ip_count,
                     "metadata": n.metadata,
                 }
                 for n in self.nodes.values()
             ],
             "edges": [
                 {
-                    "source": e.source_id, "target": e.target_id,
-                    "type": e.relationship_type, "weight": e.weight,
-                    "evidence": e.evidence, "first_seen": e.first_seen,
+                    "source": e.source_id,
+                    "target": e.target_id,
+                    "type": e.relationship_type,
+                    "weight": e.weight,
+                    "evidence": e.evidence,
+                    "first_seen": e.first_seen,
                     "last_seen": e.last_seen,
                 }
                 for e in self.edges
@@ -434,7 +594,11 @@ class GraphRelationshipMapper:
             if isinstance(intel, dict):
                 for ms in intel.get("malware_samples", []):
                     if isinstance(ms, dict):
-                        h = ms.get("sha256", "") or ms.get("sha1", "") or ms.get("md5", "")
+                        h = (
+                            ms.get("sha256", "")
+                            or ms.get("sha1", "")
+                            or ms.get("md5", "")
+                        )
                         if h:
                             hashes.append(h)
             for h in hashes:
@@ -483,51 +647,67 @@ class GraphRelationshipMapper:
         for ip, domains in self._ip_domains.items():
             for domain in domains:
                 weight = min(1.0, 0.3 + 0.1 * len(domains))
-                graph.edges.append(RelationshipEdge(
-                    source_id=ip,
-                    target_id=domain,
-                    relationship_type="resolves_to",
-                    weight=round(weight, 2),
-                    evidence=[f"DNS resolution: {ip} -> {domain}"],
-                    first_seen=datetime.utcnow().isoformat(),
-                    last_seen=datetime.utcnow().isoformat(),
-                ))
+                graph.edges.append(
+                    RelationshipEdge(
+                        source_id=ip,
+                        target_id=domain,
+                        relationship_type="resolves_to",
+                        weight=round(weight, 2),
+                        evidence=[f"DNS resolution: {ip} -> {domain}"],
+                        first_seen=datetime.utcnow().isoformat(),
+                        last_seen=datetime.utcnow().isoformat(),
+                    )
+                )
 
         ips_list = sorted(all_ips)
         for i in range(len(ips_list)):
             for j in range(i + 1, len(ips_list)):
                 ip_a, ip_b = ips_list[i], ips_list[j]
-                shared_tools = self._ip_tools.get(ip_a, set()) & self._ip_tools.get(ip_b, set())
-                shared_hashes = self._ip_hashes.get(ip_a, set()) & self._ip_hashes.get(ip_b, set())
-                shared_techs = self._ip_techniques.get(ip_a, set()) & self._ip_techniques.get(ip_b, set())
+                shared_tools = self._ip_tools.get(ip_a, set()) & self._ip_tools.get(
+                    ip_b, set()
+                )
+                shared_hashes = self._ip_hashes.get(ip_a, set()) & self._ip_hashes.get(
+                    ip_b, set()
+                )
+                shared_techs = self._ip_techniques.get(
+                    ip_a, set()
+                ) & self._ip_techniques.get(ip_b, set())
 
                 if shared_tools or shared_hashes or shared_techs:
                     weight = 0.0
                     evidence: List[str] = []
                     if shared_tools:
                         weight += 0.4
-                        evidence.append(f"Shared tools: {', '.join(list(shared_tools)[:3])}")
+                        evidence.append(
+                            f"Shared tools: {', '.join(list(shared_tools)[:3])}"
+                        )
                     if shared_hashes:
                         weight += 0.4
                         evidence.append(f"Shared malware hashes: {len(shared_hashes)}")
                     if shared_techs:
                         weight += 0.2
-                        evidence.append(f"Shared techniques: {', '.join(list(shared_techs)[:3])}")
+                        evidence.append(
+                            f"Shared techniques: {', '.join(list(shared_techs)[:3])}"
+                        )
 
-                    graph.edges.append(RelationshipEdge(
-                        source_id=ip_a,
-                        target_id=ip_b,
-                        relationship_type="shared_infrastructure",
-                        weight=round(min(1.0, weight), 2),
-                        evidence=evidence,
-                        first_seen=datetime.utcnow().isoformat(),
-                        last_seen=datetime.utcnow().isoformat(),
-                    ))
+                    graph.edges.append(
+                        RelationshipEdge(
+                            source_id=ip_a,
+                            target_id=ip_b,
+                            relationship_type="shared_infrastructure",
+                            weight=round(min(1.0, weight), 2),
+                            evidence=evidence,
+                            first_seen=datetime.utcnow().isoformat(),
+                            last_seen=datetime.utcnow().isoformat(),
+                        )
+                    )
 
         graph.communities = self._detect_communities(graph)
         return graph
 
-    def _detect_communities(self, graph: InfrastructureGraph, min_community_size: int = 2) -> List[List[str]]:
+    def _detect_communities(
+        self, graph: InfrastructureGraph, min_community_size: int = 2
+    ) -> List[List[str]]:
         adjacency: Dict[str, Set[str]] = defaultdict(set)
         for edge in graph.edges:
             adjacency[edge.source_id].add(edge.target_id)
@@ -557,6 +737,7 @@ class GraphRelationshipMapper:
 
 
 # ─── Composite Similarity Engine ──────────────────────────────────────
+
 
 @dataclass
 class CorrelationResult:
@@ -600,7 +781,9 @@ class SessionSimilarityEngine:
         scores["behavioral_vector"] = round(vec_sim, 4)
         if vec_sim > 0.4:
             evidence.append(f"Behavioral vector similarity: {vec_sim:.2f}")
-        scores["behavioral_distance"] = round(1.0 / (1.0 + self._vectorizer.euclidean_distance(vec_a, vec_b)), 4)
+        scores["behavioral_distance"] = round(
+            1.0 / (1.0 + self._vectorizer.euclidean_distance(vec_a, vec_b)), 4
+        )
 
         tools_a = set(a.get("tools_detected", []) or [])
         tools_b = set(b.get("tools_detected", []) or [])
@@ -621,7 +804,7 @@ class SessionSimilarityEngine:
         hash_sim = jaccard_similarity(hashes_a, hashes_b)
         scores["malware_overlap"] = round(hash_sim, 4)
         if hash_sim > 0.0:
-            evidence.append(f"Shared malware hashes")
+            evidence.append("Shared malware hashes")
 
         urls_a = set(u.lower() for u in (a.get("urls", []) or []) if u)
         urls_b = set(u.lower() for u in (b.get("urls", []) or []) if u)
@@ -630,7 +813,7 @@ class SessionSimilarityEngine:
         infra_sim = jaccard_similarity(urls_a | domains_a, urls_b | domains_b)
         scores["infrastructure_overlap"] = round(infra_sim, 4)
         if infra_sim > 0.0:
-            evidence.append(f"Shared infrastructure (domains/URLs)")
+            evidence.append("Shared infrastructure (domains/URLs)")
 
         ts_a = a.get("start_time", "") or a.get("timestamp", "")
         ts_b = b.get("start_time", "") or b.get("timestamp", "")
@@ -658,7 +841,9 @@ class SessionSimilarityEngine:
         reid = self._reid_scorer.score_reidentification(sig_a, sig_b)
         scores["reidentification"] = round(reid.total_confidence, 4)
         if reid.total_confidence > 0.5:
-            evidence.append(f"Re-identification confidence: {reid.total_confidence:.2f}")
+            evidence.append(
+                f"Re-identification confidence: {reid.total_confidence:.2f}"
+            )
 
         weights = {
             "command_behavior": 0.18,

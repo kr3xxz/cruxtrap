@@ -11,14 +11,14 @@ Design:
   - Shares IOCs bidirectionally
   - Synchronizes MITRE ATT&CK mappings
 """
+
 from __future__ import annotations
 
 import os
 import json
 import logging
 import asyncio
-from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 import aiohttp
 import asyncpg
@@ -63,7 +63,9 @@ class CruXDRBridge:
         if self._enabled:
             logger.info("CruXDR Bridge initialised (target: %s)", CRUXDR_API_URL)
         else:
-            logger.info("CruXDR Bridge running in dry-run mode (no CRUXDR_API_URL configured)")
+            logger.info(
+                "CruXDR Bridge running in dry-run mode (no CRUXDR_API_URL configured)"
+            )
 
     async def shutdown(self) -> None:
         if self._session and not self._session.closed:
@@ -270,8 +272,12 @@ class CruXDRBridge:
                 "campaign_id": row["id"],
                 "name": row["name"],
                 "attacker_ip": row["attacker_ip"],
-                "start_time": row["start_time"].isoformat() if hasattr(row["start_time"], "isoformat") else row["start_time"],
-                "end_time": row["end_time"].isoformat() if hasattr(row["end_time"], "isoformat") else row["end_time"],
+                "start_time": row["start_time"].isoformat()
+                if hasattr(row["start_time"], "isoformat")
+                else row["start_time"],
+                "end_time": row["end_time"].isoformat()
+                if hasattr(row["end_time"], "isoformat")
+                else row["end_time"],
                 "session_count": row["session_count"],
                 "honeypots_touched": row["honeypots_touched"],
                 "techniques_used": row["techniques_used"],
@@ -297,9 +303,16 @@ class CruXDRBridge:
             return
         url = f"{CRUXDR_API_URL}/api/v1/integration/cruxtrap/{endpoint}"
         try:
-            async with self._session.post(url, json=payload, timeout=aiohttp.ClientTimeout(total=30)) as resp:
+            async with self._session.post(
+                url, json=payload, timeout=aiohttp.ClientTimeout(total=30)
+            ) as resp:
                 if resp.status >= 400:
-                    logger.warning("CruXDR %s error %d: %s", endpoint, resp.status, await resp.text())
+                    logger.warning(
+                        "CruXDR %s error %d: %s",
+                        endpoint,
+                        resp.status,
+                        await resp.text(),
+                    )
                 else:
                     logger.debug("Forwarded %s to CruXDR: %s", endpoint, resp.status)
         except asyncio.TimeoutError:

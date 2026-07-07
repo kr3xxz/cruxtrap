@@ -1,11 +1,11 @@
 """Session replay API — list, view, replay, and export attacker sessions."""
+
 import json
 import gzip
 import csv
 import io
 import logging
 from typing import Optional
-from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 import asyncpg
@@ -14,13 +14,19 @@ from api.dependencies import get_db_connection
 from prometheus_client import Counter, REGISTRY
 
 try:
-    SESSION_COUNT = Counter("sessions_total", "Sessions created/replayed/exported", ["action"])
+    SESSION_COUNT = Counter(
+        "sessions_total", "Sessions created/replayed/exported", ["action"]
+    )
 except ValueError:
     SESSION_COUNT = REGISTRY._names_to_collectors["sessions_total"]
 try:
-    SESSION_TOOL_DETECTIONS = Counter("session_tool_detections_total", "Tool signatures detected", ["tool"])
+    SESSION_TOOL_DETECTIONS = Counter(
+        "session_tool_detections_total", "Tool signatures detected", ["tool"]
+    )
 except ValueError:
-    SESSION_TOOL_DETECTIONS = REGISTRY._names_to_collectors["session_tool_detections_total"]
+    SESSION_TOOL_DETECTIONS = REGISTRY._names_to_collectors[
+        "session_tool_detections_total"
+    ]
 
 logger = logging.getLogger("api.sessions")
 
@@ -35,7 +41,9 @@ async def list_sessions(
     ip: Optional[str] = None,
     severity: Optional[str] = None,
     malicious_only: Optional[bool] = None,
-    sort_by: str = Query("start_time", pattern="^(start_time|end_time|action_count|severity|duration)$"),
+    sort_by: str = Query(
+        "start_time", pattern="^(start_time|end_time|action_count|severity|duration)$"
+    ),
     sort_order: str = Query("desc", pattern="^(asc|desc)$"),
     conn: asyncpg.Connection = Depends(get_db_connection),
 ):
@@ -107,8 +115,12 @@ async def list_sessions(
                 "keystroke_count": r["keystroke_count"],
                 "file_transfers": r["file_transfers"],
                 "credential_count": r["credential_count"],
-                "tools_detected": r["tools_detected"] if isinstance(r["tools_detected"], list) else json.loads(r["tools_detected"] or "[]"),
-                "tags": r["tags"] if isinstance(r["tags"], list) else json.loads(r["tags"] or "[]"),
+                "tools_detected": r["tools_detected"]
+                if isinstance(r["tools_detected"], list)
+                else json.loads(r["tools_detected"] or "[]"),
+                "tags": r["tags"]
+                if isinstance(r["tags"], list)
+                else json.loads(r["tags"] or "[]"),
                 "severity": r["severity"],
                 "is_malicious": r["is_malicious"],
                 "has_payloads": r["has_payloads"],
@@ -118,7 +130,9 @@ async def list_sessions(
                 "is_scanner": r["is_scanner"],
                 "abuse_confidence": r["abuse_confidence"],
                 "attack_type": r.get("attack_type"),
-                "attack_types": r.get("attack_types") if isinstance(r.get("attack_types"), list) else json.loads(r.get("attack_types") or "[]"),
+                "attack_types": r.get("attack_types")
+                if isinstance(r.get("attack_types"), list)
+                else json.loads(r.get("attack_types") or "[]"),
                 "tool_name": r.get("tool_name"),
             }
             for r in rows
@@ -261,14 +275,16 @@ async def export_session(
         writer = csv.writer(output)
         writer.writerow(["seq", "type", "direction", "timestamp", "raw", "data"])
         for a in actions:
-            writer.writerow([
-                a.get("seq", ""),
-                a.get("type", ""),
-                a.get("direction", ""),
-                a.get("ts", ""),
-                a.get("raw", ""),
-                json.dumps(a.get("data", {}), default=str),
-            ])
+            writer.writerow(
+                [
+                    a.get("seq", ""),
+                    a.get("type", ""),
+                    a.get("direction", ""),
+                    a.get("ts", ""),
+                    a.get("raw", ""),
+                    json.dumps(a.get("data", {}), default=str),
+                ]
+            )
         csv_content = output.getvalue()
         return Response(
             content=csv_content,

@@ -1,7 +1,8 @@
 """Pydantic models for API request/response."""
+
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class AttackEventResponse(BaseModel):
@@ -75,6 +76,7 @@ class MLPredictRequest(BaseModel):
     src_port: Optional[int] = None
     raw: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
+
 
 class MLPredictionResponse(BaseModel):
     attack_type: str

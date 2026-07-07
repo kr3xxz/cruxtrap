@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import abc
 import logging
-import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -23,7 +22,6 @@ from deception.core.config import (
 from deception.core.types import (
     ActionRecord,
     DeceptionEnvironment,
-    EnvironmentConfig,
     SessionMetadata,
     TimelineEvent,
 )
@@ -418,13 +416,15 @@ class DeceptionEngine(DeceptionComponent):
 
     async def status(self) -> Dict[str, Any]:
         base = await super().status()
-        base.update({
-            "generators": len(self._generators),
-            "emulators": len(self._emulators),
-            "recorders": len(self._recorders),
-            "active_sessions": len(self._sessions),
-            "active_environments": len(self._environments),
-        })
+        base.update(
+            {
+                "generators": len(self._generators),
+                "emulators": len(self._emulators),
+                "recorders": len(self._recorders),
+                "active_sessions": len(self._sessions),
+                "active_environments": len(self._environments),
+            }
+        )
         return base
 
     # ── Core operations ───────────────────────────────────────────
@@ -471,7 +471,9 @@ class DeceptionEngine(DeceptionComponent):
         if not self._recording_config.enabled:
             return
         if session_id not in self._sessions:
-            self.logger.warning("Unknown session, dropping action", extra={"session_id": session_id})
+            self.logger.warning(
+                "Unknown session, dropping action", extra={"session_id": session_id}
+            )
             return
         self._sessions[session_id]["action_count"] += 1
         for recorder in self._recorders.values():
@@ -523,7 +525,9 @@ class DeceptionEngine(DeceptionComponent):
         env_id = session.get("environment_id", "")
         return self._environments.get(env_id)
 
-    async def resolve_host(self, hostname: str, simulator_name: Optional[str] = None) -> str:
+    async def resolve_host(
+        self, hostname: str, simulator_name: Optional[str] = None
+    ) -> str:
         sim = self._resolve_simulator(simulator_name)
         return await sim.resolve_host(hostname)
 

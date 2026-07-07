@@ -6,11 +6,10 @@ import hashlib
 import logging
 import asyncio
 import uuid
-import math
 import random
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional, Set, Tuple
-from collections import defaultdict, Counter
+from typing import Any, Dict, List, Optional, Set
+from collections import defaultdict
 
 import asyncpg
 
@@ -19,13 +18,15 @@ from intelligence.correlation.similarity import (
     BehavioralVectorizer,
     ReIdentificationScorer,
     GraphRelationshipMapper,
-    InfrastructureGraph,
 )
-from intelligence.correlation.clustering import SessionClusterEngine, DBSCANClusterer
+from intelligence.correlation.clustering import SessionClusterEngine
 
 logger = logging.getLogger("pipeline.campaign_clusterer")
 
-PG_DSN = os.environ.get("PG_DSN", f"postgresql://{os.environ.get('POSTGRES_USER', 'cruxtrap')}:{os.environ.get('POSTGRES_PASSWORD', 'changeme_pr0ducti0n')}@{os.environ.get('POSTGRES_HOST', 'postgres')}:{os.environ.get('POSTGRES_PORT', '5432')}/{os.environ.get('POSTGRES_DB', 'cruxtrap')}")
+PG_DSN = os.environ.get(
+    "PG_DSN",
+    f"postgresql://{os.environ.get('POSTGRES_USER', 'cruxtrap')}:{os.environ.get('POSTGRES_PASSWORD', 'changeme_pr0ducti0n')}@{os.environ.get('POSTGRES_HOST', 'postgres')}:{os.environ.get('POSTGRES_PORT', '5432')}/{os.environ.get('POSTGRES_DB', 'cruxtrap')}",
+)
 CLUSTER_INTERVAL = int(os.environ.get("CAMPAIGN_CLUSTER_INTERVAL", "300"))
 CLUSTER_WINDOW_HOURS = int(os.environ.get("CAMPAIGN_CLUSTER_WINDOW", "168"))
 MIN_CLUSTER_SIZE = int(os.environ.get("MIN_CLUSTER_SIZE", "2"))
@@ -33,16 +34,94 @@ CLUSTER_EPS = float(os.environ.get("CLUSTER_EPS", "0.35"))
 CLUSTER_MIN_SAMPLES = int(os.environ.get("CLUSTER_MIN_SAMPLES", "2"))
 
 CAMPAIGN_NAME_TEMPLATES = [
-    "Operation {adj} {noun}", "Project {adj}{noun}", "{adj} Saber",
-    "Dark {noun}", "Phantom {adj}", "Iron {noun}", "Silent {adj}",
-    "Crimson {noun}", "Shadow {adj}", "Advanced {adj} Campaign",
-    "APT-{adj}-{year}", "Campaign {noun}", "T{hree_letters}-{year}",
-    "{adj}Con", "Red {noun}Ops", "Blue {noun}", "Night {noun}",
+    "Operation {adj} {noun}",
+    "Project {adj}{noun}",
+    "{adj} Saber",
+    "Dark {noun}",
+    "Phantom {adj}",
+    "Iron {noun}",
+    "Silent {adj}",
+    "Crimson {noun}",
+    "Shadow {adj}",
+    "Advanced {adj} Campaign",
+    "APT-{adj}-{year}",
+    "Campaign {noun}",
+    "T{hree_letters}-{year}",
+    "{adj}Con",
+    "Red {noun}Ops",
+    "Blue {noun}",
+    "Night {noun}",
 ]
-ADJECTIVES = ["Silent","Dark","Phantom","Crimson","Iron","Shadow","Ghost","Venom","Winter","Broken","Hidden","Blind","Frozen","Burning","Eternal","Covert","Savage","Vicious","Rapid","Deep","Rising","Hollow","Static","Wandering","Void"]
-NOUNS = ["Panda","Hawk","Viper","Wolf","Fox","Bear","Lynx","Falcon","Cobra","Tiger","Raven","Shark","Jackal","Lion","Eagle","Mantis","Spider","Scorpion","Vulture","Phantom","Shadow","Storm","Winter","Emperor","Crow"]
+ADJECTIVES = [
+    "Silent",
+    "Dark",
+    "Phantom",
+    "Crimson",
+    "Iron",
+    "Shadow",
+    "Ghost",
+    "Venom",
+    "Winter",
+    "Broken",
+    "Hidden",
+    "Blind",
+    "Frozen",
+    "Burning",
+    "Eternal",
+    "Covert",
+    "Savage",
+    "Vicious",
+    "Rapid",
+    "Deep",
+    "Rising",
+    "Hollow",
+    "Static",
+    "Wandering",
+    "Void",
+]
+NOUNS = [
+    "Panda",
+    "Hawk",
+    "Viper",
+    "Wolf",
+    "Fox",
+    "Bear",
+    "Lynx",
+    "Falcon",
+    "Cobra",
+    "Tiger",
+    "Raven",
+    "Shark",
+    "Jackal",
+    "Lion",
+    "Eagle",
+    "Mantis",
+    "Spider",
+    "Scorpion",
+    "Vulture",
+    "Phantom",
+    "Shadow",
+    "Storm",
+    "Winter",
+    "Emperor",
+    "Crow",
+]
 
-CAMPAIGN_PHASES = ["reconnaissance", "initial_access", "execution", "persistence", "privilege_escalation", "defense_evasion", "credential_access", "discovery", "lateral_movement", "collection", "command_and_control", "exfiltration", "impact"]
+CAMPAIGN_PHASES = [
+    "reconnaissance",
+    "initial_access",
+    "execution",
+    "persistence",
+    "privilege_escalation",
+    "defense_evasion",
+    "credential_access",
+    "discovery",
+    "lateral_movement",
+    "collection",
+    "command_and_control",
+    "exfiltration",
+    "impact",
+]
 
 
 class CampaignClusterer:
@@ -64,7 +143,11 @@ class CampaignClusterer:
 
     async def run_forever(self) -> None:
         await self.initialize()
-        logger.info("CampaignClusterer running (interval=%ds, window=%dh)", CLUSTER_INTERVAL, CLUSTER_WINDOW_HOURS)
+        logger.info(
+            "CampaignClusterer running (interval=%ds, window=%dh)",
+            CLUSTER_INTERVAL,
+            CLUSTER_WINDOW_HOURS,
+        )
         while True:
             try:
                 await self._cluster_open_sessions()
@@ -98,7 +181,9 @@ class CampaignClusterer:
         self._graph_mapper.ingest_sessions(session_dicts)
 
         result = self._cluster_engine.cluster_sessions(
-            session_dicts, eps=CLUSTER_EPS, min_samples=CLUSTER_MIN_SAMPLES,
+            session_dicts,
+            eps=CLUSTER_EPS,
+            min_samples=CLUSTER_MIN_SAMPLES,
         )
 
         for cluster_dict in result.get("clusters", []):
@@ -169,7 +254,9 @@ class CampaignClusterer:
         all_sessions: List[Dict[str, Any]],
     ) -> Optional[Dict[str, Any]]:
         session_ids = cluster_dict["session_ids"]
-        cluster_sessions = [s for s in all_sessions if s.get("session_id") in session_ids]
+        cluster_sessions = [
+            s for s in all_sessions if s.get("session_id") in session_ids
+        ]
         if not cluster_sessions:
             return None
 
@@ -180,8 +267,6 @@ class CampaignClusterer:
         all_techniques: Set[str] = set()
         start_times: List[datetime] = []
         end_times: List[datetime] = []
-        intent_scores: Dict[str, float] = defaultdict(float)
-        intent_counts: Dict[str, int] = defaultdict(int)
 
         for sess in cluster_sessions:
             ip = sess.get("src_ip", "")
@@ -195,11 +280,11 @@ class CampaignClusterer:
             cmds = sess.get("commands", []) or []
             all_commands.extend(cmds)
 
-            for t in (sess.get("tools_detected", []) or []):
+            for t in sess.get("tools_detected", []) or []:
                 if t:
                     all_tools.add(t)
 
-            for t in (sess.get("techniques_used", []) or []):
+            for t in sess.get("techniques_used", []) or []:
                 if t:
                     all_techniques.add(t)
 
@@ -223,7 +308,9 @@ class CampaignClusterer:
             return None
 
         campaign_start = min(start_times)
-        campaign_end = max(end_times) if end_times else campaign_start + timedelta(minutes=5)
+        campaign_end = (
+            max(end_times) if end_times else campaign_start + timedelta(minutes=5)
+        )
 
         phases = self._detect_phases(all_techniques, all_commands)
         ttp_evolution = self._track_ttp_evolution(cluster_sessions)
@@ -233,14 +320,25 @@ class CampaignClusterer:
         rng = random.Random(int(seed[:8], 16))
         campaign_name = self._generate_name(rng, all_techniques, all_tools, all_ips)
         multi_ip = 1 if len(all_ips) > 1 else 0
-        confidence = self._compute_confidence(len(cluster_sessions), all_techniques, all_tools, multi_ip)
-        severity = self._calc_severity(len(cluster_sessions), len(all_honeypots), all_techniques, all_tools)
+        confidence = self._compute_confidence(
+            len(cluster_sessions), all_techniques, all_tools, multi_ip
+        )
+        severity = self._calc_severity(
+            len(cluster_sessions), len(all_honeypots), all_techniques, all_tools
+        )
 
         return {
             "id": str(uuid.uuid4()),
             "name": campaign_name,
             "attacker_ips": list(all_ips),
-            "primary_ip": max(all_ips, key=lambda ip: sum(1 for s in cluster_sessions if s.get("src_ip") == ip)) if all_ips else "",
+            "primary_ip": max(
+                all_ips,
+                key=lambda ip: sum(
+                    1 for s in cluster_sessions if s.get("src_ip") == ip
+                ),
+            )
+            if all_ips
+            else "",
             "start_time": campaign_start,
             "end_time": campaign_end,
             "duration_hours": (campaign_end - campaign_start).total_seconds() / 3600,
@@ -257,7 +355,9 @@ class CampaignClusterer:
             "radius": cluster_dict.get("radius", 0.0),
             "session_ids": session_ids,
             "timeline": self._build_timeline(cluster_sessions),
-            "status": "active" if (datetime.utcnow() - campaign_end).total_seconds() < 86400 else "dormant",
+            "status": "active"
+            if (datetime.utcnow() - campaign_end).total_seconds() < 86400
+            else "dormant",
             "clustered_at": datetime.utcnow(),
         }
 
@@ -268,19 +368,44 @@ class CampaignClusterer:
     ) -> List[Dict[str, Any]]:
         phase_techniques: Dict[str, List[str]] = defaultdict(list)
         tactic_map = {
-            "T1595":"reconnaissance","T1046":"reconnaissance","T1082":"reconnaissance","T1087":"reconnaissance",
-            "T1190":"initial_access","T1133":"initial_access","T1078":"initial_access",
-            "T1059":"execution","T1204":"execution","T1053":"execution",
-            "T1098":"persistence","T1505":"persistence","T1136":"persistence",
-            "T1543":"privilege_escalation","T1068":"privilege_escalation",
-            "T1562":"defense_evasion","T1070":"defense_evasion","T1027":"defense_evasion",
-            "T1110":"credential_access","T1003":"credential_access","T1555":"credential_access",
-            "T1083":"discovery","T1016":"discovery","T1033":"discovery",
-            "T1021":"lateral_movement","T1570":"lateral_movement","T1091":"lateral_movement",
-            "T1005":"collection","T1114":"collection",
-            "T1071":"command_and_control","T1573":"command_and_control","T1090":"command_and_control",
-            "T1041":"exfiltration","T1567":"exfiltration",
-            "T1496":"impact","T1486":"impact","T1490":"impact","T1561":"impact",
+            "T1595": "reconnaissance",
+            "T1046": "reconnaissance",
+            "T1082": "reconnaissance",
+            "T1087": "reconnaissance",
+            "T1190": "initial_access",
+            "T1133": "initial_access",
+            "T1078": "initial_access",
+            "T1059": "execution",
+            "T1204": "execution",
+            "T1053": "execution",
+            "T1098": "persistence",
+            "T1505": "persistence",
+            "T1136": "persistence",
+            "T1543": "privilege_escalation",
+            "T1068": "privilege_escalation",
+            "T1562": "defense_evasion",
+            "T1070": "defense_evasion",
+            "T1027": "defense_evasion",
+            "T1110": "credential_access",
+            "T1003": "credential_access",
+            "T1555": "credential_access",
+            "T1083": "discovery",
+            "T1016": "discovery",
+            "T1033": "discovery",
+            "T1021": "lateral_movement",
+            "T1570": "lateral_movement",
+            "T1091": "lateral_movement",
+            "T1005": "collection",
+            "T1114": "collection",
+            "T1071": "command_and_control",
+            "T1573": "command_and_control",
+            "T1090": "command_and_control",
+            "T1041": "exfiltration",
+            "T1567": "exfiltration",
+            "T1496": "impact",
+            "T1486": "impact",
+            "T1490": "impact",
+            "T1561": "impact",
         }
         for tech in techniques:
             base = tech.split(".")[0]
@@ -289,9 +414,18 @@ class CampaignClusterer:
                 phase_techniques[phase].append(tech)
 
         cmd_to_phase = {
-            "nmap":"reconnaissance","ping":"reconnaissance","traceroute":"reconnaissance","whoami":"discovery",
-            "wget":"execution","curl":"execution","chmod":"execution","chown":"execution","crontab":"persistence",
-            "ssh":"lateral_movement","telnet":"lateral_movement","mysql":"collection",
+            "nmap": "reconnaissance",
+            "ping": "reconnaissance",
+            "traceroute": "reconnaissance",
+            "whoami": "discovery",
+            "wget": "execution",
+            "curl": "execution",
+            "chmod": "execution",
+            "chown": "execution",
+            "crontab": "persistence",
+            "ssh": "lateral_movement",
+            "telnet": "lateral_movement",
+            "mysql": "collection",
         }
         for cmd in commands:
             cmd_lower = cmd.strip().lower().split()[0] if cmd.strip() else ""
@@ -302,14 +436,18 @@ class CampaignClusterer:
         result = []
         for phase in CAMPAIGN_PHASES:
             if phase in phase_techniques:
-                result.append({
-                    "phase": phase,
-                    "techniques": list(set(phase_techniques[phase])),
-                    "count": len(set(phase_techniques[phase])),
-                })
+                result.append(
+                    {
+                        "phase": phase,
+                        "techniques": list(set(phase_techniques[phase])),
+                        "count": len(set(phase_techniques[phase])),
+                    }
+                )
         return result
 
-    def _track_ttp_evolution(self, sessions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def _track_ttp_evolution(
+        self, sessions: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
         sorted_sessions = sorted(
             sessions,
             key=lambda s: s.get("start_time", ""),
@@ -320,12 +458,14 @@ class CampaignClusterer:
             techs = sess.get("techniques_used", []) or []
             new_techs = [t for t in techs if t not in seen_techs]
             if new_techs:
-                evolution.append({
-                    "session_id": sess.get("session_id", ""),
-                    "timestamp": sess.get("start_time", ""),
-                    "new_techniques": new_techs,
-                    "cumulative_technique_count": len(seen_techs) + len(new_techs),
-                })
+                evolution.append(
+                    {
+                        "session_id": sess.get("session_id", ""),
+                        "timestamp": sess.get("start_time", ""),
+                        "new_techniques": new_techs,
+                        "cumulative_technique_count": len(seen_techs) + len(new_techs),
+                    }
+                )
                 seen_techs.update(new_techs)
         return evolution
 
@@ -337,13 +477,19 @@ class CampaignClusterer:
     ) -> List[str]:
         objectives = []
         phase_objectives = {
-            "reconnaissance":"Reconnaissance and target mapping","initial_access":"Gain initial access to network",
-            "execution":"Execute malicious code","persistence":"Establish persistence",
-            "privilege_escalation":"Escalate privileges","defense_evasion":"Evade detection",
-            "credential_access":"Harvest credentials","discovery":"Discover internal resources",
-            "lateral_movement":"Move laterally across network","collection":"Collect sensitive data",
-            "command_and_control":"Establish C2 communication","exfiltration":"Exfiltrate data",
-            "impact":"Disrupt or encrypt systems",
+            "reconnaissance": "Reconnaissance and target mapping",
+            "initial_access": "Gain initial access to network",
+            "execution": "Execute malicious code",
+            "persistence": "Establish persistence",
+            "privilege_escalation": "Escalate privileges",
+            "defense_evasion": "Evade detection",
+            "credential_access": "Harvest credentials",
+            "discovery": "Discover internal resources",
+            "lateral_movement": "Move laterally across network",
+            "collection": "Collect sensitive data",
+            "command_and_control": "Establish C2 communication",
+            "exfiltration": "Exfiltrate data",
+            "impact": "Disrupt or encrypt systems",
         }
         for p in phases:
             phase_name = p["phase"]
@@ -353,9 +499,14 @@ class CampaignClusterer:
                     objectives.append(obj)
 
         tool_objectives = {
-            "mimikatz":"Dump credentials","cobaltstrike":"Advanced persistence and C2","nmap":"Network reconnaissance",
-            "sqlmap":"SQL injection exploitation","hydra":"Password brute-force","metasploit":"Exploit delivery",
-            "wpscan":"WordPress vulnerability scanning","gobuster":"Directory enumeration",
+            "mimikatz": "Dump credentials",
+            "cobaltstrike": "Advanced persistence and C2",
+            "nmap": "Network reconnaissance",
+            "sqlmap": "SQL injection exploitation",
+            "hydra": "Password brute-force",
+            "metasploit": "Exploit delivery",
+            "wpscan": "WordPress vulnerability scanning",
+            "gobuster": "Directory enumeration",
         }
         for tool in tools:
             tl = tool.lower().replace(" ", "").replace("_", "")
@@ -365,15 +516,21 @@ class CampaignClusterer:
 
         return objectives[:6]
 
-    def _generate_name(self, rng: random.Random, techniques: Set[str], tools: Set[str], ips: Set[str]) -> str:
+    def _generate_name(
+        self, rng: random.Random, techniques: Set[str], tools: Set[str], ips: Set[str]
+    ) -> str:
         template = rng.choice(CAMPAIGN_NAME_TEMPLATES)
         adj = rng.choice(ADJECTIVES)
         noun = rng.choice(NOUNS)
         year = str(datetime.utcnow().year)
         three_letters = "".join(rng.choices("ABCDEFGHIJKLMNOPQRSTUVWXYZ", k=3))
-        return template.format(adj=adj, noun=noun, year=year, hree_letters=three_letters)
+        return template.format(
+            adj=adj, noun=noun, year=year, hree_letters=three_letters
+        )
 
-    def _compute_confidence(self, session_count: int, techniques: Set[str], tools: Set[str], multi_ip: int) -> float:
+    def _compute_confidence(
+        self, session_count: int, techniques: Set[str], tools: Set[str], multi_ip: int
+    ) -> float:
         score = 0.30
         score += min(0.20, session_count * 0.04)
         score += min(0.15, len(techniques) * 0.03)
@@ -381,7 +538,13 @@ class CampaignClusterer:
         score += 0.10 if multi_ip > 1 else 0.0
         return min(0.99, score)
 
-    def _calc_severity(self, session_count: int, honeypot_count: int, techniques: Set[str], tools: Set[str]) -> str:
+    def _calc_severity(
+        self,
+        session_count: int,
+        honeypot_count: int,
+        techniques: Set[str],
+        tools: Set[str],
+    ) -> str:
         score = 0.0
         score += min(30, session_count * 5)
         score += min(20, honeypot_count * 5)
@@ -434,37 +597,55 @@ class CampaignClusterer:
                            $15::jsonb,$16::jsonb,$17,$18,$19::jsonb,
                            $20::jsonb,$21,$22)
                    ON CONFLICT (id) DO NOTHING""",
-                cluster["id"], cluster["name"],
-                json.dumps(cluster["attacker_ips"]), cluster.get("primary_ip", ""),
-                cluster["start_time"], cluster["end_time"],
-                cluster["duration_hours"], cluster["session_count"],
+                cluster["id"],
+                cluster["name"],
+                json.dumps(cluster["attacker_ips"]),
+                cluster.get("primary_ip", ""),
+                cluster["start_time"],
+                cluster["end_time"],
+                cluster["duration_hours"],
+                cluster["session_count"],
                 json.dumps(cluster["honeypots_touched"]),
                 json.dumps(cluster["techniques_used"]),
                 json.dumps(cluster["tools_detected"]),
-                cluster["confidence"], cluster["severity"],
+                cluster["confidence"],
+                cluster["severity"],
                 json.dumps(cluster["phases"]),
                 json.dumps(cluster["ttp_evolution"]),
                 json.dumps(cluster["objectives"]),
-                cluster["coherence"], cluster["radius"],
+                cluster["coherence"],
+                cluster["radius"],
                 json.dumps(cluster["session_ids"]),
                 json.dumps(cluster["timeline"]),
-                cluster["status"], cluster["clustered_at"],
+                cluster["status"],
+                cluster["clustered_at"],
             )
-        logger.info("Stored campaign: %s (%.0f%% conf, %d sessions, %s)",
-                     cluster["name"], cluster["confidence"] * 100,
-                     cluster["session_count"], cluster["severity"])
+        logger.info(
+            "Stored campaign: %s (%.0f%% conf, %d sessions, %s)",
+            cluster["name"],
+            cluster["confidence"] * 100,
+            cluster["session_count"],
+            cluster["severity"],
+        )
 
     async def _link_cluster(self, session_id: str, cluster_id: str) -> None:
         if not self._pg:
             return
         async with self._pg.acquire() as conn:
-            await conn.execute("UPDATE session_replays SET campaign_cluster_id = $1 WHERE session_id = $2", cluster_id, session_id)
+            await conn.execute(
+                "UPDATE session_replays SET campaign_cluster_id = $1 WHERE session_id = $2",
+                cluster_id,
+                session_id,
+            )
 
     async def _mark_clustered(self, session_id: str) -> None:
         if not self._pg:
             return
         async with self._pg.acquire() as conn:
-            await conn.execute("UPDATE session_replays SET campaign_clustered = TRUE WHERE session_id = $1", session_id)
+            await conn.execute(
+                "UPDATE session_replays SET campaign_clustered = TRUE WHERE session_id = $1",
+                session_id,
+            )
 
     async def _store_infrastructure_graph(self, graph: Dict[str, Any]) -> None:
         async with self._pg.acquire() as conn:
@@ -480,7 +661,8 @@ class CampaignClusterer:
                            '[]'::jsonb, '[]'::jsonb, '[]'::jsonb,
                            0, 0, $1::jsonb, $2::jsonb, NOW(), 'infrastructure')
                    ON CONFLICT DO NOTHING""",
-                json.dumps([]), json.dumps(graph),
+                json.dumps([]),
+                json.dumps(graph),
             )
 
     async def _enrich_existing_clusters(self) -> None:
@@ -508,7 +690,10 @@ class CampaignClusterer:
                     ips = [ips]
             if len(ips) < 2:
                 async with self._pg.acquire() as conn:
-                    await conn.execute("UPDATE campaign_clusters SET multi_ip_linked = TRUE WHERE id = $1", row["id"])
+                    await conn.execute(
+                        "UPDATE campaign_clusters SET multi_ip_linked = TRUE WHERE id = $1",
+                        row["id"],
+                    )
                 continue
 
             techs = row.get("techniques_used") or []
@@ -530,7 +715,8 @@ class CampaignClusterer:
                     ip_rows = await conn.fetch(
                         """SELECT intelligence_data FROM session_replays
                            WHERE src_ip = $1 AND intelligence_data IS NOT NULL
-                           LIMIT 10""", ip,
+                           LIMIT 10""",
+                        ip,
                     )
                 for ip_row in ip_rows:
                     intel = ip_row["intelligence_data"]
@@ -539,7 +725,10 @@ class CampaignClusterer:
                             if isinstance(ioc, dict) and ioc.get("value"):
                                 shared_iocs.append(ioc["value"])
 
-            linkage_score = min(1.0, 0.3 + 0.1 * len(techs) + 0.1 * len(tools_set) + 0.05 * len(shared_iocs))
+            linkage_score = min(
+                1.0,
+                0.3 + 0.1 * len(techs) + 0.1 * len(tools_set) + 0.05 * len(shared_iocs),
+            )
 
             async with self._pg.acquire() as conn:
                 await conn.execute(
@@ -553,4 +742,9 @@ class CampaignClusterer:
                     row["id"],
                 )
             if linkage_score > 0.7:
-                logger.info("Multi-IP campaign confirmed: %s (score=%.2f, %d IPs)", row["name"], linkage_score, len(ips))
+                logger.info(
+                    "Multi-IP campaign confirmed: %s (score=%.2f, %d IPs)",
+                    row["name"],
+                    linkage_score,
+                    len(ips),
+                )

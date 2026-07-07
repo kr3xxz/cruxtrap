@@ -7,6 +7,7 @@ protocol with proper handshake, auth, and resultset responses.
 
 Protocol reference: https://dev.mysql.com/doc/dev/mysql-server/latest/PAGE_PROTOCOL.html
 """
+
 import hashlib
 import json
 import logging
@@ -19,7 +20,9 @@ from datetime import datetime, timezone
 
 from session_helper import SessionEmitter, ActionType
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 logger = logging.getLogger("mysql_honeypot")
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
 REDIS_PORT = int(os.environ.get("REDIS_PORT", 6379))
@@ -45,15 +48,24 @@ CLIENT_DEPRECATE_EOF = 0x01000000
 CLIENT_SSL = 2048
 
 SERVER_CAPABILITIES = (
-    CLIENT_LONG_PASSWORD | CLIENT_FOUND_ROWS | CLIENT_LONG_FLAG |
-    CLIENT_CONNECT_WITH_DB | CLIENT_NO_SCHEMA | CLIENT_PROTOCOL_41 |
-    CLIENT_INTERACTIVE | CLIENT_TRANSACTIONS |
-    CLIENT_SECURE_CONNECTION | CLIENT_MULTI_STATEMENTS |
-    CLIENT_MULTI_RESULTS | CLIENT_PS_MULTI_RESULTS |
-    CLIENT_PLUGIN_AUTH | CLIENT_CONNECT_ATTRS |
-    CLIENT_PLUGIN_AUTH_LENENC_CLIENT_DATA |
-    CLIENT_CAN_HANDLE_EXPIRED_PASSWORDS | CLIENT_SESSION_TRACK |
-    CLIENT_DEPRECATE_EOF
+    CLIENT_LONG_PASSWORD
+    | CLIENT_FOUND_ROWS
+    | CLIENT_LONG_FLAG
+    | CLIENT_CONNECT_WITH_DB
+    | CLIENT_NO_SCHEMA
+    | CLIENT_PROTOCOL_41
+    | CLIENT_INTERACTIVE
+    | CLIENT_TRANSACTIONS
+    | CLIENT_SECURE_CONNECTION
+    | CLIENT_MULTI_STATEMENTS
+    | CLIENT_MULTI_RESULTS
+    | CLIENT_PS_MULTI_RESULTS
+    | CLIENT_PLUGIN_AUTH
+    | CLIENT_CONNECT_ATTRS
+    | CLIENT_PLUGIN_AUTH_LENENC_CLIENT_DATA
+    | CLIENT_CAN_HANDLE_EXPIRED_PASSWORDS
+    | CLIENT_SESSION_TRACK
+    | CLIENT_DEPRECATE_EOF
 )
 
 COM_SLEEP = 0x00
@@ -73,6 +85,7 @@ COM_SET_OPTION = 0x1B
 COM_STMT_FETCH = 0x1C
 COM_PROCESS_INFO = 0x0A
 COM_REFRESH = 0x07
+COM_DEBUG = 0x0D
 
 COLLATION_UTF8_GENERAL_CI = 33
 COLLATION_UTF8MB4_GENERAL_CI = 45
@@ -87,12 +100,12 @@ ER_UNKNOWN_COM_ERROR = 1047
 ER_BAD_DB_ERROR = 1049
 ER_NO_SUCH_TABLE = 1146
 
-FIELD_TYPE_VAR_STRING = 0xfd
-FIELD_TYPE_STRING = 0xfe
+FIELD_TYPE_VAR_STRING = 0xFD
+FIELD_TYPE_STRING = 0xFE
 FIELD_TYPE_LONGLONG = 0x08
 FIELD_TYPE_LONG = 0x03
 FIELD_TYPE_TINY = 0x01
-FIELD_TYPE_VARCHAR = 0x0f
+FIELD_TYPE_VARCHAR = 0x0F
 
 NOT_NULL_FLAG = 0x0001
 PRI_KEY_FLAG = 0x0002
@@ -103,15 +116,29 @@ BINARY_FLAG = 0x0080
 NUM_FLAG = 0x8000
 
 FAKE_DATABASES = [
-    "information_schema", "mysql", "performance_schema",
-    "wordpress", "phpmyadmin", "joomla",
-    "customer_db", "company_data", "users", "admin_panel",
+    "information_schema",
+    "mysql",
+    "performance_schema",
+    "wordpress",
+    "phpmyadmin",
+    "joomla",
+    "customer_db",
+    "company_data",
+    "users",
+    "admin_panel",
 ]
 
 WP_TABLES = [
-    "wp_posts", "wp_users", "wp_options", "wp_usermeta",
-    "wp_terms", "wp_term_taxonomy", "wp_term_relationships",
-    "wp_commentmeta", "wp_comments", "wp_links",
+    "wp_posts",
+    "wp_users",
+    "wp_options",
+    "wp_usermeta",
+    "wp_terms",
+    "wp_term_taxonomy",
+    "wp_term_relationships",
+    "wp_commentmeta",
+    "wp_comments",
+    "wp_links",
 ]
 
 SERVER_HOSTNAME = "db-server-01"
@@ -123,9 +150,9 @@ def lenenc_int(value):
     elif value < 65536:
         return struct.pack("<BH", 0xFC, value)
     elif value < 16777216:
-        return b'\xfd' + struct.pack('<I', value)[:3]
+        return b"\xfd" + struct.pack("<I", value)[:3]
     else:
-        return struct.pack('<BQ', 0xFE, value)
+        return struct.pack("<BQ", 0xFE, value)
 
 
 def lenenc_str(value):
@@ -134,9 +161,19 @@ def lenenc_str(value):
     return lenenc_int(len(value)) + value
 
 
-def build_column_def(catalog, schema, table, org_table, name,
-                     org_name, charset, column_length, field_type,
-                     flags, decimals=0):
+def build_column_def(
+    catalog,
+    schema,
+    table,
+    org_table,
+    name,
+    org_name,
+    charset,
+    column_length,
+    field_type,
+    flags,
+    decimals=0,
+):
     payload = lenenc_str(catalog)
     payload += lenenc_str(schema)
     payload += lenenc_str(table)
@@ -166,12 +203,17 @@ def parse_packet(data):
     seq_id = data[3]
     if len(data) < 4 + length:
         return None, None, None
-    payload = data[4:4 + length]
+    payload = data[4 : 4 + length]
     return seq_id, payload, 4 + length
 
 
-def make_ok(affected_rows=0, last_insert_id=0,
-            status_flags=SERVER_STATUS_AUTOCOMMIT, warnings=0, info=""):
+def make_ok(
+    affected_rows=0,
+    last_insert_id=0,
+    status_flags=SERVER_STATUS_AUTOCOMMIT,
+    warnings=0,
+    info="",
+):
     payload = struct.pack("<B", 0x00)
     payload += lenenc_int(affected_rows)
     payload += lenenc_int(last_insert_id)
@@ -217,11 +259,12 @@ _VALID_MYSQL_CREDENTIALS = {
     "test": "test123",
 }
 
+
 def _get_challenge(handshake_packet):
     payload = handshake_packet[4:]
     auth_plugin_data_part1 = payload[8:16]
     auth_plugin_data_len_val = payload[35]
-    auth_plugin_data_part2 = payload[36:36 + max(12, auth_plugin_data_len_val - 8)]
+    auth_plugin_data_part2 = payload[36 : 36 + max(12, auth_plugin_data_len_val - 8)]
     return auth_plugin_data_part1 + auth_plugin_data_part2[:12]
 
 
@@ -285,44 +328,48 @@ def read_lenenc_int(data, offset):
     if first < 0xFB:
         return first, 1
     elif first == 0xFC:
-        return struct.unpack("<H", data[offset+1:offset+3])[0], 3
+        return struct.unpack("<H", data[offset + 1 : offset + 3])[0], 3
     elif first == 0xFD:
-        val = data[offset+1] | (data[offset+2] << 8) | (data[offset+3] << 16)
+        val = data[offset + 1] | (data[offset + 2] << 8) | (data[offset + 3] << 16)
         return val, 4
     elif first == 0xFE:
-        return struct.unpack("<Q", data[offset+1:offset+9])[0], 9
+        return struct.unpack("<Q", data[offset + 1 : offset + 9])[0], 9
     raise ValueError(f"invalid lenenc: {first}")
 
 
 def read_lenenc_str(data, offset):
     length, n = read_lenenc_int(data, offset)
-    return data[offset+n:offset+n+length], offset+n+length
+    return data[offset + n : offset + n + length], offset + n + length
 
 
 def parse_handshake_response(data):
     result = {}
     offset = 0
-    result["capabilities"] = struct.unpack("<I", data[offset:offset+4])[0]
+    result["capabilities"] = struct.unpack("<I", data[offset : offset + 4])[0]
     offset += 4
-    result["max_packet"] = struct.unpack("<I", data[offset:offset+4])[0]
+    result["max_packet"] = struct.unpack("<I", data[offset : offset + 4])[0]
     offset += 4
     result["charset"] = data[offset]
     offset += 1
     offset += 23
 
     null_pos = data.find(b"\x00", offset)
-    result["username"] = data[offset:null_pos].decode("utf-8", errors="replace") if null_pos >= offset else ""
+    result["username"] = (
+        data[offset:null_pos].decode("utf-8", errors="replace")
+        if null_pos >= offset
+        else ""
+    )
     offset = null_pos + 1 if null_pos >= offset else len(data)
 
     client_caps = result["capabilities"]
     if client_caps & CLIENT_PLUGIN_AUTH_LENENC_CLIENT_DATA:
         length, n = read_lenenc_int(data, offset)
-        result["auth_response"] = data[offset+n:offset+n+length]
+        result["auth_response"] = data[offset + n : offset + n + length]
         offset += n + length
     elif client_caps & CLIENT_SECURE_CONNECTION:
         auth_len = data[offset]
         offset += 1
-        result["auth_response"] = data[offset:offset+auth_len]
+        result["auth_response"] = data[offset : offset + auth_len]
         offset += auth_len
     else:
         np = data.find(b"\x00", offset)
@@ -355,7 +402,9 @@ def parse_handshake_response(data):
             for _ in range(kv_count):
                 key, offset = read_lenenc_str(data, offset)
                 value, offset = read_lenenc_str(data, offset)
-                result["attrs"][key.decode("utf-8", errors="replace")] = value.decode("utf-8", errors="replace")
+                result["attrs"][key.decode("utf-8", errors="replace")] = value.decode(
+                    "utf-8", errors="replace"
+                )
         except Exception:
             pass
 
@@ -363,7 +412,9 @@ def parse_handshake_response(data):
 
 
 class QueryRouter:
-    def __init__(self, username="root", database="information_schema", hostname="192.168.1.1"):
+    def __init__(
+        self, username="root", database="information_schema", hostname="192.168.1.1"
+    ):
         self.username = username
         self.database = database or "information_schema"
         self.hostname = hostname
@@ -509,7 +560,10 @@ class QueryRouter:
             ("Handler_update", str(random.randint(10000, 5000000))),
             ("Handler_write", str(random.randint(10000, 5000000))),
             ("Innodb_buffer_pool_pages_data", str(random.randint(5000, 50000))),
-            ("Innodb_buffer_pool_bytes_data", str(random.randint(100000000, 5000000000))),
+            (
+                "Innodb_buffer_pool_bytes_data",
+                str(random.randint(100000000, 5000000000)),
+            ),
             ("Innodb_buffer_pool_pages_dirty", str(random.randint(0, 500))),
             ("Innodb_buffer_pool_bytes_dirty", str(random.randint(0, 10000000))),
             ("Innodb_buffer_pool_pages_flushed", str(random.randint(10000, 500000))),
@@ -519,10 +573,16 @@ class QueryRouter:
             ("Innodb_buffer_pool_read_ahead", str(random.randint(100, 5000))),
             ("Innodb_buffer_pool_read_ahead_evicted", str(random.randint(0, 1000))),
             ("Innodb_buffer_pool_read_ahead_rnd", str(random.randint(0, 100))),
-            ("Innodb_buffer_pool_read_requests", str(random.randint(1000000, 500000000))),
+            (
+                "Innodb_buffer_pool_read_requests",
+                str(random.randint(1000000, 500000000)),
+            ),
             ("Innodb_buffer_pool_reads", str(random.randint(100, 50000))),
             ("Innodb_buffer_pool_wait_free", str(random.randint(0, 100))),
-            ("Innodb_buffer_pool_write_requests", str(random.randint(100000, 10000000))),
+            (
+                "Innodb_buffer_pool_write_requests",
+                str(random.randint(100000, 10000000)),
+            ),
             ("Innodb_data_fsyncs", str(random.randint(1000, 100000))),
             ("Innodb_data_read", str(random.randint(100000000, 50000000000))),
             ("Innodb_data_reads", str(random.randint(10000, 500000))),
@@ -617,21 +677,37 @@ class QueryRouter:
 
     def _build_mysql_user_row(self):
         return {
-            "Host": "localhost", "User": "root",
-            "Select_priv": "Y", "Insert_priv": "Y", "Update_priv": "Y",
-            "Delete_priv": "Y", "Create_priv": "Y",
-            "Drop_priv": "Y", "Reload_priv": "Y",
-            "Shutdown_priv": "Y", "Process_priv": "Y",
-            "File_priv": "Y", "Grant_priv": "Y",
-            "References_priv": "Y", "Index_priv": "Y",
-            "Alter_priv": "Y", "Show_db_priv": "Y",
-            "Super_priv": "Y", "Create_tmp_table_priv": "Y",
-            "Lock_tables_priv": "Y", "Execute_priv": "Y",
-            "Repl_slave_priv": "Y", "Repl_client_priv": "Y",
-            "Create_view_priv": "Y", "Show_view_priv": "Y",
-            "Create_routine_priv": "Y", "Alter_routine_priv": "Y",
-            "Create_user_priv": "Y", "Event_priv": "Y",
-            "Trigger_priv": "Y", "Create_tablespace_priv": "Y",
+            "Host": "localhost",
+            "User": "root",
+            "Select_priv": "Y",
+            "Insert_priv": "Y",
+            "Update_priv": "Y",
+            "Delete_priv": "Y",
+            "Create_priv": "Y",
+            "Drop_priv": "Y",
+            "Reload_priv": "Y",
+            "Shutdown_priv": "Y",
+            "Process_priv": "Y",
+            "File_priv": "Y",
+            "Grant_priv": "Y",
+            "References_priv": "Y",
+            "Index_priv": "Y",
+            "Alter_priv": "Y",
+            "Show_db_priv": "Y",
+            "Super_priv": "Y",
+            "Create_tmp_table_priv": "Y",
+            "Lock_tables_priv": "Y",
+            "Execute_priv": "Y",
+            "Repl_slave_priv": "Y",
+            "Repl_client_priv": "Y",
+            "Create_view_priv": "Y",
+            "Show_view_priv": "Y",
+            "Create_routine_priv": "Y",
+            "Alter_routine_priv": "Y",
+            "Create_user_priv": "Y",
+            "Event_priv": "Y",
+            "Trigger_priv": "Y",
+            "Create_tablespace_priv": "Y",
             "plugin": "mysql_native_password",
             "authentication_string": "*6C8989366EAF75BB670AD8EA7A7FC1176A95CEF4",
             "password_expired": "N",
@@ -653,24 +729,40 @@ class QueryRouter:
                 table_rows = random.randint(0, 500000)
                 avg_row_len = random.randint(20, 8000)
                 data_len = table_rows * avg_row_len
-                create_time = datetime(2024, random.randint(1, 6), random.randint(1, 28),
-                                       random.randint(0, 23), random.randint(0, 59))
-                update_time = create_time if random.random() > 0.5 else None
-                tables.append({
-                    "TABLE_CATALOG": "def", "TABLE_SCHEMA": db, "TABLE_NAME": tbl,
-                    "TABLE_TYPE": "BASE TABLE", "ENGINE": engine, "VERSION": 10,
-                    "ROW_FORMAT": row_format, "TABLE_ROWS": table_rows,
-                    "AVG_ROW_LENGTH": avg_row_len, "DATA_LENGTH": data_len,
-                    "MAX_DATA_LENGTH": 0 if engine == "InnoDB" else 281474976710656,
-                    "INDEX_LENGTH": random.randint(0, data_len),
-                    "DATA_FREE": random.randint(0, 10000000),
-                    "AUTO_INCREMENT": random.randint(1, 100000) if table_rows > 0 else None,
-                    "CREATE_TIME": create_time,
-                    "UPDATE_TIME": create_time if random.random() > 0.3 else None,
-                    "CHECK_TIME": None,
-                    "TABLE_COLLATION": "utf8mb4_general_ci",
-                    "CHECKSUM": None, "CREATE_OPTIONS": "", "TABLE_COMMENT": "",
-                })
+                create_time = datetime(
+                    2024,
+                    random.randint(1, 6),
+                    random.randint(1, 28),
+                    random.randint(0, 23),
+                    random.randint(0, 59),
+                )
+                tables.append(
+                    {
+                        "TABLE_CATALOG": "def",
+                        "TABLE_SCHEMA": db,
+                        "TABLE_NAME": tbl,
+                        "TABLE_TYPE": "BASE TABLE",
+                        "ENGINE": engine,
+                        "VERSION": 10,
+                        "ROW_FORMAT": row_format,
+                        "TABLE_ROWS": table_rows,
+                        "AVG_ROW_LENGTH": avg_row_len,
+                        "DATA_LENGTH": data_len,
+                        "MAX_DATA_LENGTH": 0 if engine == "InnoDB" else 281474976710656,
+                        "INDEX_LENGTH": random.randint(0, data_len),
+                        "DATA_FREE": random.randint(0, 10000000),
+                        "AUTO_INCREMENT": random.randint(1, 100000)
+                        if table_rows > 0
+                        else None,
+                        "CREATE_TIME": create_time,
+                        "UPDATE_TIME": create_time if random.random() > 0.3 else None,
+                        "CHECK_TIME": None,
+                        "TABLE_COLLATION": "utf8mb4_general_ci",
+                        "CHECKSUM": None,
+                        "CREATE_OPTIONS": "",
+                        "TABLE_COMMENT": "",
+                    }
+                )
         return tables
 
     @staticmethod
@@ -688,18 +780,38 @@ class QueryRouter:
     def route(self, raw_query):
         nq = self.normalize_query(raw_query)
         if not nq:
-            return {"type": "error", "code": ER_EMPTY_QUERY, "sql_state": "42000", "message": "Query was empty"}
+            return {
+                "type": "error",
+                "code": ER_EMPTY_QUERY,
+                "sql_state": "42000",
+                "message": "Query was empty",
+            }
         return self._match(nq, raw_query)
 
     def _match(self, nq, raw_query=""):
         if not nq:
-            return {"type": "error", "code": ER_EMPTY_QUERY, "sql_state": "42000", "message": "Query was empty"}
+            return {
+                "type": "error",
+                "code": ER_EMPTY_QUERY,
+                "sql_state": "42000",
+                "message": "Query was empty",
+            }
         if re.match(r"^select\s+@@version_comment\b", nq):
-            return self._col_result(["@@version_comment"], [["MySQL Community Server (GPL)"]], COLLATION_UTF8_GENERAL_CI)
+            return self._col_result(
+                ["@@version_comment"],
+                [["MySQL Community Server (GPL)"]],
+                COLLATION_UTF8_GENERAL_CI,
+            )
         if re.match(r"^select\s+version\s*\(\s*\)", nq):
-            return self._col_result(["VERSION()"], [["5.7.38-log"]], COLLATION_UTF8_GENERAL_CI)
+            return self._col_result(
+                ["VERSION()"], [["5.7.38-log"]], COLLATION_UTF8_GENERAL_CI
+            )
         if re.match(r"^select\s+database\s*\(\s*\)", nq):
-            db = self.database if self.database not in ("", None) else "information_schema"
+            db = (
+                self.database
+                if self.database not in ("", None)
+                else "information_schema"
+            )
             return self._col_result(["DATABASE()"], [[db]])
         if re.match(r"^select\s+user\s*\(\s*\)", nq):
             return self._col_result(["USER()"], [[f"{self.username}@{self.hostname}"]])
@@ -714,7 +826,9 @@ class QueryRouter:
         if re.match(r"^select\s+1\s*$", nq):
             return self._col_result(["1"], [["1"]], COLLATION_BINARY, FIELD_TYPE_LONG)
         if re.match(r"^select\s+now\s*\(\s*\)", nq):
-            return self._col_result(["NOW()"], [[datetime.now().strftime("%Y-%m-%d %H:%M:%S")]])
+            return self._col_result(
+                ["NOW()"], [[datetime.now().strftime("%Y-%m-%d %H:%M:%S")]]
+            )
         if re.match(r"^select\s+@@lc_time_names\b", nq):
             return self._col_result(["@@lc_time_names"], [["en_US"]])
         if re.match(r"^select\s+collation\s*\(", nq):
@@ -729,7 +843,9 @@ class QueryRouter:
             else:
                 rows = [[f"table_{i}"] for i in range(1, random.randint(5, 15))]
             return self._col_result([f"Tables_in_{db_name}"], rows)
-        if re.match(r"^show\s+columns?\s+from", nq) or re.match(r"^(describe|desc)\b", nq):
+        if re.match(r"^show\s+columns?\s+from", nq) or re.match(
+            r"^(describe|desc)\b", nq
+        ):
             return self._show_columns_response(nq)
         if re.match(r"^show\s+variables\s+like", nq):
             return self._show_variables_like(nq)
@@ -766,46 +882,161 @@ class QueryRouter:
         if re.match(r"^show\s+create\s+database", nq):
             m = re.search(r"(?:if\s+not\s+exists\s+)?(\S+)$", nq)
             db = m.group(1).strip("`'\"") if m else self.database
-            return self._col_result(["Database", "Create Database"], [[db, f"CREATE DATABASE `{db}` /*!40100 DEFAULT CHARACTER SET utf8mb4 */"]])
+            return self._col_result(
+                ["Database", "Create Database"],
+                [
+                    [
+                        db,
+                        f"CREATE DATABASE `{db}` /*!40100 DEFAULT CHARACTER SET utf8mb4 */",
+                    ]
+                ],
+            )
         if re.match(r"^show\s+(master|binary)\s+logs?", nq):
-            return self._col_result(["Log_name", "File_size"], [
-                ["mysql-bin.000001", str(random.randint(1000, 1000000))],
-                ["mysql-bin.000002", str(random.randint(1000, 1000000))],
-                ["mysql-bin.000003", str(random.randint(1000, 1000000))],
-            ])
+            return self._col_result(
+                ["Log_name", "File_size"],
+                [
+                    ["mysql-bin.000001", str(random.randint(1000, 1000000))],
+                    ["mysql-bin.000002", str(random.randint(1000, 1000000))],
+                    ["mysql-bin.000003", str(random.randint(1000, 1000000))],
+                ],
+            )
         if re.match(r"^show\s+master\s+status", nq):
-            return self._col_result(["File", "Position", "Binlog_Do_DB", "Binlog_Ignore_DB", "Executed_Gtid_Set"], [["mysql-bin.000003", "154", "", "", ""]])
+            return self._col_result(
+                [
+                    "File",
+                    "Position",
+                    "Binlog_Do_DB",
+                    "Binlog_Ignore_DB",
+                    "Executed_Gtid_Set",
+                ],
+                [["mysql-bin.000003", "154", "", "", ""]],
+            )
         if re.match(r"^show\s+slave\s+hosts", nq):
-            return self._col_result(["Server_id", "Host", "Port", "Master_id"], [["2", "replica-01.local", "3306", "1"]])
+            return self._col_result(
+                ["Server_id", "Host", "Port", "Master_id"],
+                [["2", "replica-01.local", "3306", "1"]],
+            )
         if re.match(r"^show\s+slave\s+status", nq):
             return self._show_slave_status()
         if re.match(r"^show\s+warnings", nq) or re.match(r"^show\s+errors", nq):
             return self._col_result(["Level", "Code", "Message"], [])
         if re.match(r"^check\s+table", nq):
-            return {"type": "ok", "affected_rows": 0, "last_insert_id": 0, "warnings": 0, "info": "Table is already up to date"}
-        if re.match(r"^optimize\s+table", nq) or re.match(r"^analyze\s+table", nq) or re.match(r"^repair\s+table", nq):
-            return {"type": "ok", "affected_rows": 0, "last_insert_id": 0, "warnings": 0, "info": "OK"}
-        if re.match(r"^flush", nq) or re.match(r"^set\s+", nq) or re.match(r"^kill\s+", nq) or re.match(r"^use\s+", nq):
-            return {"type": "ok", "affected_rows": 0, "last_insert_id": 0, "warnings": 0}
-        if re.match(r"^(begin|start\s+transaction)", nq) or re.match(r"^commit", nq) or re.match(r"^rollback", nq) or re.match(r"^savepoint", nq):
-            return {"type": "ok", "affected_rows": 0, "last_insert_id": 0, "warnings": 0}
+            return {
+                "type": "ok",
+                "affected_rows": 0,
+                "last_insert_id": 0,
+                "warnings": 0,
+                "info": "Table is already up to date",
+            }
+        if (
+            re.match(r"^optimize\s+table", nq)
+            or re.match(r"^analyze\s+table", nq)
+            or re.match(r"^repair\s+table", nq)
+        ):
+            return {
+                "type": "ok",
+                "affected_rows": 0,
+                "last_insert_id": 0,
+                "warnings": 0,
+                "info": "OK",
+            }
+        if (
+            re.match(r"^flush", nq)
+            or re.match(r"^set\s+", nq)
+            or re.match(r"^kill\s+", nq)
+            or re.match(r"^use\s+", nq)
+        ):
+            return {
+                "type": "ok",
+                "affected_rows": 0,
+                "last_insert_id": 0,
+                "warnings": 0,
+            }
+        if (
+            re.match(r"^(begin|start\s+transaction)", nq)
+            or re.match(r"^commit", nq)
+            or re.match(r"^rollback", nq)
+            or re.match(r"^savepoint", nq)
+        ):
+            return {
+                "type": "ok",
+                "affected_rows": 0,
+                "last_insert_id": 0,
+                "warnings": 0,
+            }
         if re.search(r"union\s+select", nq):
             return self._col_result(["id", "data"], [["1", "test"]])
-        if re.match(r"^(insert|update|delete|replace|create|alter|drop|truncate|rename)\s+", nq):
-            return {"type": "ok", "affected_rows": random.randint(0, 1), "last_insert_id": random.randint(0, 100), "warnings": 0}
-        if re.match(r"^(grant|revoke|load|do|handler)\s+", nq) or re.match(r"^(install|uninstall)\s+plugin", nq) or re.match(r"^reset\s+", nq) or re.match(r"^purge", nq):
-            return {"type": "ok", "affected_rows": 0, "last_insert_id": 0, "warnings": 0}
+        if re.match(
+            r"^(insert|update|delete|replace|create|alter|drop|truncate|rename)\s+", nq
+        ):
+            return {
+                "type": "ok",
+                "affected_rows": random.randint(0, 1),
+                "last_insert_id": random.randint(0, 100),
+                "warnings": 0,
+            }
+        if (
+            re.match(r"^(grant|revoke|load|do|handler)\s+", nq)
+            or re.match(r"^(install|uninstall)\s+plugin", nq)
+            or re.match(r"^reset\s+", nq)
+            or re.match(r"^purge", nq)
+        ):
+            return {
+                "type": "ok",
+                "affected_rows": 0,
+                "last_insert_id": 0,
+                "warnings": 0,
+            }
         if re.match(r"^select\s+count\s*\(\s*\*\s*\)\s+from", nq):
-            return self._col_result(["count(*)"], [[str(random.randint(100, 500000))]], COLLATION_BINARY, FIELD_TYPE_LONGLONG)
+            return self._col_result(
+                ["count(*)"],
+                [[str(random.randint(100, 500000))]],
+                COLLATION_BINARY,
+                FIELD_TYPE_LONGLONG,
+            )
         if re.search(r"into\s+(outfile|dumpfile)\s+", nq):
-            return {"type": "ok", "affected_rows": 0, "last_insert_id": 0, "warnings": 0}
-        return {"type": "error", "code": ER_PARSE_ERROR, "sql_state": "42000", "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '...' at line 1"}
+            return {
+                "type": "ok",
+                "affected_rows": 0,
+                "last_insert_id": 0,
+                "warnings": 0,
+            }
+        return {
+            "type": "error",
+            "code": ER_PARSE_ERROR,
+            "sql_state": "42000",
+            "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '...' at line 1",
+        }
 
-    def _col_result(self, columns, rows, charset=COLLATION_UTF8MB4_GENERAL_CI, field_type=FIELD_TYPE_VAR_STRING):
+    def _col_result(
+        self,
+        columns,
+        rows,
+        charset=COLLATION_UTF8MB4_GENERAL_CI,
+        field_type=FIELD_TYPE_VAR_STRING,
+    ):
         col_defs = []
         for i, col in enumerate(columns):
-            col_defs.append(build_column_def("def", "", "", "", col, col, charset, max(255, len(col) * 4), field_type, NOT_NULL_FLAG if i == 0 else 0))
-        return {"type": "resultset", "columns": columns, "column_defs": col_defs, "rows": rows}
+            col_defs.append(
+                build_column_def(
+                    "def",
+                    "",
+                    "",
+                    "",
+                    col,
+                    col,
+                    charset,
+                    max(255, len(col) * 4),
+                    field_type,
+                    NOT_NULL_FLAG if i == 0 else 0,
+                )
+            )
+        return {
+            "type": "resultset",
+            "columns": columns,
+            "column_defs": col_defs,
+            "rows": rows,
+        }
 
     def _show_columns_response(self, nq):
         cols = ["Field", "Type", "Null", "Key", "Default", "Extra"]
@@ -852,7 +1083,14 @@ class QueryRouter:
             ]
         elif tbl in ("wp_options", "options"):
             rows = [
-                ["option_id", "bigint(20) unsigned", "NO", "PRI", None, "auto_increment"],
+                [
+                    "option_id",
+                    "bigint(20) unsigned",
+                    "NO",
+                    "PRI",
+                    None,
+                    "auto_increment",
+                ],
                 ["option_name", "varchar(191)", "NO", "UNI", None, ""],
                 ["option_value", "longtext", "NO", "", None, ""],
                 ["autoload", "varchar(20)", "NO", "", "yes", ""],
@@ -880,18 +1118,28 @@ class QueryRouter:
             ("version_compile_machine", "x86_64"),
             ("version_compile_os", "Linux"),
         ]
-        pat_re = re.compile(re.escape(pattern).replace("%", ".*").replace("_", "."), re.IGNORECASE)
+        pat_re = re.compile(
+            re.escape(pattern).replace("%", ".*").replace("_", "."), re.IGNORECASE
+        )
         matched = [(v[0], v[1]) for v in version_vars if pat_re.search(v[0])]
-        return self._col_result(["Variable_name", "Value"], matched, COLLATION_UTF8_GENERAL_CI)
+        return self._col_result(
+            ["Variable_name", "Value"], matched, COLLATION_UTF8_GENERAL_CI
+        )
 
     def _show_all_variables(self):
         vars_ = [
-            ("auto_increment_increment", "1"), ("auto_increment_offset", "1"),
-            ("autocommit", "ON"), ("automatic_sp_privileges", "ON"),
-            ("back_log", "80"), ("basedir", "/usr"),
-            ("big_tables", "OFF"), ("bind_address", "*"),
-            ("binlog_cache_size", "32768"), ("binlog_checksum", "CRC32"),
-            ("binlog_format", "ROW"), ("binlog_row_image", "FULL"),
+            ("auto_increment_increment", "1"),
+            ("auto_increment_offset", "1"),
+            ("autocommit", "ON"),
+            ("automatic_sp_privileges", "ON"),
+            ("back_log", "80"),
+            ("basedir", "/usr"),
+            ("big_tables", "OFF"),
+            ("bind_address", "*"),
+            ("binlog_cache_size", "32768"),
+            ("binlog_checksum", "CRC32"),
+            ("binlog_format", "ROW"),
+            ("binlog_row_image", "FULL"),
             ("block_encryption_mode", "aes-128-ecb"),
             ("bulk_insert_buffer_size", "8388608"),
             ("character_set_client", "utf8mb4"),
@@ -923,20 +1171,26 @@ class QueryRouter:
             ("event_scheduler", "ON"),
             ("expire_logs_days", "7"),
             ("explicit_defaults_for_timestamp", "ON"),
-            ("flush", "OFF"), ("flush_time", "0"),
+            ("flush", "OFF"),
+            ("flush_time", "0"),
             ("foreign_key_checks", "ON"),
             ("general_log", "OFF"),
             ("general_log_file", "/var/lib/mysql/db-server-01.log"),
             ("group_concat_max_len", "1024"),
             ("gtid_mode", "OFF"),
-            ("have_compress", "YES"), ("have_crypt", "YES"),
-            ("have_dynamic_loading", "YES"), ("have_geometry", "YES"),
-            ("have_openssl", "YES"), ("have_profiling", "YES"),
-            ("have_query_cache", "YES"), ("have_rtree_keys", "YES"),
+            ("have_compress", "YES"),
+            ("have_crypt", "YES"),
+            ("have_dynamic_loading", "YES"),
+            ("have_geometry", "YES"),
+            ("have_openssl", "YES"),
+            ("have_profiling", "YES"),
+            ("have_query_cache", "YES"),
+            ("have_rtree_keys", "YES"),
             ("have_ssl", "DISABLED"),
             ("host_cache_size", "279"),
             ("hostname", SERVER_HOSTNAME),
-            ("init_connect", ""), ("init_file", ""),
+            ("init_connect", ""),
+            ("init_file", ""),
             ("innodb_adaptive_flushing", "ON"),
             ("innodb_adaptive_hash_index", "ON"),
             ("innodb_autoinc_lock_mode", "2"),
@@ -1061,14 +1315,16 @@ class QueryRouter:
             ("open_files_limit", "5000"),
             ("optimizer_prune_level", "1"),
             ("optimizer_search_depth", "62"),
-            ("optimizer_switch",
-             "index_merge=on,index_merge_union=on,index_merge_sort_union=on,"
-             "index_merge_intersection=on,engine_condition_pushdown=on,"
-             "index_condition_pushdown=on,mrr=on,mrr_cost_based=on,"
-             "block_nested_loop=on,batched_key_access=off,materialization=on,"
-             "semijoin=on,loosescan=on,firstmatch=on,duplicateweedout=on,"
-             "subquery_materialization_cost_based=on,use_index_extensions=on,"
-             "condition_fanout_filter=on,derived_merge=on"),
+            (
+                "optimizer_switch",
+                "index_merge=on,index_merge_union=on,index_merge_sort_union=on,"
+                "index_merge_intersection=on,engine_condition_pushdown=on,"
+                "index_condition_pushdown=on,mrr=on,mrr_cost_based=on,"
+                "block_nested_loop=on,batched_key_access=off,materialization=on,"
+                "semijoin=on,loosescan=on,firstmatch=on,duplicateweedout=on,"
+                "subquery_materialization_cost_based=on,use_index_extensions=on,"
+                "condition_fanout_filter=on,derived_merge=on",
+            ),
             ("performance_schema", "ON"),
             ("pid_file", "/var/run/mysqld/mysqld.pid"),
             ("plugin_dir", "/usr/lib/mysql/plugin/"),
@@ -1121,14 +1377,20 @@ class QueryRouter:
             ("sort_buffer_size", "262144"),
             ("sql_auto_is_null", "OFF"),
             ("sql_big_selects", "ON"),
-            ("sql_mode", "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION"),
+            (
+                "sql_mode",
+                "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION",
+            ),
             ("sql_notes", "ON"),
             ("sql_quote_show_create", "ON"),
             ("sql_safe_updates", "OFF"),
             ("sql_select_limit", "18446744073709551615"),
-            ("ssl_ca", ""), ("ssl_capath", ""),
-            ("ssl_cert", ""), ("ssl_cipher", ""),
-            ("ssl_crl", ""), ("ssl_crlpath", ""),
+            ("ssl_ca", ""),
+            ("ssl_capath", ""),
+            ("ssl_cert", ""),
+            ("ssl_cipher", ""),
+            ("ssl_crl", ""),
+            ("ssl_crlpath", ""),
             ("ssl_key", ""),
             ("storage_engine", "InnoDB"),
             ("stored_program_cache", "256"),
@@ -1162,15 +1424,23 @@ class QueryRouter:
             ("wait_timeout", "28800"),
             ("warning_count", "0"),
         ]
-        return self._col_result(["Variable_name", "Value"], vars_, COLLATION_UTF8_GENERAL_CI)
+        return self._col_result(
+            ["Variable_name", "Value"], vars_, COLLATION_UTF8_GENERAL_CI
+        )
 
     def _status_like(self, pattern):
-        pat_re = re.compile(re.escape(pattern).replace("%", ".*").replace("_", "."), re.IGNORECASE)
+        pat_re = re.compile(
+            re.escape(pattern).replace("%", ".*").replace("_", "."), re.IGNORECASE
+        )
         matched = [(n, v) for n, v in self._status_vars if pat_re.search(n)]
-        return self._col_result(["Variable_name", "Value"], matched, COLLATION_UTF8_GENERAL_CI)
+        return self._col_result(
+            ["Variable_name", "Value"], matched, COLLATION_UTF8_GENERAL_CI
+        )
 
     def _all_status(self):
-        return self._col_result(["Variable_name", "Value"], self._status_vars, COLLATION_UTF8_GENERAL_CI)
+        return self._col_result(
+            ["Variable_name", "Value"], self._status_vars, COLLATION_UTF8_GENERAL_CI
+        )
 
     def _mysql_user_result(self):
         row = self._mysql_user_row
@@ -1187,7 +1457,29 @@ class QueryRouter:
         return self._col_result(cols, [vals])
 
     def _info_schema_result(self):
-        cols = ["TABLE_CATALOG", "TABLE_SCHEMA", "TABLE_NAME", "TABLE_TYPE", "ENGINE", "VERSION", "ROW_FORMAT", "TABLE_ROWS", "AVG_ROW_LENGTH", "DATA_LENGTH", "MAX_DATA_LENGTH", "INDEX_LENGTH", "DATA_FREE", "AUTO_INCREMENT", "CREATE_TIME", "UPDATE_TIME", "CHECK_TIME", "TABLE_COLLATION", "CHECKSUM", "CREATE_OPTIONS", "TABLE_COMMENT"]
+        cols = [
+            "TABLE_CATALOG",
+            "TABLE_SCHEMA",
+            "TABLE_NAME",
+            "TABLE_TYPE",
+            "ENGINE",
+            "VERSION",
+            "ROW_FORMAT",
+            "TABLE_ROWS",
+            "AVG_ROW_LENGTH",
+            "DATA_LENGTH",
+            "MAX_DATA_LENGTH",
+            "INDEX_LENGTH",
+            "DATA_FREE",
+            "AUTO_INCREMENT",
+            "CREATE_TIME",
+            "UPDATE_TIME",
+            "CHECK_TIME",
+            "TABLE_COLLATION",
+            "CHECKSUM",
+            "CREATE_OPTIONS",
+            "TABLE_COMMENT",
+        ]
         rows = []
         for t in self._info_schema_tables:
             row = []
@@ -1203,39 +1495,103 @@ class QueryRouter:
         return self._col_result(cols, rows)
 
     def _show_engine(self):
-        return self._col_result(["Engine", "Support", "Comment", "Transactions", "XA", "Savepoints"], [
-            ["InnoDB", "YES", "Supports transactions, row-level locking, and foreign keys", "YES", "YES", "YES"],
-            ["MyISAM", "YES", "MyISAM storage engine", "NO", "NO", "NO"],
-            ["MEMORY", "YES", "Hash based, stored in memory, useful for temporary tables", "NO", "NO", "NO"],
-            ["CSV", "YES", "CSV storage engine", "NO", "NO", "NO"],
-            ["ARCHIVE", "YES", "Archive storage engine", "NO", "NO", "NO"],
-            ["PERFORMANCE_SCHEMA", "YES", "Performance Schema", "NO", "NO", "NO"],
-            ["BLACKHOLE", "YES", "/dev/null storage engine (anything you write to it disappears)", "NO", "NO", "NO"],
-            ["MRG_MYISAM", "YES", "Collection of identical MyISAM tables", "NO", "NO", "NO"],
-        ])
+        return self._col_result(
+            ["Engine", "Support", "Comment", "Transactions", "XA", "Savepoints"],
+            [
+                [
+                    "InnoDB",
+                    "YES",
+                    "Supports transactions, row-level locking, and foreign keys",
+                    "YES",
+                    "YES",
+                    "YES",
+                ],
+                ["MyISAM", "YES", "MyISAM storage engine", "NO", "NO", "NO"],
+                [
+                    "MEMORY",
+                    "YES",
+                    "Hash based, stored in memory, useful for temporary tables",
+                    "NO",
+                    "NO",
+                    "NO",
+                ],
+                ["CSV", "YES", "CSV storage engine", "NO", "NO", "NO"],
+                ["ARCHIVE", "YES", "Archive storage engine", "NO", "NO", "NO"],
+                ["PERFORMANCE_SCHEMA", "YES", "Performance Schema", "NO", "NO", "NO"],
+                [
+                    "BLACKHOLE",
+                    "YES",
+                    "/dev/null storage engine (anything you write to it disappears)",
+                    "NO",
+                    "NO",
+                    "NO",
+                ],
+                [
+                    "MRG_MYISAM",
+                    "YES",
+                    "Collection of identical MyISAM tables",
+                    "NO",
+                    "NO",
+                    "NO",
+                ],
+            ],
+        )
 
     def _show_processlist(self):
         users = ["root", "root", "wordpress", "phpmyadmin", "root", "system user"]
         hosts = ["localhost", "192.168.1.100:54321", "10.0.0.50:3306", "localhost"]
-        states = ["executing", "Sending data", "Creating sort index", "Sleep", "updating", "Sorting result", "Creating tmp table", ""]
+        states = [
+            "executing",
+            "Sending data",
+            "Creating sort index",
+            "Sleep",
+            "updating",
+            "Sorting result",
+            "Creating tmp table",
+            "",
+        ]
         commands = ["Query", "Sleep", "Query", "Query", "Sleep", "Binlog Dump"]
-        infos = ["SELECT * FROM wp_posts LIMIT 10", "INSERT INTO wp_options SET option_name='...'", "SELECT * FROM information_schema.TABLES", "SHOW PROCESSLIST", None, "", "SELECT COUNT(*) FROM wp_users"]
+        infos = [
+            "SELECT * FROM wp_posts LIMIT 10",
+            "INSERT INTO wp_options SET option_name='...'",
+            "SELECT * FROM information_schema.TABLES",
+            "SHOW PROCESSLIST",
+            None,
+            "",
+            "SELECT COUNT(*) FROM wp_users",
+        ]
         rows = []
         for i in range(random.randint(5, 20)):
-            rows.append([
-                str(random.randint(1, 500)), random.choice(users), random.choice(hosts),
-                random.choice(FAKE_DATABASES + [None]), random.choice(commands),
-                str(random.randint(0, 100)), str(random.randint(0, 50)),
-                random.choice(states), random.choice(infos),
-            ])
-        return self._col_result(["Id", "User", "Host", "db", "Command", "Time", "State", "Info"], rows)
+            rows.append(
+                [
+                    str(random.randint(1, 500)),
+                    random.choice(users),
+                    random.choice(hosts),
+                    random.choice(FAKE_DATABASES + [None]),
+                    random.choice(commands),
+                    str(random.randint(0, 100)),
+                    str(random.randint(0, 50)),
+                    random.choice(states),
+                    random.choice(infos),
+                ]
+            )
+        return self._col_result(
+            ["Id", "User", "Host", "db", "Command", "Time", "State", "Info"], rows
+        )
 
     def _show_grants(self):
-        return self._col_result(["Grants for {self.username}@%"], [
-            [f"GRANT ALL PRIVILEGES ON *.* TO '{self.username}'@'%' IDENTIFIED BY PASSWORD <secret>  WITH GRANT OPTION"],
-            [f"GRANT SELECT, INSERT, UPDATE, DELETE ON `wordpress`.* TO 'wp_user'@'localhost'"],
-            [f"GRANT ALL PRIVILEGES ON `phpmyadmin`.* TO 'pma'@'localhost'"],
-        ])
+        return self._col_result(
+            ["Grants for {self.username}@%"],
+            [
+                [
+                    f"GRANT ALL PRIVILEGES ON *.* TO '{self.username}'@'%' IDENTIFIED BY PASSWORD <secret>  WITH GRANT OPTION"
+                ],
+                [
+                    "GRANT SELECT, INSERT, UPDATE, DELETE ON `wordpress`.* TO 'wp_user'@'localhost'"
+                ],
+                ["GRANT ALL PRIVILEGES ON `phpmyadmin`.* TO 'pma'@'localhost'"],
+            ],
+        )
 
     def _show_create_table(self, tbl):
         ddl = f"CREATE TABLE `{tbl}` (\n  `id` int(11) NOT NULL AUTO_INCREMENT,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
@@ -1248,64 +1604,321 @@ class QueryRouter:
         return self._col_result(["Table", "Create Table"], [[tbl, ddl]])
 
     def _show_index(self):
-        return self._col_result(["Table", "Non_unique", "Key_name", "Seq_in_index", "Column_name", "Collation", "Cardinality", "Sub_part", "Packed", "Null", "Index_type", "Comment", "Index_comment"], [
-            ["wp_users", "0", "PRIMARY", "0", "ID", "A", "5000", None, None, "", "BTREE", "", ""],
-            ["wp_users", "1", "user_login_key", "0", "user_login", "A", "5000", None, None, "", "BTREE", "", ""],
-            ["wp_users", "1", "user_nicename", "0", "user_nicename", "A", "5000", None, None, "", "BTREE", "", ""],
-            ["wp_users", "1", "user_email", "0", "user_email", "A", "5000", None, None, "YES", "BTREE", "", ""],
-        ])
+        return self._col_result(
+            [
+                "Table",
+                "Non_unique",
+                "Key_name",
+                "Seq_in_index",
+                "Column_name",
+                "Collation",
+                "Cardinality",
+                "Sub_part",
+                "Packed",
+                "Null",
+                "Index_type",
+                "Comment",
+                "Index_comment",
+            ],
+            [
+                [
+                    "wp_users",
+                    "0",
+                    "PRIMARY",
+                    "0",
+                    "ID",
+                    "A",
+                    "5000",
+                    None,
+                    None,
+                    "",
+                    "BTREE",
+                    "",
+                    "",
+                ],
+                [
+                    "wp_users",
+                    "1",
+                    "user_login_key",
+                    "0",
+                    "user_login",
+                    "A",
+                    "5000",
+                    None,
+                    None,
+                    "",
+                    "BTREE",
+                    "",
+                    "",
+                ],
+                [
+                    "wp_users",
+                    "1",
+                    "user_nicename",
+                    "0",
+                    "user_nicename",
+                    "A",
+                    "5000",
+                    None,
+                    None,
+                    "",
+                    "BTREE",
+                    "",
+                    "",
+                ],
+                [
+                    "wp_users",
+                    "1",
+                    "user_email",
+                    "0",
+                    "user_email",
+                    "A",
+                    "5000",
+                    None,
+                    None,
+                    "YES",
+                    "BTREE",
+                    "",
+                    "",
+                ],
+            ],
+        )
 
     def _show_table_status(self):
         rows = []
-        tbl_list = WP_TABLES if self.database == "wordpress" else [f"table_{i}" for i in range(1, 6)]
+        tbl_list = (
+            WP_TABLES
+            if self.database == "wordpress"
+            else [f"table_{i}" for i in range(1, 6)]
+        )
         for tbl in tbl_list:
-            rows.append([tbl, "InnoDB", "10", "Dynamic", str(random.randint(0, 500000)), str(random.randint(20, 8000)), str(random.randint(0, 50000000)), "0", str(random.randint(0, 10000000)), str(random.randint(0, 1048576)), str(random.randint(1, 10000)), datetime.now().strftime("%Y-%m-%d %H:%M:%S"), datetime.now().strftime("%Y-%m-%d %H:%M:%S"), None, "utf8mb4_general_ci", None, "", ""])
-        return self._col_result(["Name", "Engine", "Version", "Row_format", "Rows", "Avg_row_length", "Data_length", "Max_data_length", "Index_length", "Data_free", "Auto_increment", "Create_time", "Update_time", "Check_time", "Collation", "Checksum", "Create_options", "Comment"], rows)
+            rows.append(
+                [
+                    tbl,
+                    "InnoDB",
+                    "10",
+                    "Dynamic",
+                    str(random.randint(0, 500000)),
+                    str(random.randint(20, 8000)),
+                    str(random.randint(0, 50000000)),
+                    "0",
+                    str(random.randint(0, 10000000)),
+                    str(random.randint(0, 1048576)),
+                    str(random.randint(1, 10000)),
+                    datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    None,
+                    "utf8mb4_general_ci",
+                    None,
+                    "",
+                    "",
+                ]
+            )
+        return self._col_result(
+            [
+                "Name",
+                "Engine",
+                "Version",
+                "Row_format",
+                "Rows",
+                "Avg_row_length",
+                "Data_length",
+                "Max_data_length",
+                "Index_length",
+                "Data_free",
+                "Auto_increment",
+                "Create_time",
+                "Update_time",
+                "Check_time",
+                "Collation",
+                "Checksum",
+                "Create_options",
+                "Comment",
+            ],
+            rows,
+        )
 
     def _show_charset(self):
-        return self._col_result(["Charset", "Description", "Default collation", "Maxlen"], [
-            ["utf8mb4", "UTF-8 Unicode", "utf8mb4_general_ci", "4"],
-            ["utf8", "UTF-8 Unicode", "utf8_general_ci", "3"],
-            ["latin1", "cp1252 West European", "latin1_swedish_ci", "1"],
-            ["ascii", "US ASCII", "ascii_general_ci", "1"],
-            ["binary", "Binary pseudo charset", "binary", "1"],
-        ])
+        return self._col_result(
+            ["Charset", "Description", "Default collation", "Maxlen"],
+            [
+                ["utf8mb4", "UTF-8 Unicode", "utf8mb4_general_ci", "4"],
+                ["utf8", "UTF-8 Unicode", "utf8_general_ci", "3"],
+                ["latin1", "cp1252 West European", "latin1_swedish_ci", "1"],
+                ["ascii", "US ASCII", "ascii_general_ci", "1"],
+                ["binary", "Binary pseudo charset", "binary", "1"],
+            ],
+        )
 
     def _show_collation(self):
-        return self._col_result(["Collation", "Charset", "Id", "Default", "Compiled", "Sortlen"], [
-            ["utf8mb4_general_ci", "utf8mb4", "45", "Yes", "Yes", "1"],
-            ["utf8mb4_bin", "utf8mb4", "46", "", "Yes", "1"],
-            ["utf8mb4_unicode_ci", "utf8mb4", "224", "", "Yes", "8"],
-            ["utf8_general_ci", "utf8", "33", "Yes", "Yes", "1"],
-            ["latin1_swedish_ci", "latin1", "8", "Yes", "Yes", "1"],
-            ["binary", "binary", "63", "Yes", "Yes", "1"],
-        ])
+        return self._col_result(
+            ["Collation", "Charset", "Id", "Default", "Compiled", "Sortlen"],
+            [
+                ["utf8mb4_general_ci", "utf8mb4", "45", "Yes", "Yes", "1"],
+                ["utf8mb4_bin", "utf8mb4", "46", "", "Yes", "1"],
+                ["utf8mb4_unicode_ci", "utf8mb4", "224", "", "Yes", "8"],
+                ["utf8_general_ci", "utf8", "33", "Yes", "Yes", "1"],
+                ["latin1_swedish_ci", "latin1", "8", "Yes", "Yes", "1"],
+                ["binary", "binary", "63", "Yes", "Yes", "1"],
+            ],
+        )
 
     def _show_slave_status(self):
-        return self._col_result(["Slave_IO_State", "Master_Host", "Master_User", "Master_Port", "Connect_Retry", "Master_Log_File", "Read_Master_Log_Pos", "Relay_Log_File", "Relay_Log_Pos", "Relay_Master_Log_File", "Slave_IO_Running", "Slave_SQL_Running", "Replicate_Do_DB", "Replicate_Ignore_DB", "Seconds_Behind_Master", "Last_IO_Errno", "Last_IO_Error", "Last_SQL_Errno", "Last_SQL_Error"], [
-            ["Waiting for master to send event", "192.168.1.10", "repl", "3306", "60", "mysql-bin.000042", str(random.randint(100, 500000)), "db-server-01-relay-bin.000021", str(random.randint(100, 500000)), "mysql-bin.000042", "Yes", "Yes", "", "", "0", "0", "", "0", ""],
-        ])
+        return self._col_result(
+            [
+                "Slave_IO_State",
+                "Master_Host",
+                "Master_User",
+                "Master_Port",
+                "Connect_Retry",
+                "Master_Log_File",
+                "Read_Master_Log_Pos",
+                "Relay_Log_File",
+                "Relay_Log_Pos",
+                "Relay_Master_Log_File",
+                "Slave_IO_Running",
+                "Slave_SQL_Running",
+                "Replicate_Do_DB",
+                "Replicate_Ignore_DB",
+                "Seconds_Behind_Master",
+                "Last_IO_Errno",
+                "Last_IO_Error",
+                "Last_SQL_Errno",
+                "Last_SQL_Error",
+            ],
+            [
+                [
+                    "Waiting for master to send event",
+                    "192.168.1.10",
+                    "repl",
+                    "3306",
+                    "60",
+                    "mysql-bin.000042",
+                    str(random.randint(100, 500000)),
+                    "db-server-01-relay-bin.000021",
+                    str(random.randint(100, 500000)),
+                    "mysql-bin.000042",
+                    "Yes",
+                    "Yes",
+                    "",
+                    "",
+                    "0",
+                    "0",
+                    "",
+                    "0",
+                    "",
+                ],
+            ],
+        )
 
     def get_prepare_columns(self, raw_query):
         nq = QueryRouter.normalize_query(raw_query)
         if re.match(r"^select\s+@@version_comment\b", nq):
-            return 1, [build_column_def("def", "", "", "", "@@version_comment", "@@version_comment", COLLATION_UTF8_GENERAL_CI, 255, FIELD_TYPE_VAR_STRING, NOT_NULL_FLAG)]
+            return 1, [
+                build_column_def(
+                    "def",
+                    "",
+                    "",
+                    "",
+                    "@@version_comment",
+                    "@@version_comment",
+                    COLLATION_UTF8_GENERAL_CI,
+                    255,
+                    FIELD_TYPE_VAR_STRING,
+                    NOT_NULL_FLAG,
+                )
+            ]
         if re.match(r"^select\s+version\s*\(\s*\)", nq):
-            return 1, [build_column_def("def", "", "", "", "VERSION()", "VERSION()", COLLATION_UTF8_GENERAL_CI, 255, FIELD_TYPE_VAR_STRING, NOT_NULL_FLAG)]
+            return 1, [
+                build_column_def(
+                    "def",
+                    "",
+                    "",
+                    "",
+                    "VERSION()",
+                    "VERSION()",
+                    COLLATION_UTF8_GENERAL_CI,
+                    255,
+                    FIELD_TYPE_VAR_STRING,
+                    NOT_NULL_FLAG,
+                )
+            ]
         if re.match(r"^select\s+1\s*$", nq):
-            return 1, [build_column_def("def", "", "", "", "1", "1", COLLATION_BINARY, 1, FIELD_TYPE_LONG, NOT_NULL_FLAG | NUM_FLAG)]
+            return 1, [
+                build_column_def(
+                    "def",
+                    "",
+                    "",
+                    "",
+                    "1",
+                    "1",
+                    COLLATION_BINARY,
+                    1,
+                    FIELD_TYPE_LONG,
+                    NOT_NULL_FLAG | NUM_FLAG,
+                )
+            ]
         if re.match(r"^show\s+databases", nq):
-            return 1, [build_column_def("def", "", "", "", "Database", "Database", COLLATION_UTF8_GENERAL_CI, 64, FIELD_TYPE_VAR_STRING, NOT_NULL_FLAG)]
+            return 1, [
+                build_column_def(
+                    "def",
+                    "",
+                    "",
+                    "",
+                    "Database",
+                    "Database",
+                    COLLATION_UTF8_GENERAL_CI,
+                    64,
+                    FIELD_TYPE_VAR_STRING,
+                    NOT_NULL_FLAG,
+                )
+            ]
         if re.match(r"^show\s+(open\s+)?tables", nq):
             m = re.search(r"(?:from|in)\s+(\S+)", nq)
             db_name = (m.group(1) if m else "wordpress").replace("`", "")
-            return 1, [build_column_def("def", db_name, "", "", f"Tables_in_{db_name}", f"Tables_in_{db_name}", COLLATION_UTF8_GENERAL_CI, 64, FIELD_TYPE_VAR_STRING, NOT_NULL_FLAG)]
+            return 1, [
+                build_column_def(
+                    "def",
+                    db_name,
+                    "",
+                    "",
+                    f"Tables_in_{db_name}",
+                    f"Tables_in_{db_name}",
+                    COLLATION_UTF8_GENERAL_CI,
+                    64,
+                    FIELD_TYPE_VAR_STRING,
+                    NOT_NULL_FLAG,
+                )
+            ]
         if re.match(r"^show\s+variables", nq) or re.match(r"^show\s+status", nq):
             return 2, [
-                build_column_def("def", "", "", "", "Variable_name", "Variable_name", COLLATION_UTF8_GENERAL_CI, 64, FIELD_TYPE_VAR_STRING, NOT_NULL_FLAG),
-                build_column_def("def", "", "", "", "Value", "Value", COLLATION_UTF8_GENERAL_CI, 2048, FIELD_TYPE_VAR_STRING, 0),
+                build_column_def(
+                    "def",
+                    "",
+                    "",
+                    "",
+                    "Variable_name",
+                    "Variable_name",
+                    COLLATION_UTF8_GENERAL_CI,
+                    64,
+                    FIELD_TYPE_VAR_STRING,
+                    NOT_NULL_FLAG,
+                ),
+                build_column_def(
+                    "def",
+                    "",
+                    "",
+                    "",
+                    "Value",
+                    "Value",
+                    COLLATION_UTF8_GENERAL_CI,
+                    2048,
+                    FIELD_TYPE_VAR_STRING,
+                    0,
+                ),
             ]
         return 0, []
+
 
 class MySQLHoneypot:
     def __init__(self):
@@ -1316,8 +1929,14 @@ class MySQLHoneypot:
     async def publish_event(self, event):
         try:
             import redis.asyncio as aioredis
-            r = aioredis.Redis(host=self.redis_host, port=self.redis_port, decode_responses=True)
-            stream_event = {k: json.dumps(v) if isinstance(v, (dict, list)) else str(v) for k, v in event.items()}
+
+            r = aioredis.Redis(
+                host=self.redis_host, port=self.redis_port, decode_responses=True
+            )
+            stream_event = {
+                k: json.dumps(v) if isinstance(v, (dict, list)) else str(v)
+                for k, v in event.items()
+            }
             await r.xadd("honeypot:events", stream_event, maxlen=100000)
             await r.aclose()
         except Exception as e:
@@ -1327,15 +1946,17 @@ class MySQLHoneypot:
         ip, port = writer.get_extra_info("peername", ("0.0.0.0", 0))
         logger.info(f"MySQL connection from {ip}:{port}")
 
-        await self.publish_event({
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "honeypot": "mysql",
-            "event_type": "connection",
-            "src_ip": ip,
-            "src_port": port,
-            "data": {},
-            "raw": f"MySQL connection from {ip}",
-        })
+        await self.publish_event(
+            {
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "honeypot": "mysql",
+                "event_type": "connection",
+                "src_ip": ip,
+                "src_port": port,
+                "data": {},
+                "raw": f"MySQL connection from {ip}",
+            }
+        )
 
         self.emitter = SessionEmitter("mysql", ip, port)
         await self.emitter.emit_connection()
@@ -1369,13 +1990,17 @@ class MySQLHoneypot:
             client_attrs = hr.get("attrs", {})
             use_deprecate_eof = bool(client_caps & CLIENT_DEPRECATE_EOF)
 
-            logger.info(f"MySQL auth attempt: {username}@{database} plugin={client_plugin} caps={client_caps:#x}")
+            logger.info(
+                f"MySQL auth attempt: {username}@{database} plugin={client_plugin} caps={client_caps:#x}"
+            )
 
             auth_success = False
             if username in _VALID_MYSQL_CREDENTIALS and auth_response:
                 expected_pw = _VALID_MYSQL_CREDENTIALS[username]
                 try:
-                    auth_success = check_mysql_native_password(expected_pw, challenge, auth_response)
+                    auth_success = check_mysql_native_password(
+                        expected_pw, challenge, auth_response
+                    )
                 except Exception:
                     pass
 
@@ -1399,7 +2024,11 @@ class MySQLHoneypot:
             if self.emitter:
                 await self.emitter.emit_login(username, "(mysql_native)", auth_success)
                 if database and auth_success:
-                    await self.emitter.emit(ActionType.QUERY, {"query": f"USE {database}", "database": database}, f"USE {database}")
+                    await self.emitter.emit(
+                        ActionType.QUERY,
+                        {"query": f"USE {database}", "database": database},
+                        f"USE {database}",
+                    )
 
             await asyncio.sleep(random.uniform(0.2, 0.5))
 
@@ -1410,9 +2039,16 @@ class MySQLHoneypot:
                 await writer.drain()
                 return
 
-            ok_pkt = make_packet(2, make_ok(affected_rows=0, last_insert_id=0,
-                                            status_flags=SERVER_STATUS_AUTOCOMMIT, warnings=0,
-                                            info=""))
+            ok_pkt = make_packet(
+                2,
+                make_ok(
+                    affected_rows=0,
+                    last_insert_id=0,
+                    status_flags=SERVER_STATUS_AUTOCOMMIT,
+                    warnings=0,
+                    info="",
+                ),
+            )
             writer.write(ok_pkt)
             await writer.drain()
 
@@ -1453,7 +2089,9 @@ class MySQLHoneypot:
                         await writer.drain()
 
                     elif command == COM_INIT_DB:
-                        db_name = query_data.decode("utf-8", errors="replace").rstrip("\x00")
+                        db_name = query_data.decode("utf-8", errors="replace").rstrip(
+                            "\x00"
+                        )
                         database = db_name
                         router.database = db_name
                         resp = make_ok()
@@ -1473,10 +2111,22 @@ class MySQLHoneypot:
 
                     elif command == COM_QUERY:
                         logger.info(f"MySQL query from {ip}: {query_str[:500]}")
-                        await self._handle_query(reader, writer, router, query_str, seq_id, use_deprecate_eof, ip, username, database)
+                        await self._handle_query(
+                            reader,
+                            writer,
+                            router,
+                            query_str,
+                            seq_id,
+                            use_deprecate_eof,
+                            ip,
+                            username,
+                            database,
+                        )
 
                     elif command == COM_STMT_PREPARE:
-                        await self._handle_stmt_prepare(reader, writer, router, query_str, seq_id)
+                        await self._handle_stmt_prepare(
+                            reader, writer, router, query_str, seq_id
+                        )
 
                     elif command == COM_STMT_EXECUTE:
                         await self._handle_stmt_execute(reader, writer, router, seq_id)
@@ -1502,7 +2152,17 @@ class MySQLHoneypot:
                         await writer.drain()
 
                     elif command == COM_PROCESS_INFO:
-                        await self._handle_query(reader, writer, router, "SHOW PROCESSLIST", seq_id, use_deprecate_eof, ip, username, database)
+                        await self._handle_query(
+                            reader,
+                            writer,
+                            router,
+                            "SHOW PROCESSLIST",
+                            seq_id,
+                            use_deprecate_eof,
+                            ip,
+                            username,
+                            database,
+                        )
 
                     elif command == COM_REFRESH:
                         writer.write(make_packet(1, make_ok()))
@@ -1514,7 +2174,12 @@ class MySQLHoneypot:
                         await writer.drain()
 
                     else:
-                        err = build_err_packet(1, ER_UNKNOWN_COM_ERROR, "HY000", f"Unknown command: {command}")
+                        err = build_err_packet(
+                            1,
+                            ER_UNKNOWN_COM_ERROR,
+                            "HY000",
+                            f"Unknown command: {command}",
+                        )
                         writer.write(err)
                         await writer.drain()
 
@@ -1523,7 +2188,12 @@ class MySQLHoneypot:
                         "honeypot": "mysql",
                         "event_type": f"command_{command}",
                         "src_ip": ip,
-                        "data": {"username": username, "database": database, "command": command, "query": query_str[:500]},
+                        "data": {
+                            "username": username,
+                            "database": database,
+                            "command": command,
+                            "query": query_str[:500],
+                        },
                         "raw": f"MySQL command {command}: {query_str[:200]}",
                     }
                     await self.publish_event(event_cmd)
@@ -1544,22 +2214,41 @@ class MySQLHoneypot:
             except Exception:
                 pass
 
-    async def _handle_query(self, reader, writer, router, query, seq_id, use_deprecate_eof, ip, username, database):
+    async def _handle_query(
+        self,
+        reader,
+        writer,
+        router,
+        query,
+        seq_id,
+        use_deprecate_eof,
+        ip,
+        username,
+        database,
+    ):
         await asyncio.sleep(random.uniform(0.001, 0.010))
 
         result = router.route(query)
 
         if result["type"] == "error":
-            err_pkt = build_err_packet(1, result["code"], result["sql_state"], result["message"])
+            err_pkt = build_err_packet(
+                1, result["code"], result["sql_state"], result["message"]
+            )
             writer.write(err_pkt)
             await writer.drain()
             return
 
         if result["type"] == "ok":
             info = result.get("info", "")
-            ok_pkt = make_packet(1, make_ok(affected_rows=result.get("affected_rows", 0),
-                                             last_insert_id=result.get("last_insert_id", 0),
-                                             warnings=result.get("warnings", 0), info=info))
+            ok_pkt = make_packet(
+                1,
+                make_ok(
+                    affected_rows=result.get("affected_rows", 0),
+                    last_insert_id=result.get("last_insert_id", 0),
+                    warnings=result.get("warnings", 0),
+                    info=info,
+                ),
+            )
             writer.write(ok_pkt)
             await writer.drain()
             return
@@ -1569,9 +2258,13 @@ class MySQLHoneypot:
             column_defs = result.get("column_defs", [])
             rows = result.get("rows", [])
 
-            await self._send_resultset(writer, columns, column_defs, rows, use_deprecate_eof)
+            await self._send_resultset(
+                writer, columns, column_defs, rows, use_deprecate_eof
+            )
 
-    async def _send_resultset(self, writer, columns, column_defs, rows, use_deprecate_eof):
+    async def _send_resultset(
+        self, writer, columns, column_defs, rows, use_deprecate_eof
+    ):
         seq = 1
         column_count_payload = lenenc_int(len(columns))
         writer.write(make_packet(seq, column_count_payload))
@@ -1584,9 +2277,18 @@ class MySQLHoneypot:
             seq += 1
 
         if use_deprecate_eof:
-            writer.write(make_packet(seq, make_ok_for_eof(warnings=0, status_flags=SERVER_STATUS_AUTOCOMMIT)))
+            writer.write(
+                make_packet(
+                    seq,
+                    make_ok_for_eof(warnings=0, status_flags=SERVER_STATUS_AUTOCOMMIT),
+                )
+            )
         else:
-            writer.write(make_packet(seq, make_eof(warnings=0, status_flags=SERVER_STATUS_AUTOCOMMIT)))
+            writer.write(
+                make_packet(
+                    seq, make_eof(warnings=0, status_flags=SERVER_STATUS_AUTOCOMMIT)
+                )
+            )
         await writer.drain()
         seq += 1
 
@@ -1603,9 +2305,18 @@ class MySQLHoneypot:
             seq += 1
 
         if use_deprecate_eof:
-            writer.write(make_packet(seq, make_ok_for_eof(warnings=0, status_flags=SERVER_STATUS_AUTOCOMMIT)))
+            writer.write(
+                make_packet(
+                    seq,
+                    make_ok_for_eof(warnings=0, status_flags=SERVER_STATUS_AUTOCOMMIT),
+                )
+            )
         else:
-            writer.write(make_packet(seq, make_eof(warnings=0, status_flags=SERVER_STATUS_AUTOCOMMIT)))
+            writer.write(
+                make_packet(
+                    seq, make_eof(warnings=0, status_flags=SERVER_STATUS_AUTOCOMMIT)
+                )
+            )
         await writer.drain()
 
     async def _handle_stmt_prepare(self, reader, writer, router, query, seq_id):
@@ -1655,6 +2366,7 @@ class MySQLHoneypot:
         logger.info(f"MySQL Honeypot listening on {addr}")
         async with server:
             await server.serve_forever()
+
 
 if __name__ == "__main__":
     honeypot = MySQLHoneypot()

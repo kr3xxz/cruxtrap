@@ -1,4 +1,5 @@
 """FTP Honeypot — Deeply realistic ProFTPD 1.3.5e simulation."""
+
 import os
 import json
 import asyncio
@@ -15,7 +16,9 @@ from pyftpdlib.servers import FTPServer
 from pyftpdlib.filesystems import AbstractedFS
 from session_helper import SessionEmitter
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 logger = logging.getLogger("ftp_honeypot")
 
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
@@ -339,11 +342,15 @@ CREATE TABLE credit_cards (
 
 def publish_event(event: dict) -> None:
     import redis.asyncio as aioredis
+
     try:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         r = aioredis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
-        stream_event = {k: json.dumps(v) if isinstance(v, (dict, list)) else str(v) for k, v in event.items()}
+        stream_event = {
+            k: json.dumps(v) if isinstance(v, (dict, list)) else str(v)
+            for k, v in event.items()
+        }
         loop.run_until_complete(r.xadd("honeypot:events", stream_event, maxlen=100000))
         loop.close()
     except Exception as e:
@@ -364,8 +371,24 @@ def create_fake_filesystem():
         shutil.rmtree(base)
 
     root_dirs = [
-        "bin", "boot", "dev", "etc", "home", "lib", "media", "mnt",
-        "opt", "proc", "root", "run", "sbin", "srv", "sys", "tmp", "usr", "var",
+        "bin",
+        "boot",
+        "dev",
+        "etc",
+        "home",
+        "lib",
+        "media",
+        "mnt",
+        "opt",
+        "proc",
+        "root",
+        "run",
+        "sbin",
+        "srv",
+        "sys",
+        "tmp",
+        "usr",
+        "var",
     ]
     for d in root_dirs:
         os.makedirs(os.path.join(base, d), exist_ok=True)
@@ -376,12 +399,20 @@ def create_fake_filesystem():
     os.makedirs(os.path.join(base, "etc/mysql"), exist_ok=True)
 
     write_file(base, "etc/passwd", PASSWD_CONTENT)
-    write_file(base, "etc/shadow", "root:!:19876:0:99999:7:::\ndaemon:*:19876:0:99999:7:::\nbin:*:19876:0:99999:7:::\n")
+    write_file(
+        base,
+        "etc/shadow",
+        "root:!:19876:0:99999:7:::\ndaemon:*:19876:0:99999:7:::\nbin:*:19876:0:99999:7:::\n",
+    )
     write_file(base, "etc/hosts", HOSTS_CONTENT)
     write_file(base, "etc/hostname", "vps-server-01\n")
     write_file(base, "etc/resolv.conf", RESOLV_CONTENT)
     write_file(base, "etc/nginx/nginx.conf", NGINX_CONF_CONTENT)
-    write_file(base, "etc/nginx/sites-available/default", "server {\n\tlisten 80 default_server;\n\troot /var/www/html;\n}\n")
+    write_file(
+        base,
+        "etc/nginx/sites-available/default",
+        "server {\n\tlisten 80 default_server;\n\troot /var/www/html;\n}\n",
+    )
     write_file(base, "etc/ssh/sshd_config", SSHD_CONFIG_CONTENT)
     write_file(base, "etc/mysql/my.cnf", MYSQL_CONF_CONTENT)
 
@@ -406,8 +437,16 @@ def create_fake_filesystem():
 
     write_file(base, "tmp/session.txt", SESSION_CONTENT)
     write_file(base, "tmp/install.log", INSTALL_LOG_CONTENT)
-    write_file(base, "tmp/php_errors.log", "[15-Jun-2024 10:23:45 UTC] PHP Warning: file_get_contents(/var/www/html/wp-config.php): failed to open stream: Permission denied in /var/www/html/wp-admin/setup-config.php on line 45\n")
-    write_file(base, "tmp/backup_pending.txt", "Backup pending for: /home/www, /etc/nginx, /var/log\nScheduled: 2024-06-16 02:00:00\n")
+    write_file(
+        base,
+        "tmp/php_errors.log",
+        "[15-Jun-2024 10:23:45 UTC] PHP Warning: file_get_contents(/var/www/html/wp-config.php): failed to open stream: Permission denied in /var/www/html/wp-admin/setup-config.php on line 45\n",
+    )
+    write_file(
+        base,
+        "tmp/backup_pending.txt",
+        "Backup pending for: /home/www, /etc/nginx, /var/log\nScheduled: 2024-06-16 02:00:00\n",
+    )
 
     now = datetime.now()
     for root_dir, dirs, files in os.walk(base):
@@ -524,12 +563,19 @@ class FakeFilesystem(AbstractedFS):
                     if not ignore_err:
                         raise
             line = "%s %3s %-8s %-8s %8s %s %s\r\n" % (
-                perms, nlinks, uname, gname, size, mtimestr, basename,
+                perms,
+                nlinks,
+                uname,
+                gname,
+                size,
+                mtimestr,
+                basename,
             )
-            yield line.encode(self.cmd_channel.encoding, self.cmd_channel.unicode_errors)
+            yield line.encode(
+                self.cmd_channel.encoding, self.cmd_channel.unicode_errors
+            )
 
     def format_mlsx(self, basedir, listing, perms, facts, ignore_err=True):
-        real_basedir = self.ftp2fs(basedir)
         if self.cmd_channel.use_gmt_times:
             timefunc = time.gmtime
         else:
@@ -551,7 +597,6 @@ class FakeFilesystem(AbstractedFS):
         show_unique = "unique" in facts
         for basename in listing:
             retfacts = {}
-            file = os.path.join(real_basedir, basename)
             try:
                 st = self.stat(basedir + "/" + basename)
             except (OSError, Exception):
@@ -578,12 +623,16 @@ class FakeFilesystem(AbstractedFS):
                 retfacts["size"] = st.st_size
             if show_modify:
                 try:
-                    retfacts["modify"] = time.strftime("%Y%m%d%H%M%S", timefunc(st.st_mtime))
+                    retfacts["modify"] = time.strftime(
+                        "%Y%m%d%H%M%S", timefunc(st.st_mtime)
+                    )
                 except ValueError:
                     pass
             if show_create:
                 try:
-                    retfacts["create"] = time.strftime("%Y%m%d%H%M%S", timefunc(st.st_ctime))
+                    retfacts["create"] = time.strftime(
+                        "%Y%m%d%H%M%S", timefunc(st.st_ctime)
+                    )
                 except ValueError:
                     pass
             if show_mode:
@@ -603,8 +652,18 @@ class FakeFilesystem(AbstractedFS):
             )
 
     _months_map = {
-        1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "May", 6: "Jun",
-        7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec",
+        1: "Jan",
+        2: "Feb",
+        3: "Mar",
+        4: "Apr",
+        5: "May",
+        6: "Jun",
+        7: "Jul",
+        8: "Aug",
+        9: "Sep",
+        10: "Oct",
+        11: "Nov",
+        12: "Dec",
     }
 
 
@@ -651,15 +710,17 @@ class HoneypotFTPHandler(FTPHandler):
     def on_connect(self):
         ip = self.remote_ip
         logger.info(f"FTP connection from {ip}")
-        publish_event({
-            "timestamp": datetime.utcnow().isoformat(),
-            "honeypot": "ftp",
-            "event_type": "connection",
-            "src_ip": ip,
-            "src_port": self.remote_port,
-            "data": {},
-            "raw": f"FTP connection from {ip}",
-        })
+        publish_event(
+            {
+                "timestamp": datetime.utcnow().isoformat(),
+                "honeypot": "ftp",
+                "event_type": "connection",
+                "src_ip": ip,
+                "src_port": self.remote_port,
+                "data": {},
+                "raw": f"FTP connection from {ip}",
+            }
+        )
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         emitter = SessionEmitter("ftp", ip, self.remote_port)
@@ -670,15 +731,17 @@ class HoneypotFTPHandler(FTPHandler):
     def on_login(self, username):
         ip = self.remote_ip
         logger.info(f"FTP login successful from {ip}: {username}")
-        publish_event({
-            "timestamp": datetime.utcnow().isoformat(),
-            "honeypot": "ftp",
-            "event_type": "login",
-            "src_ip": ip,
-            "src_port": self.remote_port,
-            "data": {"username": username},
-            "raw": f"FTP login: {username}",
-        })
+        publish_event(
+            {
+                "timestamp": datetime.utcnow().isoformat(),
+                "honeypot": "ftp",
+                "event_type": "login",
+                "src_ip": ip,
+                "src_port": self.remote_port,
+                "data": {"username": username},
+                "raw": f"FTP login: {username}",
+            }
+        )
         if ip in _ftp_emitters:
             loop = asyncio.new_event_loop()
             loop.run_until_complete(_ftp_emitters[ip].emit_login(username, "", True))
@@ -687,31 +750,37 @@ class HoneypotFTPHandler(FTPHandler):
     def on_login_failed(self, username, password):
         ip = self.remote_ip
         logger.info(f"FTP login failed from {ip}: {username}:{password}")
-        publish_event({
-            "timestamp": datetime.utcnow().isoformat(),
-            "honeypot": "ftp",
-            "event_type": "login_failed",
-            "src_ip": ip,
-            "src_port": self.remote_port,
-            "data": {"username": username, "password": password},
-            "raw": f"FTP login failed: {username}",
-        })
+        publish_event(
+            {
+                "timestamp": datetime.utcnow().isoformat(),
+                "honeypot": "ftp",
+                "event_type": "login_failed",
+                "src_ip": ip,
+                "src_port": self.remote_port,
+                "data": {"username": username, "password": password},
+                "raw": f"FTP login failed: {username}",
+            }
+        )
         if ip in _ftp_emitters:
             loop = asyncio.new_event_loop()
-            loop.run_until_complete(_ftp_emitters[ip].emit_login(username, password, False))
+            loop.run_until_complete(
+                _ftp_emitters[ip].emit_login(username, password, False)
+            )
             loop.close()
 
     def on_logout(self, username):
         ip = self.remote_ip
         logger.info(f"FTP logout from {ip}: {username}")
-        publish_event({
-            "timestamp": datetime.utcnow().isoformat(),
-            "honeypot": "ftp",
-            "event_type": "logout",
-            "src_ip": ip,
-            "data": {"username": username},
-            "raw": f"FTP logout: {username}",
-        })
+        publish_event(
+            {
+                "timestamp": datetime.utcnow().isoformat(),
+                "honeypot": "ftp",
+                "event_type": "logout",
+                "src_ip": ip,
+                "data": {"username": username},
+                "raw": f"FTP logout: {username}",
+            }
+        )
         if ip in _ftp_emitters:
             loop = asyncio.new_event_loop()
             loop.run_until_complete(_ftp_emitters[ip].emit_disconnection("logout"))
@@ -732,34 +801,42 @@ class HoneypotFTPHandler(FTPHandler):
     def _log_file_access(self, file_path, access_type):
         ip = self.remote_ip
         filename = os.path.basename(file_path)
-        event_type = "canary_access" if any(
-            kw in file_path for kw in ["db_dump.sql", "passwords.txt", "passwd"]
-        ) else "file_access"
+        event_type = (
+            "canary_access"
+            if any(kw in file_path for kw in ["db_dump.sql", "passwords.txt", "passwd"])
+            else "file_access"
+        )
         try:
             fsize = os.path.getsize(file_path) if os.path.exists(file_path) else 0
         except Exception:
             fsize = 0
-        publish_event({
-            "timestamp": datetime.utcnow().isoformat(),
-            "honeypot": "ftp",
-            "event_type": event_type,
-            "src_ip": ip,
-            "src_port": self.remote_port,
-            "data": {
-                "username": self.username or "anonymous",
-                "file": filename,
-                "file_path": file_path,
-                "file_size": fsize,
-                "access_type": access_type,
-            },
-            "raw": f"FTP {access_type}: {filename}",
-        })
+        publish_event(
+            {
+                "timestamp": datetime.utcnow().isoformat(),
+                "honeypot": "ftp",
+                "event_type": event_type,
+                "src_ip": ip,
+                "src_port": self.remote_port,
+                "data": {
+                    "username": self.username or "anonymous",
+                    "file": filename,
+                    "file_path": file_path,
+                    "file_size": fsize,
+                    "access_type": access_type,
+                },
+                "raw": f"FTP {access_type}: {filename}",
+            }
+        )
         if ip in _ftp_emitters:
             loop = asyncio.new_event_loop()
             if access_type == "download":
-                loop.run_until_complete(_ftp_emitters[ip].emit_file_download(filename, fsize))
+                loop.run_until_complete(
+                    _ftp_emitters[ip].emit_file_download(filename, fsize)
+                )
             else:
-                loop.run_until_complete(_ftp_emitters[ip].emit_file_upload(filename, fsize))
+                loop.run_until_complete(
+                    _ftp_emitters[ip].emit_file_upload(filename, fsize)
+                )
             loop.close()
 
     def ftp_PASS(self, line):
@@ -777,15 +854,17 @@ class HoneypotFTPHandler(FTPHandler):
         self._apply_rate_limit(ip)
 
         logger.info(f"FTP login attempt: {ip} - {self.username}:{password}")
-        publish_event({
-            "timestamp": datetime.utcnow().isoformat(),
-            "honeypot": "ftp",
-            "event_type": "login_attempt",
-            "src_ip": ip,
-            "src_port": self.remote_port,
-            "data": {"username": self.username, "password": password},
-            "raw": f"FTP login attempt: {self.username}",
-        })
+        publish_event(
+            {
+                "timestamp": datetime.utcnow().isoformat(),
+                "honeypot": "ftp",
+                "event_type": "login_attempt",
+                "src_ip": ip,
+                "src_port": self.remote_port,
+                "data": {"username": self.username, "password": password},
+                "raw": f"FTP login attempt: {self.username}",
+            }
+        )
 
         try:
             self.authorizer.validate_authentication(self.username, password, self)
@@ -851,14 +930,60 @@ class HoneypotFTPHandler(FTPHandler):
                 self.respond("501 Unrecognized command.")
             return
         commands = [
-            "ABOR", "ACCT", "ALLO", "APPE", "AUTH", "CCC", "CDUP",
-            "CONF", "CWD", "DELE", "ENC", "EPRT", "EPSV", "FEAT",
-            "LIST", "LANG", "MDTM", "MFMT", "MIC", "MKD", "MLSD",
-            "MLST", "MODE", "NLST", "NOOP", "OPTS", "PASS", "PASV",
-            "PBSZ", "PORT", "PROT", "PWD", "QUIT", "REIN", "REST",
-            "RETR", "RMD", "RNFR", "RNTO", "SITE", "SIZE", "SMNT",
-            "STAT", "STOR", "STOU", "STRU", "SYST", "TYPE", "USER",
-            "XCUP", "XCWD", "XMKD", "XPWD", "XRMD",
+            "ABOR",
+            "ACCT",
+            "ALLO",
+            "APPE",
+            "AUTH",
+            "CCC",
+            "CDUP",
+            "CONF",
+            "CWD",
+            "DELE",
+            "ENC",
+            "EPRT",
+            "EPSV",
+            "FEAT",
+            "LIST",
+            "LANG",
+            "MDTM",
+            "MFMT",
+            "MIC",
+            "MKD",
+            "MLSD",
+            "MLST",
+            "MODE",
+            "NLST",
+            "NOOP",
+            "OPTS",
+            "PASS",
+            "PASV",
+            "PBSZ",
+            "PORT",
+            "PROT",
+            "PWD",
+            "QUIT",
+            "REIN",
+            "REST",
+            "RETR",
+            "RMD",
+            "RNFR",
+            "RNTO",
+            "SITE",
+            "SIZE",
+            "SMNT",
+            "STAT",
+            "STOR",
+            "STOU",
+            "STRU",
+            "SYST",
+            "TYPE",
+            "USER",
+            "XCUP",
+            "XCWD",
+            "XMKD",
+            "XPWD",
+            "XRMD",
         ]
         self.push("214-The following commands are recognized:\r\n")
         for i in range(0, len(commands), 8):
@@ -950,7 +1075,9 @@ class HoneypotFTPHandler(FTPHandler):
     def ftp_STAT(self, path):
         if not path:
             s = []
-            s.append(f"Connected to: {self.socket.getsockname()[:2][0]}:{self.socket.getsockname()[:2][1]}")
+            s.append(
+                f"Connected to: {self.socket.getsockname()[:2][0]}:{self.socket.getsockname()[:2][1]}"
+            )
             if self.authenticated:
                 s.append(f"Logged in as: {self._real_username or self.username}")
                 if hasattr(self, "fs") and self.fs:
@@ -989,7 +1116,10 @@ class HoneypotFTPHandler(FTPHandler):
         else:
             self.push(f'213-Status of "{line}":\r\n')
             for chunk in iterator:
-                self.push(chunk.decode(self.encoding, self.unicode_errors).rstrip("\r\n") + "\r\n")
+                self.push(
+                    chunk.decode(self.encoding, self.unicode_errors).rstrip("\r\n")
+                    + "\r\n"
+                )
             self.respond("213 End of status.")
 
     def ftp_RETR(self, path):

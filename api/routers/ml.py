@@ -1,11 +1,15 @@
 """ML inference, model info, and SHAP explanation API routes."""
+
 import json
-from typing import Optional, List, Dict, Any
+from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query
 from api.dependencies import get_ml, get_pg
 from api.schemas import (
-    MLPredictRequest, MLPredictionResponse, ModelInfoResponse,
-    SHAPExplanationResponse, SHAPFeatureImpact, SHAPGlobalImportance,
+    MLPredictRequest,
+    MLPredictionResponse,
+    ModelInfoResponse,
+    SHAPExplanationResponse,
+    SHAPGlobalImportance,
 )
 
 router = APIRouter(prefix="/api/ml", tags=["ml"])

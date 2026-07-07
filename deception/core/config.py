@@ -8,7 +8,6 @@ Uses pydantic-settings BaseSettings for validation.
 from __future__ import annotations
 
 import logging
-import os
 import sys
 from enum import Enum
 from pathlib import Path
@@ -19,6 +18,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 try:
     import structlog
+
     HAS_STRUCTLOG = True
 except ImportError:
     HAS_STRUCTLOG = False
@@ -383,7 +383,9 @@ def configure_logging(
 
     if HAS_STRUCTLOG and json_format:
 
-        def _add_module(logger: Any, method_name: str, event_dict: Dict[str, Any]) -> Dict[str, Any]:
+        def _add_module(
+            logger: Any, method_name: str, event_dict: Dict[str, Any]
+        ) -> Dict[str, Any]:
             event_dict["module"] = event_dict.pop("logger", None)
             return event_dict
 

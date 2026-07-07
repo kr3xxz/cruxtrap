@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
-from enum import auto, Enum
-from typing import Any, Dict, List, Optional, TypedDict
+from enum import Enum
+from typing import Any, Dict, List, TypedDict
 
 
 class AttackIntent(Enum):

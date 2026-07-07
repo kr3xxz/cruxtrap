@@ -51,7 +51,9 @@ class NarrativeGeneratorImpl(NarrativeGenerator):
         ip = raw_session.get("src_ip", "unknown")
         honeypot = raw_session.get("honeypot", "unknown")
 
-        what_happened = await self._build_what_happened(intents, attack_chain, ip, honeypot)
+        what_happened = await self._build_what_happened(
+            intents, attack_chain, ip, honeypot
+        )
         summary = self._build_summary(intents, attack_chain, ip)
         why_matters = self._build_why_matters(intents, attack_chain)
         objective = self._build_objective(intents)
@@ -62,20 +64,24 @@ class NarrativeGeneratorImpl(NarrativeGenerator):
 
         chain_list = []
         for mapping in attack_chain.get("mappings", []):
-            chain_list.append({
-                "technique_id": mapping["technique_id"],
-                "technique_name": mapping["technique_name"],
-                "tactic": mapping["tactic"],
-                "confidence": str(mapping["confidence"]),
-            })
+            chain_list.append(
+                {
+                    "technique_id": mapping["technique_id"],
+                    "technique_name": mapping["technique_name"],
+                    "tactic": mapping["tactic"],
+                    "confidence": str(mapping["confidence"]),
+                }
+            )
 
         ioc_list = []
         for ioc in iocs:
-            ioc_list.append({
-                "type": ioc["ioc_type"],
-                "value": ioc["value"],
-                "context": ioc["context"][:100],
-            })
+            ioc_list.append(
+                {
+                    "type": ioc["ioc_type"],
+                    "value": ioc["value"],
+                    "context": ioc["context"][:100],
+                }
+            )
 
         report = NarrativeReport(
             title=f"SOC Report — {honeypot.upper()} Session {session_id[:12]}",
@@ -96,31 +102,46 @@ class NarrativeGeneratorImpl(NarrativeGenerator):
         await self._save_report(session_id, report)
         self.logger.info(
             "Generated narrative report for %s (severity=%s, confidence=%.2f)",
-            session_id[:12], severity, confidence,
+            session_id[:12],
+            severity,
+            confidence,
         )
         return report
 
     async def _build_what_happened(
-        self, intents: List[IntentPrediction], chain: AttackChain,
-        ip: str, honeypot: str,
+        self,
+        intents: List[IntentPrediction],
+        chain: AttackChain,
+        ip: str,
+        honeypot: str,
     ) -> List[str]:
         events: List[str] = []
         events.append(f"Session initiated from IP {ip} targeting {honeypot} honeypot.")
         if intents:
             top = intents[0]
-            events.append(f"Primary intent identified: {top['intent'].replace('_', ' ').title()} "
-                          f"(confidence: {top['confidence']:.1%}).")
+            events.append(
+                f"Primary intent identified: {top['intent'].replace('_', ' ').title()} "
+                f"(confidence: {top['confidence']:.1%})."
+            )
         if chain.get("unique_tactics"):
-            events.append(f"Attack chain spans {len(chain['unique_tactics'])} tactics "
-                          f"({', '.join(chain['unique_tactics'])}).")
+            events.append(
+                f"Attack chain spans {len(chain['unique_tactics'])} tactics "
+                f"({', '.join(chain['unique_tactics'])})."
+            )
         if chain.get("mappings"):
-            events.append(f"Total MITRE ATT&CK techniques mapped: {chain['total_techniques']}.")
+            events.append(
+                f"Total MITRE ATT&CK techniques mapped: {chain['total_techniques']}."
+            )
         for intent in intents[:2]:
-            events.append(f"Evidence of {intent['intent'].replace('_', ' ')}: "
-                          f"{intent['reasoning']}")
+            events.append(
+                f"Evidence of {intent['intent'].replace('_', ' ')}: "
+                f"{intent['reasoning']}"
+            )
         return events
 
-    def _build_summary(self, intents: List[IntentPrediction], chain: AttackChain, ip: str) -> str:
+    def _build_summary(
+        self, intents: List[IntentPrediction], chain: AttackChain, ip: str
+    ) -> str:
         top_intent = intents[0]["intent"].replace("_", " ") if intents else "unknown"
         tech_count = chain.get("total_techniques", 0)
         return (
@@ -128,7 +149,9 @@ class NarrativeGeneratorImpl(NarrativeGenerator):
             f"{tech_count} MITRE techniques. {'High confidence' if intents and intents[0]['confidence'] > 0.7 else 'Moderate confidence'} assessment."
         )
 
-    def _build_why_matters(self, intents: List[IntentPrediction], chain: AttackChain) -> str:
+    def _build_why_matters(
+        self, intents: List[IntentPrediction], chain: AttackChain
+    ) -> str:
         if not intents:
             return "Observed activity indicates potential compromise requiring investigation."
         top_intent = intents[0]["intent"]
@@ -143,7 +166,10 @@ class NarrativeGeneratorImpl(NarrativeGenerator):
             "persistence": "Persistence mechanisms ensure the attacker retains access even after detection, requiring thorough remediation.",
             "reconnaissance": "Reconnaissance is the precursor to attack — the adversary is mapping the environment to plan the next phase.",
         }
-        return templates.get(top_intent, "This activity requires investigation to determine the full scope of compromise.")
+        return templates.get(
+            top_intent,
+            "This activity requires investigation to determine the full scope of compromise.",
+        )
 
     def _build_objective(self, intents: List[IntentPrediction]) -> str:
         if not intents:
@@ -151,23 +177,48 @@ class NarrativeGeneratorImpl(NarrativeGenerator):
         return INTENT_TO_OBJECTIVE.get(intents[0]["intent"], intents[0]["reasoning"])
 
     def _build_evidence(
-        self, intents: List[IntentPrediction], chain: AttackChain,
-        iocs: List[IOCEntry], malware: List[MalwareSample],
+        self,
+        intents: List[IntentPrediction],
+        chain: AttackChain,
+        iocs: List[IOCEntry],
+        malware: List[MalwareSample],
     ) -> List[Dict[str, Any]]:
         evidence: List[Dict[str, Any]] = []
         for intent in intents[:3]:
             for ev in intent.get("evidence", [])[:5]:
-                evidence.append({"type": "behavioral", "source": intent["intent"], "detail": ev})
+                evidence.append(
+                    {"type": "behavioral", "source": intent["intent"], "detail": ev}
+                )
         for mapping in chain.get("mappings", [])[:5]:
             for ev in mapping.get("evidence", [])[:2]:
-                evidence.append({"type": "mitre_attack", "source": mapping["technique_id"], "detail": ev})
+                evidence.append(
+                    {
+                        "type": "mitre_attack",
+                        "source": mapping["technique_id"],
+                        "detail": ev,
+                    }
+                )
         for ioc in iocs[:10]:
-            evidence.append({"type": "ioc", "source": ioc["ioc_type"], "detail": f"{ioc['ioc_type']}: {ioc['value']}"})
+            evidence.append(
+                {
+                    "type": "ioc",
+                    "source": ioc["ioc_type"],
+                    "detail": f"{ioc['ioc_type']}: {ioc['value']}",
+                }
+            )
         for sample in malware[:3]:
-            evidence.append({"type": "malware", "source": sample["filename"], "detail": sample["sha256"][:16]})
+            evidence.append(
+                {
+                    "type": "malware",
+                    "source": sample["filename"],
+                    "detail": sample["sha256"][:16],
+                }
+            )
         return evidence
 
-    def _build_response(self, intents: List[IntentPrediction], chain: AttackChain) -> List[str]:
+    def _build_response(
+        self, intents: List[IntentPrediction], chain: AttackChain
+    ) -> List[str]:
         intent_types = {i["intent"] for i in intents}
         response: List[str] = [
             "1. Isolate affected systems from the network to prevent lateral movement.",
@@ -175,63 +226,88 @@ class NarrativeGeneratorImpl(NarrativeGenerator):
             "3. Review authentication logs for unauthorized access attempts.",
         ]
         if "ransomware" in intent_types:
-            response.extend([
-                "4. Initiate incident response plan for ransomware containment.",
-                "5. Do NOT pay ransom — contact law enforcement.",
-                "6. Restore from offline backups after confirming backup integrity.",
-            ])
+            response.extend(
+                [
+                    "4. Initiate incident response plan for ransomware containment.",
+                    "5. Do NOT pay ransom — contact law enforcement.",
+                    "6. Restore from offline backups after confirming backup integrity.",
+                ]
+            )
         if "cryptomining" in intent_types:
-            response.extend([
-                "4. Identify and terminate all cryptominer processes.",
-                "5. Remove unauthorized cron jobs, systemd services, and startup scripts.",
-                "6. Review cloud cost management for resource abuse.",
-            ])
+            response.extend(
+                [
+                    "4. Identify and terminate all cryptominer processes.",
+                    "5. Remove unauthorized cron jobs, systemd services, and startup scripts.",
+                    "6. Review cloud cost management for resource abuse.",
+                ]
+            )
         if "credential_harvesting" in intent_types:
-            response.extend([
-                "4. Force password reset for all potentially compromised accounts.",
-                "5. Enable multi-factor authentication (MFA) across all services.",
-                "6. Review and revoke any unauthorized SSH keys.",
-            ])
+            response.extend(
+                [
+                    "4. Force password reset for all potentially compromised accounts.",
+                    "5. Enable multi-factor authentication (MFA) across all services.",
+                    "6. Review and revoke any unauthorized SSH keys.",
+                ]
+            )
         if "lateral_movement" in intent_types:
-            response.extend([
-                "4. Segment network to contain lateral movement paths.",
-                "5. Review firewall rules and VLAN configurations.",
-                "6. Deploy endpoint detection and response (EDR) agents.",
-            ])
+            response.extend(
+                [
+                    "4. Segment network to contain lateral movement paths.",
+                    "5. Review firewall rules and VLAN configurations.",
+                    "6. Deploy endpoint detection and response (EDR) agents.",
+                ]
+            )
         if "persistence" in intent_types:
-            response.extend([
-                "4. Audit all scheduled tasks, cron jobs, and startup items.",
-                "5. Review service configurations and disabled services.",
-                "6. Verify SSH authorized_keys and other authentication mechanisms.",
-            ])
+            response.extend(
+                [
+                    "4. Audit all scheduled tasks, cron jobs, and startup items.",
+                    "5. Review service configurations and disabled services.",
+                    "6. Verify SSH authorized_keys and other authentication mechanisms.",
+                ]
+            )
         if "data_theft" in intent_types:
-            response.extend([
-                "4. Engage data protection officer and legal team.",
-                "5. Assess data classification of exfiltrated information.",
-                "6. Prepare breach notification if PII or regulated data involved.",
-            ])
+            response.extend(
+                [
+                    "4. Engage data protection officer and legal team.",
+                    "5. Assess data classification of exfiltrated information.",
+                    "6. Prepare breach notification if PII or regulated data involved.",
+                ]
+            )
         if "reconnaissance" in intent_types:
-            response.extend([
-                "4. Review and tighten firewall rules exposed to the internet.",
-                "5. Ensure all public-facing applications are patched and hardened.",
-                "6. Deploy web application firewall (WAF) and intrusion detection.",
-            ])
-        response.extend([
-            f"7. Escalate to incident response team for full investigation.",
-            f"8. Generate post-incident report and update detection rules.",
-        ])
+            response.extend(
+                [
+                    "4. Review and tighten firewall rules exposed to the internet.",
+                    "5. Ensure all public-facing applications are patched and hardened.",
+                    "6. Deploy web application firewall (WAF) and intrusion detection.",
+                ]
+            )
+        response.extend(
+            [
+                "7. Escalate to incident response team for full investigation.",
+                "8. Generate post-incident report and update detection rules.",
+            ]
+        )
         return response
 
-    def _compute_severity(self, intents: List[IntentPrediction], chain: AttackChain) -> str:
+    def _compute_severity(
+        self, intents: List[IntentPrediction], chain: AttackChain
+    ) -> str:
         high_severity_intents = {"ransomware", "data_theft", "lateral_movement"}
-        medium_severity_intents = {"credential_harvesting", "persistence", "initial_access_broker"}
+        medium_severity_intents = {
+            "credential_harvesting",
+            "persistence",
+            "initial_access_broker",
+        }
         if not intents:
             return "low"
         for intent in intents:
             if intent["intent"] in high_severity_intents and intent["confidence"] > 0.5:
                 return "critical"
         for intent in intents:
-            if intent["intent"] in medium_severity_intents and intent["confidence"] > 0.5:
+            if (
+                intent["intent"] in medium_severity_intents
+                and intent["confidence"] > 0.5
+            ):
                 return "high"
         if chain.get("total_techniques", 0) >= 5:
             return "high"
@@ -239,7 +315,9 @@ class NarrativeGeneratorImpl(NarrativeGenerator):
             return "medium"
         return "low"
 
-    def _compute_confidence(self, intents: List[IntentPrediction], chain: AttackChain) -> float:
+    def _compute_confidence(
+        self, intents: List[IntentPrediction], chain: AttackChain
+    ) -> float:
         if not intents:
             return 0.0
         intent_conf = max(i["confidence"] for i in intents)
@@ -248,7 +326,9 @@ class NarrativeGeneratorImpl(NarrativeGenerator):
 
     async def _save_report(self, session_id: str, report: NarrativeReport) -> None:
         sanitized_id = session_id.replace(":", "_").replace("/", "_")[:32]
-        json_path = os.path.join(self.config.reports_path, f"report_{sanitized_id}.json")
+        json_path = os.path.join(
+            self.config.reports_path, f"report_{sanitized_id}.json"
+        )
         md_path = os.path.join(self.config.reports_path, f"report_{sanitized_id}.md")
         os.makedirs(os.path.dirname(json_path), exist_ok=True)
         try:
@@ -279,44 +359,54 @@ class NarrativeGeneratorImpl(NarrativeGenerator):
         ]
         for item in report["what_happened"]:
             lines.append(f"- {item}")
-        lines.extend([
-            "",
-            "## Why It Matters",
-            "",
-            report["why_it_matters"],
-            "",
-            "## Attacker Objective",
-            "",
-            report["attacker_objective"],
-            "",
-            "## MITRE ATT&CK Chain",
-            "",
-            "| Technique ID | Technique Name | Tactic | Confidence |",
-            "|---|---|---|---|",
-        ])
+        lines.extend(
+            [
+                "",
+                "## Why It Matters",
+                "",
+                report["why_it_matters"],
+                "",
+                "## Attacker Objective",
+                "",
+                report["attacker_objective"],
+                "",
+                "## MITRE ATT&CK Chain",
+                "",
+                "| Technique ID | Technique Name | Tactic | Confidence |",
+                "|---|---|---|---|",
+            ]
+        )
         for item in report["mitre_attack_chain"]:
-            lines.append(f"| {item['technique_id']} | {item['technique_name']} | {item['tactic']} | {item['confidence']} |")
-        lines.extend([
-            "",
-            "## Indicators of Compromise (IOCs)",
-            "",
-            "| Type | Value | Context |",
-            "|---|---|---|",
-        ])
+            lines.append(
+                f"| {item['technique_id']} | {item['technique_name']} | {item['tactic']} | {item['confidence']} |"
+            )
+        lines.extend(
+            [
+                "",
+                "## Indicators of Compromise (IOCs)",
+                "",
+                "| Type | Value | Context |",
+                "|---|---|---|",
+            ]
+        )
         for item in report["iocs"]:
             lines.append(f"| {item['type']} | `{item['value']}` | {item['context']} |")
-        lines.extend([
-            "",
-            "## Recommended Response",
-            "",
-        ])
+        lines.extend(
+            [
+                "",
+                "## Recommended Response",
+                "",
+            ]
+        )
         for item in report["recommended_response"]:
             lines.append(f"- {item}")
-        lines.extend([
-            "",
-            "## Evidence Details",
-            "",
-        ])
+        lines.extend(
+            [
+                "",
+                "## Evidence Details",
+                "",
+            ]
+        )
         for ev in report["evidence"][:20]:
             lines.append(f"- **{ev['source']}**: {ev['detail']}")
         lines.append("")

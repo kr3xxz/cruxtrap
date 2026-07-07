@@ -8,11 +8,13 @@ from typing import Any, Dict, List, Optional
 
 from intelligence.core.base import IOCExtractor
 from intelligence.core.config import IntelligenceConfig
-from intelligence.core.types import IOCEntry, IOCTypes, new_id, now_iso
+from intelligence.core.types import IOCEntry, IOCTypes, now_iso
 
 
 IP_PATTERN = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
-DOMAIN_PATTERN = re.compile(r"\b([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}\b")
+DOMAIN_PATTERN = re.compile(
+    r"\b([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}\b"
+)
 URL_PATTERN = re.compile(r"https?://[^\s<>\"']+|ftp://[^\s<>\"']+")
 HASH_SHA256_PATTERN = re.compile(r"\b[A-Fa-f0-9]{64}\b")
 HASH_SHA1_PATTERN = re.compile(r"\b[A-Fa-f0-9]{40}\b")
@@ -25,8 +27,13 @@ USER_AGENT_PATTERN = re.compile(
 REGISTRY_PATTERN = re.compile(
     r"[HKCU|HKLM|HKCR|HKU|HKEY_][A-Z_\\0-9a-z]+",
 )
-MUTEX_PATTERN = re.compile(r"(Global|Local)\\?[A-Za-z0-9_\-]{8,64}",)
-FILENAME_PATTERN = re.compile(r"\b[\w\-]+\.(exe|dll|sys|ps1|vbs|js|py|bat|cmd|sh|pl|php|asp|jsp|war|jar|docm|xlsm|ppt m)\b", re.IGNORECASE)
+MUTEX_PATTERN = re.compile(
+    r"(Global|Local)\\?[A-Za-z0-9_\-]{8,64}",
+)
+FILENAME_PATTERN = re.compile(
+    r"\b[\w\-]+\.(exe|dll|sys|ps1|vbs|js|py|bat|cmd|sh|pl|php|asp|jsp|war|jar|docm|xlsm|ppt m)\b",
+    re.IGNORECASE,
+)
 
 PRIVATE_IP_RANGES = [
     re.compile(r"^10\."),
@@ -74,7 +81,9 @@ class IOCExtractorImpl(IOCExtractor):
             key = f"ip:{ip}"
             if key not in seen:
                 seen.add(key)
-                iocs.append(self._make_ioc(IOCTypes.IP, ip, context, source, ts, tags=["ip"]))
+                iocs.append(
+                    self._make_ioc(IOCTypes.IP, ip, context, source, ts, tags=["ip"])
+                )
 
         for match in DOMAIN_PATTERN.finditer(text):
             domain = match.group().lower()
@@ -84,35 +93,65 @@ class IOCExtractorImpl(IOCExtractor):
             if key not in seen:
                 seen.add(key)
                 tags = ["domain"]
-                iocs.append(self._make_ioc(IOCTypes.DOMAIN, domain, context, source, ts, tags=tags))
+                iocs.append(
+                    self._make_ioc(
+                        IOCTypes.DOMAIN, domain, context, source, ts, tags=tags
+                    )
+                )
 
         for match in URL_PATTERN.finditer(text):
             url = match.group()
             key = f"url:{url}"
             if key not in seen:
                 seen.add(key)
-                iocs.append(self._make_ioc(IOCTypes.URL, url, context, source, ts, tags=["url", "network"]))
+                iocs.append(
+                    self._make_ioc(
+                        IOCTypes.URL, url, context, source, ts, tags=["url", "network"]
+                    )
+                )
 
         for match in HASH_SHA256_PATTERN.finditer(text):
             h = match.group()
             key = f"sha256:{h}"
             if key not in seen:
                 seen.add(key)
-                iocs.append(self._make_ioc(IOCTypes.HASH_SHA256, h, context, source, ts, tags=["hash", "sha256"]))
+                iocs.append(
+                    self._make_ioc(
+                        IOCTypes.HASH_SHA256,
+                        h,
+                        context,
+                        source,
+                        ts,
+                        tags=["hash", "sha256"],
+                    )
+                )
 
         for match in HASH_SHA1_PATTERN.finditer(text):
             h = match.group()
             key = f"sha1:{h}"
             if key not in seen:
                 seen.add(key)
-                iocs.append(self._make_ioc(IOCTypes.HASH_SHA1, h, context, source, ts, tags=["hash", "sha1"]))
+                iocs.append(
+                    self._make_ioc(
+                        IOCTypes.HASH_SHA1,
+                        h,
+                        context,
+                        source,
+                        ts,
+                        tags=["hash", "sha1"],
+                    )
+                )
 
         for match in HASH_MD5_PATTERN.finditer(text):
             h = match.group()
             key = f"md5:{h}"
             if key not in seen:
                 seen.add(key)
-                iocs.append(self._make_ioc(IOCTypes.HASH_MD5, h, context, source, ts, tags=["hash", "md5"]))
+                iocs.append(
+                    self._make_ioc(
+                        IOCTypes.HASH_MD5, h, context, source, ts, tags=["hash", "md5"]
+                    )
+                )
 
         for match in FILENAME_PATTERN.finditer(text):
             fn = match.group()
@@ -120,9 +159,16 @@ class IOCExtractorImpl(IOCExtractor):
             if key not in seen:
                 seen.add(key)
                 tags = ["file"]
-                if any(fn.endswith(ext) for ext in [".exe", ".dll", ".sys", ".ps1", ".vbs", ".js"]):
+                if any(
+                    fn.endswith(ext)
+                    for ext in [".exe", ".dll", ".sys", ".ps1", ".vbs", ".js"]
+                ):
                     tags.append("executable")
-                iocs.append(self._make_ioc(IOCTypes.FILENAME, fn, context, source, ts, tags=tags))
+                iocs.append(
+                    self._make_ioc(
+                        IOCTypes.FILENAME, fn, context, source, ts, tags=tags
+                    )
+                )
 
         for match in USER_AGENT_PATTERN.finditer(text):
             ua = match.group().strip()[:200]
@@ -130,21 +176,43 @@ class IOCExtractorImpl(IOCExtractor):
                 key = f"ua:{ua}"
                 if key not in seen:
                     seen.add(key)
-                    iocs.append(self._make_ioc(IOCTypes.USER_AGENT, ua, context, source, ts, tags=["user_agent"]))
+                    iocs.append(
+                        self._make_ioc(
+                            IOCTypes.USER_AGENT,
+                            ua,
+                            context,
+                            source,
+                            ts,
+                            tags=["user_agent"],
+                        )
+                    )
 
         for match in REGISTRY_PATTERN.finditer(text):
             rp = match.group()
             key = f"registry:{rp}"
             if key not in seen:
                 seen.add(key)
-                iocs.append(self._make_ioc(IOCTypes.REGISTRY_PATH, rp, context, source, ts, tags=["registry"]))
+                iocs.append(
+                    self._make_ioc(
+                        IOCTypes.REGISTRY_PATH,
+                        rp,
+                        context,
+                        source,
+                        ts,
+                        tags=["registry"],
+                    )
+                )
 
         for match in EMAIL_PATTERN.finditer(text):
             em = match.group()
             key = f"email:{em}"
             if key not in seen:
                 seen.add(key)
-                iocs.append(self._make_ioc(IOCTypes.EMAIL, em, context, source, ts, tags=["email"]))
+                iocs.append(
+                    self._make_ioc(
+                        IOCTypes.EMAIL, em, context, source, ts, tags=["email"]
+                    )
+                )
 
         for ioc in iocs:
             await self.store_ioc(ioc)
@@ -167,14 +235,18 @@ class IOCExtractorImpl(IOCExtractor):
             if val:
                 all_text += str(val) + "\n"
 
-        return await self.extract_iocs(all_text, source, context=f"Session {source[:12]}")
+        return await self.extract_iocs(
+            all_text, source, context=f"Session {source[:12]}"
+        )
 
     async def store_ioc(self, ioc: IOCEntry) -> None:
         existing = self._store.get(ioc["id"])
         if existing:
             existing["last_seen"] = ioc["last_seen"]
             existing["confidence"] = max(existing["confidence"], ioc["confidence"])
-            existing["related_iocs"] = list(set(existing["related_iocs"] + ioc["related_iocs"]))
+            existing["related_iocs"] = list(
+                set(existing["related_iocs"] + ioc["related_iocs"])
+            )
         else:
             self._store[ioc["id"]] = ioc
 

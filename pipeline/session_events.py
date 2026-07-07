@@ -5,8 +5,9 @@ The SessionRecorder pipeline component aggregates these into complete session re
 
 Stream naming: honeypot:session:{honeypot}:{session_id}
 """
+
 from enum import Enum
-from typing import Any, Dict, Optional
+from typing import Optional
 from datetime import datetime
 import json
 import uuid
@@ -90,7 +91,10 @@ def make_session_event(
 
 
 def serialize_event(event: dict) -> dict:
-    return {k: json.dumps(v) if isinstance(v, (dict, list)) else str(v) for k, v in event.items()}
+    return {
+        k: json.dumps(v) if isinstance(v, (dict, list)) else str(v)
+        for k, v in event.items()
+    }
 
 
 def deserialize_event(event_data: dict) -> dict:

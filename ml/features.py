@@ -1,14 +1,16 @@
 """40+ feature extractors for ML classification."""
+
 import math
-import statistics
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 from datetime import datetime
 
 import numpy as np
 import pandas as pd
 
 
-def extract_features(event: Dict[str, Any], history: List[Dict] = None) -> Dict[str, float]:
+def extract_features(
+    event: Dict[str, Any], history: List[Dict] = None
+) -> Dict[str, float]:
     """Extract features from a single event with optional history."""
     features = {}
     data = event.get("data", {})
@@ -64,9 +66,17 @@ def _extract_honeypot_features(honeypot: str) -> Dict[str, float]:
 
 def _extract_event_type_features(event_type: str) -> Dict[str, float]:
     types = [
-        "connection", "login", "login_attempt", "command", "probe",
-        "credential_capture", "sql_injection_attempt", "canary_access",
-        "ntlm_capture", "file_access", "path_scan",
+        "connection",
+        "login",
+        "login_attempt",
+        "command",
+        "probe",
+        "credential_capture",
+        "sql_injection_attempt",
+        "canary_access",
+        "ntlm_capture",
+        "file_access",
+        "path_scan",
     ]
     result = {}
     for t in types:
@@ -87,19 +97,42 @@ def _extract_data_features(data: dict, honeypot: str) -> Dict[str, float]:
     features["password_entropy"] = _calc_entropy(password)
     features["username_has_digits"] = 1.0 if any(c.isdigit() for c in username) else 0.0
     features["password_has_digits"] = 1.0 if any(c.isdigit() for c in password) else 0.0
-    features["username_has_special"] = 1.0 if any(not c.isalnum() for c in username) else 0.0
-    features["password_has_special"] = 1.0 if any(not c.isalnum() for c in password) else 0.0
+    features["username_has_special"] = (
+        1.0 if any(not c.isalnum() for c in username) else 0.0
+    )
+    features["password_has_special"] = (
+        1.0 if any(not c.isalnum() for c in password) else 0.0
+    )
     features["username_has_upper"] = 1.0 if any(c.isupper() for c in username) else 0.0
     features["password_has_upper"] = 1.0 if any(c.isupper() for c in password) else 0.0
-    features["username_is_admin"] = 1.0 if username.lower() in ("admin", "root", "administrator") else 0.0
-    features["username_is_common"] = 1.0 if username.lower() in (
-        "admin", "root", "user", "test", "guest", "info", "support"
-    ) else 0.0
+    features["username_is_admin"] = (
+        1.0 if username.lower() in ("admin", "root", "administrator") else 0.0
+    )
+    features["username_is_common"] = (
+        1.0
+        if username.lower()
+        in ("admin", "root", "user", "test", "guest", "info", "support")
+        else 0.0
+    )
 
     # SQL keywords in data
-    sql_keywords = ["SELECT", "UNION", "DROP", "DELETE", "INSERT", "UPDATE", "OR 1=1", "' OR", "1=1", "--", "/*"]
+    sql_keywords = [
+        "SELECT",
+        "UNION",
+        "DROP",
+        "DELETE",
+        "INSERT",
+        "UPDATE",
+        "OR 1=1",
+        "' OR",
+        "1=1",
+        "--",
+        "/*",
+    ]
     combined_text = str(data)
-    features["sql_keyword_count"] = float(sum(1 for kw in sql_keywords if kw.upper() in combined_text.upper()))
+    features["sql_keyword_count"] = float(
+        sum(1 for kw in sql_keywords if kw.upper() in combined_text.upper())
+    )
 
     # Path analysis (HTTP)
     path = str(data.get("path", data.get("command", "")))
@@ -111,9 +144,11 @@ def _extract_data_features(data: dict, honeypot: str) -> Dict[str, float]:
     # User agent analysis
     ua = str(data.get("user_agent", ""))
     features["user_agent_length"] = float(len(ua))
-    features["has_common_browser"] = 1.0 if any(
-        b in ua for b in ["Mozilla", "Chrome", "Safari", "Firefox", "Edge"]
-    ) else 0.0
+    features["has_common_browser"] = (
+        1.0
+        if any(b in ua for b in ["Mozilla", "Chrome", "Safari", "Firefox", "Edge"])
+        else 0.0
+    )
 
     # Query param count
     query_params = data.get("query_params", {})
@@ -131,8 +166,21 @@ def _extract_data_features(data: dict, honeypot: str) -> Dict[str, float]:
     command = str(data.get("command", ""))
     features["command_length"] = float(len(command))
     features["command_entropy"] = _calc_entropy(command)
-    dangerous_cmds = ["wget", "curl", "nc", "ncat", "bash", "sh", "python", "perl", "wget ", "curl "]
-    features["has_dangerous_command"] = 1.0 if any(c in command.lower() for c in dangerous_cmds) else 0.0
+    dangerous_cmds = [
+        "wget",
+        "curl",
+        "nc",
+        "ncat",
+        "bash",
+        "sh",
+        "python",
+        "perl",
+        "wget ",
+        "curl ",
+    ]
+    features["has_dangerous_command"] = (
+        1.0 if any(c in command.lower() for c in dangerous_cmds) else 0.0
+    )
 
     return features
 
@@ -151,7 +199,9 @@ def _extract_raw_features(raw: str) -> Dict[str, float]:
     return features
 
 
-def _extract_history_features(event: dict, history: List[dict], honeypot: str) -> Dict[str, float]:
+def _extract_history_features(
+    event: dict, history: List[dict], honeypot: str
+) -> Dict[str, float]:
     features = {}
 
     if not history:
@@ -163,10 +213,19 @@ def _extract_history_features(event: dict, history: List[dict], honeypot: str) -
 
     ip = event.get("src_ip", "")
     now = datetime.utcnow()
-    window_60s = [h for h in history if (now - datetime.fromisoformat(h.get("timestamp", now.isoformat()))).total_seconds() < 60]
+    window_60s = [
+        h
+        for h in history
+        if (
+            now - datetime.fromisoformat(h.get("timestamp", now.isoformat()))
+        ).total_seconds()
+        < 60
+    ]
 
     features["events_last_60s"] = float(len(window_60s))
-    features["unique_ips_last_60s"] = float(len(set(h.get("src_ip", "") for h in window_60s)))
+    features["unique_ips_last_60s"] = float(
+        len(set(h.get("src_ip", "") for h in window_60s))
+    )
     features["attack_rate_per_min"] = features["events_last_60s"]
 
     # Interval between events from same IP
@@ -176,17 +235,28 @@ def _extract_history_features(event: dict, history: List[dict], honeypot: str) -
             datetime.fromisoformat(h.get("timestamp", now.isoformat()))
             for h in ip_events
         )
-        intervals = [(timestamps[i] - timestamps[i-1]).total_seconds() for i in range(1, len(timestamps))]
+        intervals = [
+            (timestamps[i] - timestamps[i - 1]).total_seconds()
+            for i in range(1, len(timestamps))
+        ]
         features["avg_interval_seconds"] = float(np.mean(intervals))
-        features["std_interval_seconds"] = float(np.std(intervals)) if len(intervals) > 1 else 0.0
-        features["connection_frequency"] = 60.0 / features["avg_interval_seconds"] if features["avg_interval_seconds"] > 0 else 0.0
+        features["std_interval_seconds"] = (
+            float(np.std(intervals)) if len(intervals) > 1 else 0.0
+        )
+        features["connection_frequency"] = (
+            60.0 / features["avg_interval_seconds"]
+            if features["avg_interval_seconds"] > 0
+            else 0.0
+        )
     else:
         features["avg_interval_seconds"] = 0.0
         features["std_interval_seconds"] = 0.0
         features["connection_frequency"] = 0.0
 
     # Honeypot diversity
-    touched_honeypots = set(h.get("honeypot", "") for h in history if h.get("src_ip") == ip)
+    touched_honeypots = set(
+        h.get("honeypot", "") for h in history if h.get("src_ip") == ip
+    )
     features["honeypots_touched"] = float(len(touched_honeypots))
     features["multi_honeypot_attacker"] = 1.0 if len(touched_honeypots) > 1 else 0.0
 
@@ -207,7 +277,9 @@ def _looks_like_base64(text: str) -> bool:
     return sum(1 for c in text if c in b64_chars) / len(text) > 0.85
 
 
-def extract_features_batch(events: List[Dict[str, Any]], history: List[Dict] = None) -> pd.DataFrame:
+def extract_features_batch(
+    events: List[Dict[str, Any]], history: List[Dict] = None
+) -> pd.DataFrame:
     """Extract features for a batch of events."""
     features_list = []
     for event in events:

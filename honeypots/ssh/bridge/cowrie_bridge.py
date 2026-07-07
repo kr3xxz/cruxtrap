@@ -11,7 +11,9 @@ CHANNEL = "honeypot:events"
 STREAM = "honeypot:events"
 MAXLEN = 100000
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 logger = logging.getLogger("cowrie_bridge")
 
 
@@ -57,7 +59,9 @@ async def bridge():
             count += 1
             now = asyncio.get_event_loop().time()
             if count == 1 or (count > 0 and now - last_log > 60):
-                logger.info(f"Forwarded Cowrie event #{count} to stream (event_type={event.get('event_type', 'unknown')})")
+                logger.info(
+                    f"Forwarded Cowrie event #{count} to stream (event_type={event.get('event_type', 'unknown')})"
+                )
                 last_log = now
 
         except Exception as e:

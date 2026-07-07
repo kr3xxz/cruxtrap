@@ -1,4 +1,5 @@
 """Extended geo endpoints with time-decay heatmap and detailed point data."""
+
 import logging
 from typing import Optional, List
 from pydantic import BaseModel
@@ -75,15 +76,17 @@ async def get_heatmap(
         decay = max(0.1, 1.0 - (avg_age / hours) * 0.7)
         intensity = round(raw_intensity * decay, 2)
 
-        result.append(HeatmapPoint(
-            latitude=float(r["latitude"]),
-            longitude=float(r["longitude"]),
-            intensity=min(intensity, 100.0),
-            attack_types=list(r["attack_types"]) if r["attack_types"] else [],
-            severities=list(r["severities"]) if r["severities"] else [],
-            country=r["country"],
-            city=r["city"],
-        ))
+        result.append(
+            HeatmapPoint(
+                latitude=float(r["latitude"]),
+                longitude=float(r["longitude"]),
+                intensity=min(intensity, 100.0),
+                attack_types=list(r["attack_types"]) if r["attack_types"] else [],
+                severities=list(r["severities"]) if r["severities"] else [],
+                country=r["country"],
+                city=r["city"],
+            )
+        )
 
     return result
 

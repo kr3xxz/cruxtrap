@@ -16,11 +16,8 @@ from intelligence.core.base import (
 from intelligence.core.config import IntelligenceConfig, DEFAULT_CONFIG
 from intelligence.core.types import (
     AttackChain,
-    DetectionGap,
-    IntentPrediction,
     IOCEntry,
     MalwareSample,
-    NarrativeReport,
     SigmaRule,
     YARARule,
 )
@@ -45,7 +42,9 @@ class IntelligenceEngine:
         self.sigma_generator: SigmaRuleGenerator = SigmaRuleGeneratorImpl(self.config)
         self.yara_generator: YARARuleGenerator = YARARuleGeneratorImpl(self.config)
         self.gap_analyzer: GapAnalyzer = GapAnalyzerImpl(self.config)
-        self.narrative_generator: NarrativeGenerator = NarrativeGeneratorImpl(self.config)
+        self.narrative_generator: NarrativeGenerator = NarrativeGeneratorImpl(
+            self.config
+        )
 
     async def initialize(self) -> None:
         self.logger.info("IntelligenceEngine initialising...")
@@ -86,16 +85,31 @@ class IntelligenceEngine:
             or a.get("type") in ("command", "COMMAND")
         ]
         files = [
-            {"filename": a.get("data", {}).get("filename", ""), "path": a.get("data", {}).get("path", "")}
+            {
+                "filename": a.get("data", {}).get("filename", ""),
+                "path": a.get("data", {}).get("path", ""),
+            }
             for a in actions
-            if a.get("action_type") in ("file_upload", "file_download", "FILE_UPLOAD", "FILE_DOWNLOAD", 7, 8)
+            if a.get("action_type")
+            in ("file_upload", "file_download", "FILE_UPLOAD", "FILE_DOWNLOAD", 7, 8)
             or a.get("type") in ("file_upload", "file_download")
         ]
         network_data = [
-            {"url": a.get("data", {}).get("url", ""), "target": a.get("data", {}).get("target", ""),
-             "port": a.get("data", {}).get("port", "")}
+            {
+                "url": a.get("data", {}).get("url", ""),
+                "target": a.get("data", {}).get("target", ""),
+                "port": a.get("data", {}).get("port", ""),
+            }
             for a in actions
-            if a.get("action_type") in ("network_connect", "NETWORK_CONNECT", "http_request", "HTTP_REQUEST", 14, 15)
+            if a.get("action_type")
+            in (
+                "network_connect",
+                "NETWORK_CONNECT",
+                "http_request",
+                "HTTP_REQUEST",
+                14,
+                15,
+            )
             or a.get("type") in ("network_connect", "http_request")
         ]
         raw_commands = session_data.get("commands", []) or []
@@ -105,7 +119,11 @@ class IntelligenceEngine:
 
         if self.config.enable_intent_prediction:
             intents = await self.intent_predictor.predict_intent(
-                session_id, actions, commands, files, network_data,
+                session_id,
+                actions,
+                commands,
+                files,
+                network_data,
             )
             result["intents"] = intents
         else:
@@ -113,13 +131,25 @@ class IntelligenceEngine:
 
         if self.config.enable_mitre_mapping:
             events = [
-                {"event_type": a.get("action_type", a.get("type", "")), "data": a.get("data", {}), "raw": a.get("raw", "")}
+                {
+                    "event_type": a.get("action_type", a.get("type", "")),
+                    "data": a.get("data", {}),
+                    "raw": a.get("raw", ""),
+                }
                 for a in actions
             ]
-            attack_chain = await self.mitre_mapper.build_attack_chain(session_id, events)
+            attack_chain = await self.mitre_mapper.build_attack_chain(
+                session_id, events
+            )
             result["attack_chain"] = attack_chain
         else:
-            attack_chain = AttackChain(session_id=session_id, mappings=[], ordered_phases=[], total_techniques=0, unique_tactics=[])
+            attack_chain = AttackChain(
+                session_id=session_id,
+                mappings=[],
+                ordered_phases=[],
+                total_techniques=0,
+                unique_tactics=[],
+            )
 
         if self.config.enable_ioc_extraction:
             iocs = await self.ioc_extractor.extract_from_session(session_data)
@@ -135,16 +165,26 @@ class IntelligenceEngine:
                 filename = action.get("data", {}).get("filename", "unknown.bin")
                 if file_data_b64:
                     import base64
+
                     try:
                         file_data = base64.b64decode(file_data_b64)
-                        if len(file_data) <= self.config.malware_max_size and len(file_data) > 0:
-                            sample = await self.malware_analyzer.analyze_sample(file_data, filename, session_id)
+                        if (
+                            len(file_data) <= self.config.malware_max_size
+                            and len(file_data) > 0
+                        ):
+                            sample = await self.malware_analyzer.analyze_sample(
+                                file_data, filename, session_id
+                            )
                             malware_samples.append(sample)
                             if self.config.enable_yara_generation:
-                                yara_rule = await self.yara_generator.generate_rule(sample, file_data)
+                                yara_rule = await self.yara_generator.generate_rule(
+                                    sample, file_data
+                                )
                                 result.setdefault("yara_rules", []).append(yara_rule)
                     except Exception:
-                        self.logger.warning("Failed to process file data for %s", filename)
+                        self.logger.warning(
+                            "Failed to process file data for %s", filename
+                        )
             result["malware_samples"] = malware_samples
         else:
             malware_samples = []
@@ -170,12 +210,16 @@ class IntelligenceEngine:
         if self.config.enable_gap_analysis:
             behaviors: List[Dict[str, Any]] = []
             for mapping in attack_chain.get("mappings", []):
-                behaviors.append({
-                    "technique_id": mapping["technique_id"],
-                    "technique_name": mapping["technique_name"],
-                    "tactic": mapping["tactic"],
-                })
-            gaps = await self.gap_analyzer.analyze_gaps(behaviors, sigma_rules, all_yara_rules)
+                behaviors.append(
+                    {
+                        "technique_id": mapping["technique_id"],
+                        "technique_name": mapping["technique_name"],
+                        "tactic": mapping["tactic"],
+                    }
+                )
+            gaps = await self.gap_analyzer.analyze_gaps(
+                behaviors, sigma_rules, all_yara_rules
+            )
             result["gaps"] = gaps
         else:
             gaps = []
@@ -193,7 +237,10 @@ class IntelligenceEngine:
 
         self.logger.info(
             "Session analysis complete: %d intents, %d techniques, %d IOCs, %d gaps",
-            len(intents), attack_chain.get("total_techniques", 0), len(iocs), len(gaps),
+            len(intents),
+            attack_chain.get("total_techniques", 0),
+            len(iocs),
+            len(gaps),
         )
         return result
 
@@ -203,12 +250,16 @@ class IntelligenceEngine:
         filename: str,
         source_session: str,
     ) -> MalwareSample:
-        sample = await self.malware_analyzer.analyze_sample(file_data, filename, source_session)
+        sample = await self.malware_analyzer.analyze_sample(
+            file_data, filename, source_session
+        )
         if self.config.enable_yara_generation:
             await self.yara_generator.generate_rule(sample, file_data)
         if self.config.enable_ioc_extraction:
             text = " ".join(sample.get("extracted_strings", []))
-            await self.ioc_extractor.extract_iocs(text, source=source_session, context=f"Malware: {filename}")
+            await self.ioc_extractor.extract_iocs(
+                text, source=source_session, context=f"Malware: {filename}"
+            )
         return sample
 
     async def get_all_sigma_rules(self) -> List[SigmaRule]:

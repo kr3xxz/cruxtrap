@@ -1,6 +1,6 @@
 """Comprehensive tests for all API routes (21 routers, ~95 endpoints)."""
+
 import pytest
-import json
 from httpx import AsyncClient, ASGITransport
 from api.main import app
 
@@ -12,6 +12,7 @@ def client():
 
 
 # ─── Health & Core ────────────────────────────────────────
+
 
 class TestHealth:
     @pytest.mark.asyncio
@@ -41,10 +42,13 @@ class TestHealth:
 
     @pytest.mark.asyncio
     async def test_websocket_ping(self, client):
-        pytest.skip("httpx.AsyncClient does not support WebSocket; tested manually in production")
+        pytest.skip(
+            "httpx.AsyncClient does not support WebSocket; tested manually in production"
+        )
 
 
 # ─── Dashboard ────────────────────────────────────────────
+
 
 class TestDashboard:
     @pytest.mark.asyncio
@@ -107,6 +111,7 @@ class TestDashboard:
 
 # ─── Attacks ──────────────────────────────────────────────
 
+
 class TestAttacks:
     @pytest.mark.asyncio
     async def test_list_attacks(self, client):
@@ -139,6 +144,7 @@ class TestAttacks:
 
 # ─── ML ───────────────────────────────────────────────────
 
+
 class TestML:
     @pytest.mark.asyncio
     async def test_model_info(self, client):
@@ -153,12 +159,15 @@ class TestML:
     @pytest.mark.asyncio
     async def test_predict_post(self, client):
         async with client as ac:
-            resp = await ac.post("/api/ml/predict", json={
-                "honeypot": "ssh",
-                "event_type": "login_attempt",
-                "src_ip": "10.0.0.1",
-                "data": {"username": "root", "password": "admin123"},
-            })
+            resp = await ac.post(
+                "/api/ml/predict",
+                json={
+                    "honeypot": "ssh",
+                    "event_type": "login_attempt",
+                    "src_ip": "10.0.0.1",
+                    "data": {"username": "root", "password": "admin123"},
+                },
+            )
         assert resp.status_code in (200, 503)
         if resp.status_code == 200:
             data = resp.json()
@@ -169,11 +178,14 @@ class TestML:
     @pytest.mark.asyncio
     async def test_predict_post_minimal(self, client):
         async with client as ac:
-            resp = await ac.post("/api/ml/predict", json={
-                "honeypot": "unknown",
-                "event_type": "unknown",
-                "src_ip": "0.0.0.0",
-            })
+            resp = await ac.post(
+                "/api/ml/predict",
+                json={
+                    "honeypot": "unknown",
+                    "event_type": "unknown",
+                    "src_ip": "0.0.0.0",
+                },
+            )
         assert resp.status_code in (200, 503)
 
     @pytest.mark.asyncio
@@ -200,6 +212,7 @@ class TestML:
 
 # ─── Blocking ─────────────────────────────────────────────
 
+
 class TestBlocking:
     @pytest.mark.asyncio
     async def test_list_blocked(self, client):
@@ -219,12 +232,15 @@ class TestBlocking:
     @pytest.mark.asyncio
     async def test_block_ip(self, client):
         async with client as ac:
-            resp = await ac.post("/api/blocked-ips", json={
-                "ip": "10.0.0.99",
-                "reason": "test",
-                "confidence": 0.9,
-                "expires_hours": 24,
-            })
+            resp = await ac.post(
+                "/api/blocked-ips",
+                json={
+                    "ip": "10.0.0.99",
+                    "reason": "test",
+                    "confidence": 0.9,
+                    "expires_hours": 24,
+                },
+            )
         assert resp.status_code in (200, 503)
         if resp.status_code == 200:
             data = resp.json()
@@ -234,20 +250,35 @@ class TestBlocking:
     @pytest.mark.asyncio
     async def test_block_ip_duplicate(self, client):
         async with client as ac:
-            await ac.post("/api/blocked-ips", json={
-                "ip": "10.0.0.98", "reason": "test", "confidence": 0.9,
-            })
-            resp = await ac.post("/api/blocked-ips", json={
-                "ip": "10.0.0.98", "reason": "test", "confidence": 0.9,
-            })
+            await ac.post(
+                "/api/blocked-ips",
+                json={
+                    "ip": "10.0.0.98",
+                    "reason": "test",
+                    "confidence": 0.9,
+                },
+            )
+            resp = await ac.post(
+                "/api/blocked-ips",
+                json={
+                    "ip": "10.0.0.98",
+                    "reason": "test",
+                    "confidence": 0.9,
+                },
+            )
         assert resp.status_code in (409, 503)
 
     @pytest.mark.asyncio
     async def test_unblock_ip(self, client):
         async with client as ac:
-            await ac.post("/api/blocked-ips", json={
-                "ip": "10.0.0.97", "reason": "test", "confidence": 0.9,
-            })
+            await ac.post(
+                "/api/blocked-ips",
+                json={
+                    "ip": "10.0.0.97",
+                    "reason": "test",
+                    "confidence": 0.9,
+                },
+            )
             resp = await ac.request("DELETE", "/api/blocked-ips/10.0.0.97")
         assert resp.status_code in (200, 503)
 
@@ -272,10 +303,11 @@ class TestBlocking:
             resp = await ac.get("/api/blocked-ips/check/1.2.3.999")
         assert resp.status_code in (200, 503)
         if resp.status_code == 200:
-            assert resp.json()["blocked"] == False
+            assert not resp.json()["blocked"]
 
 
 # ─── Reputation ───────────────────────────────────────────
+
 
 class TestReputation:
     @pytest.mark.asyncio
@@ -311,6 +343,7 @@ class TestReputation:
 
 # ─── Forecast ─────────────────────────────────────────────
 
+
 class TestForecast:
     @pytest.mark.asyncio
     async def test_get_forecast(self, client):
@@ -324,6 +357,7 @@ class TestForecast:
 
 # ─── Federation ───────────────────────────────────────────
 
+
 class TestFederation:
     @pytest.mark.asyncio
     async def test_list_peers(self, client):
@@ -334,10 +368,13 @@ class TestFederation:
     @pytest.mark.asyncio
     async def test_add_peer(self, client):
         async with client as ac:
-            resp = await ac.post("/api/federation/peers", json={
-                "name": "test-peer",
-                "url": "http://peer.example.com:8000",
-            })
+            resp = await ac.post(
+                "/api/federation/peers",
+                json={
+                    "name": "test-peer",
+                    "url": "http://peer.example.com:8000",
+                },
+            )
         assert resp.status_code in (201, 503)
 
     @pytest.mark.asyncio
@@ -361,6 +398,7 @@ class TestFederation:
 
 # ─── Payloads ─────────────────────────────────────────────
 
+
 class TestPayloads:
     @pytest.mark.asyncio
     async def test_list_payloads(self, client):
@@ -383,6 +421,7 @@ class TestPayloads:
 
 # ─── Geo ──────────────────────────────────────────────────
 
+
 class TestGeo:
     @pytest.mark.asyncio
     async def test_heatmap(self, client):
@@ -398,6 +437,7 @@ class TestGeo:
 
 
 # ─── WAF ──────────────────────────────────────────────────
+
 
 class TestWAF:
     @pytest.mark.asyncio
@@ -426,6 +466,7 @@ class TestWAF:
 
 
 # ─── Sessions ─────────────────────────────────────────────
+
 
 class TestSessions:
     @pytest.mark.asyncio
@@ -470,6 +511,7 @@ class TestSessions:
 
 # ─── Attackers ────────────────────────────────────────────
 
+
 class TestAttackers:
     @pytest.mark.asyncio
     async def test_list_attackers(self, client):
@@ -495,6 +537,7 @@ class TestAttackers:
 
 # ─── Canary ───────────────────────────────────────────────
 
+
 class TestCanary:
     @pytest.mark.asyncio
     async def test_canary_events(self, client):
@@ -510,6 +553,7 @@ class TestCanary:
 
 
 # ─── Threat Intel ─────────────────────────────────────────
+
 
 class TestThreatIntel:
     @pytest.mark.asyncio
@@ -533,6 +577,7 @@ class TestThreatIntel:
 
 # ─── Campaigns / Correlation ──────────────────────────────
 
+
 class TestCorrelation:
     @pytest.mark.asyncio
     async def test_list_campaigns(self, client):
@@ -551,6 +596,7 @@ class TestCorrelation:
 
 
 # ─── Intelligence ─────────────────────────────────────────
+
 
 class TestIntelligence:
     @pytest.mark.asyncio
@@ -580,24 +626,36 @@ class TestIntelligence:
     @pytest.mark.asyncio
     async def test_analyze_session(self, client):
         async with client as ac:
-            resp = await ac.post("/api/intelligence/analyze-session", json={
-                "session_id": "test-session",
-                "commands": ["whoami", "id"],
-                "honeypot": "ssh",
-                "src_ip": "10.0.0.1",
-            })
+            resp = await ac.post(
+                "/api/intelligence/analyze-session",
+                json={
+                    "session_id": "test-session",
+                    "commands": ["whoami", "id"],
+                    "honeypot": "ssh",
+                    "src_ip": "10.0.0.1",
+                },
+            )
         assert resp.status_code in (200, 503)
 
     @pytest.mark.asyncio
     async def test_analyze_file(self, client):
         async with client as ac:
-            resp = await ac.post("/api/intelligence/analyze-file", files={
-                "file": ("test.exe", b"UEsDBBQAAAAIAAAA", "application/octet-stream"),
-            }, data={"source_session": "manual"})
+            resp = await ac.post(
+                "/api/intelligence/analyze-file",
+                files={
+                    "file": (
+                        "test.exe",
+                        b"UEsDBBQAAAAIAAAA",
+                        "application/octet-stream",
+                    ),
+                },
+                data={"source_session": "manual"},
+            )
         assert resp.status_code in (200, 503)
 
 
 # ─── Enterprise ───────────────────────────────────────────
+
 
 class TestEnterprise:
     @pytest.mark.asyncio
@@ -645,7 +703,9 @@ class TestEnterprise:
     @pytest.mark.asyncio
     async def test_deception_detection_by_session(self, client):
         async with client as ac:
-            resp = await ac.get("/api/enterprise/deception-detection/session/nonexistent")
+            resp = await ac.get(
+                "/api/enterprise/deception-detection/session/nonexistent"
+            )
         assert resp.status_code in (200, 404, 503)
 
     @pytest.mark.asyncio
@@ -681,13 +741,17 @@ class TestEnterprise:
     @pytest.mark.asyncio
     async def test_validate_sigma(self, client):
         async with client as ac:
-            resp = await ac.post("/api/enterprise/cruxdr/validate-sigma", params={
-                "rule_yaml": "title: Test Rule\ndetection:\n  selection:\n    event_type: test\n  condition: selection\n"
-            })
+            resp = await ac.post(
+                "/api/enterprise/cruxdr/validate-sigma",
+                params={
+                    "rule_yaml": "title: Test Rule\ndetection:\n  selection:\n    event_type: test\n  condition: selection\n"
+                },
+            )
         assert resp.status_code in (200, 500, 503)
 
 
 # ─── Investigation ────────────────────────────────────────
+
 
 class TestInvestigation:
     @pytest.mark.asyncio
@@ -741,6 +805,7 @@ class TestInvestigation:
 
 # ─── IOCs ─────────────────────────────────────────────────
 
+
 class TestIOCs:
     @pytest.mark.asyncio
     async def test_list_iocs(self, client):
@@ -759,6 +824,7 @@ class TestIOCs:
 
 
 # ─── Threat Platform ──────────────────────────────────────
+
 
 class TestThreatPlatform:
     @pytest.mark.asyncio
@@ -815,25 +881,29 @@ class TestThreatPlatform:
     @pytest.mark.asyncio
     async def test_natural_language_search(self, client):
         async with client as ac:
-            resp = await ac.post("/api/enterprise/search/natural", params={
-                "query": "show me all attacks from China in the last 24 hours"
-            })
+            resp = await ac.post(
+                "/api/enterprise/search/natural",
+                params={"query": "show me all attacks from China in the last 24 hours"},
+            )
         assert resp.status_code in (200, 503)
 
     @pytest.mark.asyncio
     async def test_generate_summary(self, client):
         async with client as ac:
-            resp = await ac.post("/api/enterprise/summaries/generate", json={
-                "time_range_hours": 24,
-                "focus": "all"
-            })
+            resp = await ac.post(
+                "/api/enterprise/summaries/generate",
+                json={"time_range_hours": 24, "focus": "all"},
+            )
         assert resp.status_code in (200, 503)
 
     @pytest.mark.asyncio
     async def test_generate_report(self, client):
         async with client as ac:
-            resp = await ac.post("/api/enterprise/reports/generate", json={
-                "type": "summary",
-                "time_range_hours": 24,
-            })
+            resp = await ac.post(
+                "/api/enterprise/reports/generate",
+                json={
+                    "type": "summary",
+                    "time_range_hours": 24,
+                },
+            )
         assert resp.status_code in (200, 503)

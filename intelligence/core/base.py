@@ -24,12 +24,10 @@ class IntelligenceComponent(ABC):
         self.logger = logging.getLogger(f"intelligence.{self.__class__.__name__}")
 
     @abstractmethod
-    async def initialize(self) -> None:
-        ...
+    async def initialize(self) -> None: ...
 
     @abstractmethod
-    async def shutdown(self) -> None:
-        ...
+    async def shutdown(self) -> None: ...
 
 
 class IntentPredictor(IntelligenceComponent):
@@ -41,8 +39,7 @@ class IntentPredictor(IntelligenceComponent):
         commands: List[str],
         files: List[Dict[str, Any]],
         network_data: List[Dict[str, Any]],
-    ) -> List[IntentPrediction]:
-        ...
+    ) -> List[IntentPrediction]: ...
 
 
 class MITREMapper(IntelligenceComponent):
@@ -52,16 +49,14 @@ class MITREMapper(IntelligenceComponent):
         event_type: str,
         data: Dict[str, Any],
         raw: str,
-    ) -> Optional[MITREMapping]:
-        ...
+    ) -> Optional[MITREMapping]: ...
 
     @abstractmethod
     async def build_attack_chain(
         self,
         session_id: str,
         events: List[Dict[str, Any]],
-    ) -> AttackChain:
-        ...
+    ) -> AttackChain: ...
 
 
 class IOCExtractor(IntelligenceComponent):
@@ -71,19 +66,16 @@ class IOCExtractor(IntelligenceComponent):
         text: str,
         source: str,
         context: str = "",
-    ) -> List[IOCEntry]:
-        ...
+    ) -> List[IOCEntry]: ...
 
     @abstractmethod
     async def extract_from_session(
         self,
         session_data: Dict[str, Any],
-    ) -> List[IOCEntry]:
-        ...
+    ) -> List[IOCEntry]: ...
 
     @abstractmethod
-    async def store_ioc(self, ioc: IOCEntry) -> None:
-        ...
+    async def store_ioc(self, ioc: IOCEntry) -> None: ...
 
     @abstractmethod
     async def search_iocs(
@@ -91,8 +83,7 @@ class IOCExtractor(IntelligenceComponent):
         ioc_type: Optional[str] = None,
         value: Optional[str] = None,
         limit: int = 100,
-    ) -> List[IOCEntry]:
-        ...
+    ) -> List[IOCEntry]: ...
 
 
 class MalwareAnalyzer(IntelligenceComponent):
@@ -102,16 +93,13 @@ class MalwareAnalyzer(IntelligenceComponent):
         file_data: bytes,
         filename: str,
         source_session: str,
-    ) -> MalwareSample:
-        ...
+    ) -> MalwareSample: ...
 
     @abstractmethod
-    async def extract_strings(self, data: bytes) -> List[str]:
-        ...
+    async def extract_strings(self, data: bytes) -> List[str]: ...
 
     @abstractmethod
-    async def calculate_entropy(self, data: bytes) -> float:
-        ...
+    async def calculate_entropy(self, data: bytes) -> float: ...
 
 
 class SigmaRuleGenerator(IntelligenceComponent):
@@ -123,12 +111,10 @@ class SigmaRuleGenerator(IntelligenceComponent):
         tactic: str,
         observables: Dict[str, Any],
         confidence: float,
-    ) -> Optional[SigmaRule]:
-        ...
+    ) -> Optional[SigmaRule]: ...
 
     @abstractmethod
-    async def validate_rule(self, rule: SigmaRule) -> bool:
-        ...
+    async def validate_rule(self, rule: SigmaRule) -> bool: ...
 
 
 class YARARuleGenerator(IntelligenceComponent):
@@ -137,8 +123,7 @@ class YARARuleGenerator(IntelligenceComponent):
         self,
         sample: MalwareSample,
         sample_data: bytes,
-    ) -> YARARule:
-        ...
+    ) -> YARARule: ...
 
 
 class GapAnalyzer(IntelligenceComponent):
@@ -148,8 +133,7 @@ class GapAnalyzer(IntelligenceComponent):
         behaviors: List[Dict[str, Any]],
         sigma_rules: List[SigmaRule],
         yara_rules: List[YARARule],
-    ) -> List[DetectionGap]:
-        ...
+    ) -> List[DetectionGap]: ...
 
 
 class NarrativeGenerator(IntelligenceComponent):
@@ -162,5 +146,4 @@ class NarrativeGenerator(IntelligenceComponent):
         iocs: List[IOCEntry],
         malware_samples: List[MalwareSample],
         raw_session: Dict[str, Any],
-    ) -> NarrativeReport:
-        ...
+    ) -> NarrativeReport: ...

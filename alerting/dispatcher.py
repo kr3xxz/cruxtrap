@@ -1,9 +1,8 @@
 """Alert dispatcher that evaluates events and runs playbooks."""
+
 import os
-import json
 import logging
 import asyncio
-from datetime import datetime, timezone
 from typing import Optional
 
 from alerting.engine import RuleEngine
@@ -53,17 +52,18 @@ class AlertDispatcher:
             return False
         try:
             import aiohttp
+
             embed = {
                 "title": f"🚨 CRUXTRAP Alert: {alert['rule_title']}",
-                "color": 0xFF0000 if alert['level'] == 'critical' else 0xFFA500,
+                "color": 0xFF0000 if alert["level"] == "critical" else 0xFFA500,
                 "fields": [
-                    {"name": "Level", "value": alert['level'].upper(), "inline": True},
-                    {"name": "Rule", "value": alert['rule_id'], "inline": True},
-                    {"name": "Source IP", "value": alert['src_ip'], "inline": True},
-                    {"name": "Honeypot", "value": alert['honeypot'], "inline": True},
-                    {"name": "Event", "value": alert['event_type'], "inline": True},
+                    {"name": "Level", "value": alert["level"].upper(), "inline": True},
+                    {"name": "Rule", "value": alert["rule_id"], "inline": True},
+                    {"name": "Source IP", "value": alert["src_ip"], "inline": True},
+                    {"name": "Honeypot", "value": alert["honeypot"], "inline": True},
+                    {"name": "Event", "value": alert["event_type"], "inline": True},
                 ],
-                "timestamp": alert['timestamp'],
+                "timestamp": alert["timestamp"],
             }
             async with aiohttp.ClientSession() as session:
                 async with session.post(webhook, json={"embeds": [embed]}) as resp:

@@ -11,13 +11,10 @@ from __future__ import annotations
 
 import base64
 import io
-import json
 import logging
 import os
 import random
-import re
 import secrets
-import string
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -55,7 +52,7 @@ def _pem_header_footer(label: str, body_len: int = 512) -> Tuple[str, str, str]:
     body = base64.b64encode(os.urandom(body_len)).decode()[:body_len]
     return (
         f"-----BEGIN {label}-----",
-        "\n".join(body[i:i + 64] for i in range(0, len(body), 64)),
+        "\n".join(body[i : i + 64] for i in range(0, len(body), 64)),
         f"-----END {label}-----",
     )
 
@@ -165,9 +162,10 @@ class FakeFilesystemBuilder:
         """Render a realistic ``.bash_history`` file."""
         lines: List[str] = []
         for i, cmd in enumerate(commands, 1):
-            timestamp = (datetime.now(timezone.utc) - timedelta(
-                seconds=(len(commands) - i) * 60 + len(commands) * 60
-            )).strftime("%s")
+            timestamp = (
+                datetime.now(timezone.utc)
+                - timedelta(seconds=(len(commands) - i) * 60 + len(commands) * 60)
+            ).strftime("%s")
             lines.append(f"#{timestamp}\n{cmd}")
         return "\n".join(lines) + "\n"
 
@@ -244,7 +242,7 @@ class FakeFilesystemBuilder:
         out = io.StringIO()
         out.write("version: '3.8'\n\nservices:\n")
         out.write(f"  {svc_name}:\n")
-        out.write(f"    build: .\n")
+        out.write("    build: .\n")
         out.write(f"    image: {image}\n")
         if ports:
             out.write("    ports:\n")
@@ -299,23 +297,51 @@ class FakeFilesystemBuilder:
         out.write("-- CRUXTRAP Generated Database Dump\n")
         out.write(f"-- Generated: {datetime.now(timezone.utc).isoformat()}\n")
         out.write("-- Server version: 8.0.33\n\n")
-        out.write("SET SQL_MODE = \"NO_AUTO_VALUE_ON_ZERO\";\n")
+        out.write('SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";\n')
         out.write("START TRANSACTION;\n")
-        out.write("SET time_zone = \"+00:00\";\n\n")
+        out.write('SET time_zone = "+00:00";\n\n')
 
         cols_map: Dict[str, List[str]] = {
             "users": ["id", "username", "email", "password_hash", "created_at", "role"],
             "products": ["id", "name", "sku", "price", "stock", "category_id"],
             "orders": ["id", "user_id", "total", "status", "created_at"],
-            "transactions": ["id", "order_id", "amount", "currency", "status", "timestamp"],
+            "transactions": [
+                "id",
+                "order_id",
+                "amount",
+                "currency",
+                "status",
+                "timestamp",
+            ],
             "sessions": ["id", "user_id", "token", "ip_address", "expires_at"],
             "api_keys": ["id", "key", "name", "permissions", "created_by"],
-            "audit_log": ["id", "user_id", "action", "resource", "details", "created_at"],
+            "audit_log": [
+                "id",
+                "user_id",
+                "action",
+                "resource",
+                "details",
+                "created_at",
+            ],
         }
         inserts: Dict[str, List[List[str]]] = {
             "users": [
-                ["1", "admin", "admin@enterprise.local", "$6$xyz...hash...", "2024-01-01 00:00:00", "admin"],
-                ["2", "jdoe", "jdoe@enterprise.local", "$6$abc...hash...", "2024-01-15 08:30:00", "user"],
+                [
+                    "1",
+                    "admin",
+                    "admin@enterprise.local",
+                    "$6$xyz...hash...",
+                    "2024-01-01 00:00:00",
+                    "admin",
+                ],
+                [
+                    "2",
+                    "jdoe",
+                    "jdoe@enterprise.local",
+                    "$6$abc...hash...",
+                    "2024-01-15 08:30:00",
+                    "user",
+                ],
             ],
             "products": [
                 ["1", "Enterprise Widget", "EW-001", "49.99", "100", "1"],
@@ -330,12 +356,33 @@ class FakeFilesystemBuilder:
             out.write(f"CREATE TABLE `{tname}` (\n")
             col_defs: List[str] = []
             for c in columns:
-                ctype = "INT(11)" if c in ("id", "stock", "category_id") else \
-                        "DECIMAL(10,2)" if c in ("price", "total", "amount") else \
-                        "VARCHAR(255)" if c in ("username", "name", "email", "role", "status", "sku", "currency", "action", "resource") else \
-                        "TEXT" if c in ("password_hash", "details", "token", "key", "permissions") else \
-                        "DATETIME"
-                nullable = " NOT NULL" if c in ("id", "username", "email", "name") else " DEFAULT NULL"
+                ctype = (
+                    "INT(11)"
+                    if c in ("id", "stock", "category_id")
+                    else "DECIMAL(10,2)"
+                    if c in ("price", "total", "amount")
+                    else "VARCHAR(255)"
+                    if c
+                    in (
+                        "username",
+                        "name",
+                        "email",
+                        "role",
+                        "status",
+                        "sku",
+                        "currency",
+                        "action",
+                        "resource",
+                    )
+                    else "TEXT"
+                    if c in ("password_hash", "details", "token", "key", "permissions")
+                    else "DATETIME"
+                )
+                nullable = (
+                    " NOT NULL"
+                    if c in ("id", "username", "email", "name")
+                    else " DEFAULT NULL"
+                )
                 extra = " AUTO_INCREMENT" if c == "id" else ""
                 col_defs.append(f"  `{c}` {ctype}{nullable}{extra}")
             col_defs.append("  PRIMARY KEY (`id`)")
@@ -345,8 +392,7 @@ class FakeFilesystemBuilder:
             if tname in inserts:
                 rows = inserts[tname]
                 vals_str = ",\n".join(
-                    "(" + ", ".join(f"'{v}'" for v in row) + ")"
-                    for row in rows
+                    "(" + ", ".join(f"'{v}'" for v in row) + ")" for row in rows
                 )
                 col_str = ", ".join(f"`{c}`" for c in columns)
                 out.write(f"INSERT INTO `{tname}` ({col_str}) VALUES\n{vals_str};\n")
@@ -415,8 +461,11 @@ class FakeFilesystemBuilder:
         emp_count: int,
     ) -> FakeDirectory:
         return {
-            "name": "", "path": "/",
-            "owner": "root", "group": "root", "permissions": "755",
+            "name": "",
+            "path": "/",
+            "owner": "root",
+            "group": "root",
+            "permissions": "755",
             "created": _random_ts(rng.randint(0, 1000000), 365),
             "modified": _random_ts(rng.randint(0, 1000000), 1),
             "children": [
@@ -430,78 +479,128 @@ class FakeFilesystemBuilder:
         }
 
     def _build_home(
-        self, rng: random.Random, enterprise: str, count: int,
+        self,
+        rng: random.Random,
+        enterprise: str,
+        count: int,
     ) -> FakeDirectory:
         users: List[FakeDirectory] = []
         for i in range(min(count, 80)):
             uname = f"user{i + 1}"
-            uid = 1000 + i
             ts = _random_ts(rng.randint(0, 1000000), 365)
             home_files: List[FakeFile] = [
                 {
                     "name": ".bashrc",
                     "path": f"/home/{uname}/.bashrc",
-                    "owner": uname, "group": uname, "permissions": "644",
-                    "size": 512, "created": ts, "modified": ts,
+                    "owner": uname,
+                    "group": uname,
+                    "permissions": "644",
+                    "size": 512,
+                    "created": ts,
+                    "modified": ts,
                     "content_type": "text/plain",
-                    "is_hidden": True, "is_encrypted": False, "metadata": {},
+                    "is_hidden": True,
+                    "is_encrypted": False,
+                    "metadata": {},
                     "content": (
-                        f"# ~/.bashrc\n"
-                        f"export PS1='\\u@\\h:\\w\\$ '\n"
-                        f"export EDITOR=vim\n"
-                        f"alias ll='ls -alF'\n"
-                        f"alias gs='git status'\n"
-                        f"alias k='kubectl'\n"
-                        f"alias d='docker'\n"
+                        "# ~/.bashrc\n"
+                        "export PS1='\\u@\\h:\\w\\$ '\n"
+                        "export EDITOR=vim\n"
+                        "alias ll='ls -alF'\n"
+                        "alias gs='git status'\n"
+                        "alias k='kubectl'\n"
+                        "alias d='docker'\n"
                     ),
                 },
                 {
                     "name": ".profile",
                     "path": f"/home/{uname}/.profile",
-                    "owner": uname, "group": uname, "permissions": "644",
-                    "size": 200, "created": ts, "modified": ts,
+                    "owner": uname,
+                    "group": uname,
+                    "permissions": "644",
+                    "size": 200,
+                    "created": ts,
+                    "modified": ts,
                     "content_type": "text/plain",
-                    "is_hidden": True, "is_encrypted": False, "metadata": {},
-                    "content": "umask 022\nif [ -n \"$BASH_VERSION\" ]; then\n    if [ -f \"$HOME/.bashrc\" ]; then\n        . \"$HOME/.bashrc\"\n    fi\nfi\n",
+                    "is_hidden": True,
+                    "is_encrypted": False,
+                    "metadata": {},
+                    "content": 'umask 022\nif [ -n "$BASH_VERSION" ]; then\n    if [ -f "$HOME/.bashrc" ]; then\n        . "$HOME/.bashrc"\n    fi\nfi\n',
                 },
                 {
                     "name": ".gitconfig",
                     "path": f"/home/{uname}/.gitconfig",
-                    "owner": uname, "group": uname, "permissions": "644",
-                    "size": 350, "created": ts, "modified": ts,
+                    "owner": uname,
+                    "group": uname,
+                    "permissions": "644",
+                    "size": 350,
+                    "created": ts,
+                    "modified": ts,
                     "content_type": "text/plain",
-                    "is_hidden": True, "is_encrypted": False, "metadata": {},
-                    "content": self.render_git_config({"name": f"User {i+1}", "email": f"{uname}@enterprise.local"}),
+                    "is_hidden": True,
+                    "is_encrypted": False,
+                    "metadata": {},
+                    "content": self.render_git_config(
+                        {"name": f"User {i+1}", "email": f"{uname}@enterprise.local"}
+                    ),
                 },
             ]
 
             ssh_dir: FakeDirectory = {
-                "name": ".ssh", "path": f"/home/{uname}/.ssh",
-                "owner": uname, "group": uname, "permissions": "700",
-                "created": ts, "modified": ts,
-                "children": [], "files": [
+                "name": ".ssh",
+                "path": f"/home/{uname}/.ssh",
+                "owner": uname,
+                "group": uname,
+                "permissions": "700",
+                "created": ts,
+                "modified": ts,
+                "children": [],
+                "files": [
                     {
-                        "name": "id_rsa", "path": f"/home/{uname}/.ssh/id_rsa",
-                        "owner": uname, "group": uname, "permissions": "600",
-                        "size": 1679, "created": ts, "modified": ts,
+                        "name": "id_rsa",
+                        "path": f"/home/{uname}/.ssh/id_rsa",
+                        "owner": uname,
+                        "group": uname,
+                        "permissions": "600",
+                        "size": 1679,
+                        "created": ts,
+                        "modified": ts,
                         "content_type": "application/pem-key",
-                        "is_hidden": True, "is_encrypted": False, "metadata": {},
-                        "content": "\n".join(_pem_header_footer("RSA PRIVATE KEY", 512)),
+                        "is_hidden": True,
+                        "is_encrypted": False,
+                        "metadata": {},
+                        "content": "\n".join(
+                            _pem_header_footer("RSA PRIVATE KEY", 512)
+                        ),
                     },
                     {
-                        "name": "id_rsa.pub", "path": f"/home/{uname}/.ssh/id_rsa.pub",
-                        "owner": uname, "group": uname, "permissions": "644",
-                        "size": 450, "created": ts, "modified": ts,
+                        "name": "id_rsa.pub",
+                        "path": f"/home/{uname}/.ssh/id_rsa.pub",
+                        "owner": uname,
+                        "group": uname,
+                        "permissions": "644",
+                        "size": 450,
+                        "created": ts,
+                        "modified": ts,
                         "content_type": "text/plain",
-                        "is_hidden": True, "is_encrypted": False, "metadata": {},
+                        "is_hidden": True,
+                        "is_encrypted": False,
+                        "metadata": {},
                         "content": f"ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC{secrets.token_hex(40)} {uname}@workstation\n",
                     },
                     {
-                        "name": "authorized_keys", "path": f"/home/{uname}/.ssh/authorized_keys",
-                        "owner": uname, "group": uname, "permissions": "600",
-                        "size": 450, "created": ts, "modified": ts,
+                        "name": "authorized_keys",
+                        "path": f"/home/{uname}/.ssh/authorized_keys",
+                        "owner": uname,
+                        "group": uname,
+                        "permissions": "600",
+                        "size": 450,
+                        "created": ts,
+                        "modified": ts,
                         "content_type": "text/plain",
-                        "is_hidden": True, "is_encrypted": False, "metadata": {},
+                        "is_hidden": True,
+                        "is_encrypted": False,
+                        "metadata": {},
                         "content": f"ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC{secrets.token_hex(40)} {uname}@workstation\n",
                     },
                 ],
@@ -509,58 +608,97 @@ class FakeFilesystemBuilder:
 
             subdirs: List[FakeDirectory] = [ssh_dir]
             dir_entry: FakeDirectory = {
-                "name": uname, "path": f"/home/{uname}",
-                "owner": uname, "group": uname, "permissions": "755",
-                "created": ts, "modified": ts,
+                "name": uname,
+                "path": f"/home/{uname}",
+                "owner": uname,
+                "group": uname,
+                "permissions": "755",
+                "created": ts,
+                "modified": ts,
                 "children": subdirs,
                 "files": home_files,
             }
             users.append(dir_entry)
 
         return {
-            "name": "home", "path": "/home",
-            "owner": "root", "group": "root", "permissions": "755",
+            "name": "home",
+            "path": "/home",
+            "owner": "root",
+            "group": "root",
+            "permissions": "755",
             "created": _random_ts(rng.randint(0, 1000000), 365),
             "modified": _random_ts(rng.randint(0, 1000000), 1),
-            "children": users, "files": [],
+            "children": users,
+            "files": [],
         }
 
     def _build_etc(
-        self, rng: random.Random, enterprise: str, domain: str,
+        self,
+        rng: random.Random,
+        enterprise: str,
+        domain: str,
     ) -> FakeDirectory:
         hostname = f"{enterprise.lower().split()[0]}-srv01"
         ts = _random_ts(rng.randint(0, 1000000), 365)
         return {
-            "name": "etc", "path": "/etc",
-            "owner": "root", "group": "root", "permissions": "755",
-            "created": ts, "modified": ts,
+            "name": "etc",
+            "path": "/etc",
+            "owner": "root",
+            "group": "root",
+            "permissions": "755",
+            "created": ts,
+            "modified": ts,
             "children": [
                 {
-                    "name": "nginx", "path": "/etc/nginx",
-                    "owner": "root", "group": "root", "permissions": "755",
-                    "created": ts, "modified": ts,
-                    "children": [], "files": [
+                    "name": "nginx",
+                    "path": "/etc/nginx",
+                    "owner": "root",
+                    "group": "root",
+                    "permissions": "755",
+                    "created": ts,
+                    "modified": ts,
+                    "children": [],
+                    "files": [
                         {
-                            "name": "nginx.conf", "path": "/etc/nginx/nginx.conf",
-                            "owner": "root", "group": "root", "permissions": "644",
-                            "size": 800, "created": ts, "modified": ts,
+                            "name": "nginx.conf",
+                            "path": "/etc/nginx/nginx.conf",
+                            "owner": "root",
+                            "group": "root",
+                            "permissions": "644",
+                            "size": 800,
+                            "created": ts,
+                            "modified": ts,
                             "content_type": "text/plain",
-                            "is_hidden": False, "is_encrypted": False, "metadata": {},
+                            "is_hidden": False,
+                            "is_encrypted": False,
+                            "metadata": {},
                             "content": self.render_nginx_config(domain),
                         },
                     ],
                 },
                 {
-                    "name": "ssh", "path": "/etc/ssh",
-                    "owner": "root", "group": "root", "permissions": "755",
-                    "created": ts, "modified": ts,
-                    "children": [], "files": [
+                    "name": "ssh",
+                    "path": "/etc/ssh",
+                    "owner": "root",
+                    "group": "root",
+                    "permissions": "755",
+                    "created": ts,
+                    "modified": ts,
+                    "children": [],
+                    "files": [
                         {
-                            "name": "sshd_config", "path": "/etc/ssh/sshd_config",
-                            "owner": "root", "group": "root", "permissions": "644",
-                            "size": 600, "created": ts, "modified": ts,
+                            "name": "sshd_config",
+                            "path": "/etc/ssh/sshd_config",
+                            "owner": "root",
+                            "group": "root",
+                            "permissions": "644",
+                            "size": 600,
+                            "created": ts,
+                            "modified": ts,
                             "content_type": "text/plain",
-                            "is_hidden": False, "is_encrypted": False, "metadata": {},
+                            "is_hidden": False,
+                            "is_encrypted": False,
+                            "metadata": {},
                             "content": (
                                 "Port 22\nProtocol 2\n"
                                 "HostKey /etc/ssh/ssh_host_rsa_key\n"
@@ -578,19 +716,33 @@ class FakeFilesystemBuilder:
             ],
             "files": [
                 {
-                    "name": "hostname", "path": "/etc/hostname",
-                    "owner": "root", "group": "root", "permissions": "644",
-                    "size": len(hostname) + 1, "created": ts, "modified": ts,
+                    "name": "hostname",
+                    "path": "/etc/hostname",
+                    "owner": "root",
+                    "group": "root",
+                    "permissions": "644",
+                    "size": len(hostname) + 1,
+                    "created": ts,
+                    "modified": ts,
                     "content_type": "text/plain",
-                    "is_hidden": False, "is_encrypted": False, "metadata": {},
+                    "is_hidden": False,
+                    "is_encrypted": False,
+                    "metadata": {},
                     "content": f"{hostname}\n",
                 },
                 {
-                    "name": "hosts", "path": "/etc/hosts",
-                    "owner": "root", "group": "root", "permissions": "644",
-                    "size": 400, "created": ts, "modified": ts,
+                    "name": "hosts",
+                    "path": "/etc/hosts",
+                    "owner": "root",
+                    "group": "root",
+                    "permissions": "644",
+                    "size": 400,
+                    "created": ts,
+                    "modified": ts,
                     "content_type": "text/plain",
-                    "is_hidden": False, "is_encrypted": False, "metadata": {},
+                    "is_hidden": False,
+                    "is_encrypted": False,
+                    "metadata": {},
                     "content": (
                         f"127.0.0.1 localhost\n"
                         f"127.0.1.1 {hostname}.{domain} {hostname}\n"
@@ -601,19 +753,33 @@ class FakeFilesystemBuilder:
                     ),
                 },
                 {
-                    "name": "resolv.conf", "path": "/etc/resolv.conf",
-                    "owner": "root", "group": "root", "permissions": "644",
-                    "size": 120, "created": ts, "modified": ts,
+                    "name": "resolv.conf",
+                    "path": "/etc/resolv.conf",
+                    "owner": "root",
+                    "group": "root",
+                    "permissions": "644",
+                    "size": 120,
+                    "created": ts,
+                    "modified": ts,
                     "content_type": "text/plain",
-                    "is_hidden": False, "is_encrypted": False, "metadata": {},
+                    "is_hidden": False,
+                    "is_encrypted": False,
+                    "metadata": {},
                     "content": f"search {domain}\nnameserver 10.0.1.10\nnameserver 8.8.8.8\n",
                 },
                 {
-                    "name": "passwd", "path": "/etc/passwd",
-                    "owner": "root", "group": "root", "permissions": "644",
-                    "size": 1500, "created": ts, "modified": ts,
+                    "name": "passwd",
+                    "path": "/etc/passwd",
+                    "owner": "root",
+                    "group": "root",
+                    "permissions": "644",
+                    "size": 1500,
+                    "created": ts,
+                    "modified": ts,
                     "content_type": "text/plain",
-                    "is_hidden": False, "is_encrypted": False, "metadata": {},
+                    "is_hidden": False,
+                    "is_encrypted": False,
+                    "metadata": {},
                     "content": "root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\n",
                 },
             ],
@@ -622,27 +788,46 @@ class FakeFilesystemBuilder:
     def _build_var(self, rng: random.Random, domain: str) -> FakeDirectory:
         ts = _random_ts(rng.randint(0, 1000000), 365)
         return {
-            "name": "var", "path": "/var",
-            "owner": "root", "group": "root", "permissions": "755",
-            "created": ts, "modified": ts,
+            "name": "var",
+            "path": "/var",
+            "owner": "root",
+            "group": "root",
+            "permissions": "755",
+            "created": ts,
+            "modified": ts,
             "children": [
                 {
-                    "name": "log", "path": "/var/log",
-                    "owner": "root", "group": "root", "permissions": "755",
-                    "created": ts, "modified": ts,
+                    "name": "log",
+                    "path": "/var/log",
+                    "owner": "root",
+                    "group": "root",
+                    "permissions": "755",
+                    "created": ts,
+                    "modified": ts,
                     "children": [
                         {
-                            "name": "nginx", "path": "/var/log/nginx",
-                            "owner": "www-data", "group": "adm", "permissions": "750",
-                            "created": ts, "modified": ts,
-                            "children": [], "files": [
+                            "name": "nginx",
+                            "path": "/var/log/nginx",
+                            "owner": "www-data",
+                            "group": "adm",
+                            "permissions": "750",
+                            "created": ts,
+                            "modified": ts,
+                            "children": [],
+                            "files": [
                                 {
-                                    "name": "access.log", "path": "/var/log/nginx/access.log",
-                                    "owner": "www-data", "group": "adm", "permissions": "640",
+                                    "name": "access.log",
+                                    "path": "/var/log/nginx/access.log",
+                                    "owner": "www-data",
+                                    "group": "adm",
+                                    "permissions": "640",
                                     "size": rng.randint(50000, 500000),
-                                    "created": ts, "modified": ts,
+                                    "created": ts,
+                                    "modified": ts,
                                     "content_type": "text/plain",
-                                    "is_hidden": False, "is_encrypted": False, "metadata": {},
+                                    "is_hidden": False,
+                                    "is_encrypted": False,
+                                    "metadata": {},
                                     "content": "",
                                 },
                             ],
@@ -650,12 +835,18 @@ class FakeFilesystemBuilder:
                     ],
                     "files": [
                         {
-                            "name": "syslog", "path": "/var/log/syslog",
-                            "owner": "root", "group": "adm", "permissions": "640",
+                            "name": "syslog",
+                            "path": "/var/log/syslog",
+                            "owner": "root",
+                            "group": "adm",
+                            "permissions": "640",
                             "size": rng.randint(50000, 500000),
-                            "created": ts, "modified": ts,
+                            "created": ts,
+                            "modified": ts,
                             "content_type": "text/plain",
-                            "is_hidden": False, "is_encrypted": False, "metadata": {},
+                            "is_hidden": False,
+                            "is_encrypted": False,
+                            "metadata": {},
                             "content": "",
                         },
                     ],
@@ -667,22 +858,37 @@ class FakeFilesystemBuilder:
     def _build_opt(self, rng: random.Random) -> FakeDirectory:
         ts = _random_ts(rng.randint(0, 1000000), 180)
         return {
-            "name": "opt", "path": "/opt",
-            "owner": "root", "group": "root", "permissions": "755",
-            "created": ts, "modified": ts,
+            "name": "opt",
+            "path": "/opt",
+            "owner": "root",
+            "group": "root",
+            "permissions": "755",
+            "created": ts,
+            "modified": ts,
             "children": [
                 {
-                    "name": "application", "path": "/opt/application",
-                    "owner": "root", "group": "root", "permissions": "755",
-                    "created": ts, "modified": ts,
-                    "children": [], "files": [
+                    "name": "application",
+                    "path": "/opt/application",
+                    "owner": "root",
+                    "group": "root",
+                    "permissions": "755",
+                    "created": ts,
+                    "modified": ts,
+                    "children": [],
+                    "files": [
                         {
-                            "name": "app.jar", "path": "/opt/application/app.jar",
-                            "owner": "root", "group": "root", "permissions": "644",
+                            "name": "app.jar",
+                            "path": "/opt/application/app.jar",
+                            "owner": "root",
+                            "group": "root",
+                            "permissions": "644",
                             "size": rng.randint(50000000, 150000000),
-                            "created": ts, "modified": ts,
+                            "created": ts,
+                            "modified": ts,
                             "content_type": "application/java-archive",
-                            "is_hidden": False, "is_encrypted": False, "metadata": {},
+                            "is_hidden": False,
+                            "is_encrypted": False,
+                            "metadata": {},
                             "content": "",
                         },
                     ],
@@ -694,15 +900,24 @@ class FakeFilesystemBuilder:
     def _build_data(self, rng: random.Random, domain: str) -> FakeDirectory:
         ts = _random_ts(rng.randint(0, 1000000), 300)
         return {
-            "name": "data", "path": "/data",
-            "owner": "root", "group": "root", "permissions": "755",
-            "created": ts, "modified": ts,
+            "name": "data",
+            "path": "/data",
+            "owner": "root",
+            "group": "root",
+            "permissions": "755",
+            "created": ts,
+            "modified": ts,
             "children": [
                 {
-                    "name": "databases", "path": "/data/databases",
-                    "owner": "postgres", "group": "postgres", "permissions": "750",
-                    "created": ts, "modified": ts,
-                    "children": [], "files": [],
+                    "name": "databases",
+                    "path": "/data/databases",
+                    "owner": "postgres",
+                    "group": "postgres",
+                    "permissions": "750",
+                    "created": ts,
+                    "modified": ts,
+                    "children": [],
+                    "files": [],
                 },
             ],
             "files": [],
@@ -721,9 +936,13 @@ class FakeFilesystemBuilder:
         if name == "config" and "yaml" in ctype and "kube" in f.get("path", ""):
             return self.render_kubeconfig()
         if name == ".gitconfig":
-            return self.render_git_config({"name": "Developer", "email": "dev@enterprise.local"})
+            return self.render_git_config(
+                {"name": "Developer", "email": "dev@enterprise.local"}
+            )
         if name == ".env":
-            return self.render_env_file({"DB_PASSWORD": "__generated__", "SECRET_KEY": "__generated__"})
+            return self.render_env_file(
+                {"DB_PASSWORD": "__generated__", "SECRET_KEY": "__generated__"}
+            )
         if name == "sshd_config":
             return "Port 22\nProtocol 2\nPermitRootLogin prohibit-password\n"
         if name.endswith(".sql") or name.endswith(".sql.gz"):

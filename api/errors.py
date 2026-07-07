@@ -1,6 +1,6 @@
 """Shared error handling utilities and error codes."""
+
 import uuid
-from typing import Optional
 
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -48,6 +48,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 async def global_exception_handler(request: Request, exc: Exception):
     request_id = str(uuid.uuid4())[:8]
     import logging
+
     logging.getLogger("api").error(
         f"request_id={request_id} unhandled {type(exc).__name__}: {exc}",
         exc_info=True,

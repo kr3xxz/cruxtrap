@@ -1,11 +1,14 @@
 """Dashboard API routes — summary, timeline, geo, status."""
-import json
-from typing import Optional
-from datetime import datetime, timedelta
+
+from datetime import timedelta
 from fastapi import APIRouter, Depends
 from api.dependencies import get_pg
 from api.schemas import (
-    DashboardSummary, TimelinePoint, GeoPoint, TopAttackerResponse, HoneypotStatus
+    DashboardSummary,
+    TimelinePoint,
+    GeoPoint,
+    TopAttackerResponse,
+    HoneypotStatus,
 )
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
@@ -54,7 +57,8 @@ async def attack_timeline(
     if pg is None:
         return []
 
-    rows = await pg.fetch("""
+    rows = await pg.fetch(
+        """
         SELECT
             date_trunc('hour', timestamp) as ts,
             attack_type,
@@ -63,7 +67,9 @@ async def attack_timeline(
         WHERE timestamp > NOW() - $1::interval
         GROUP BY ts, attack_type
         ORDER BY ts ASC
-    """, timedelta(hours=hours))
+    """,
+        timedelta(hours=hours),
+    )
 
     return [
         TimelinePoint(
@@ -115,19 +121,24 @@ async def honeypot_status(pg=Depends(get_pg)):
 
     statuses = []
     for name in honeypots:
-        row = await pg.fetchrow("""
+        row = await pg.fetchrow(
+            """
             SELECT COUNT(*) as cnt,
                    (SELECT src_ip FROM attack_events
                     WHERE honeypot = $1 GROUP BY src_ip
                     ORDER BY COUNT(*) DESC LIMIT 1) as top_ip
             FROM attack_events WHERE honeypot = $1
-        """, name)
-        statuses.append(HoneypotStatus(
-            name=name,
-            status="active",
-            attack_count=row["cnt"] if row else 0,
-            top_ip=row["top_ip"],
-        ))
+        """,
+            name,
+        )
+        statuses.append(
+            HoneypotStatus(
+                name=name,
+                status="active",
+                attack_count=row["cnt"] if row else 0,
+                top_ip=row["top_ip"],
+            )
+        )
     return statuses
 
 
@@ -136,7 +147,8 @@ async def top_attackers(limit: int = 20, pg=Depends(get_pg)):
     if pg is None:
         return []
 
-    rows = await pg.fetch("""
+    rows = await pg.fetch(
+        """
         SELECT
             src_ip,
             COUNT(*) as cnt,
@@ -149,7 +161,9 @@ async def top_attackers(limit: int = 20, pg=Depends(get_pg)):
         GROUP BY src_ip
         ORDER BY cnt DESC
         LIMIT $1
-    """, limit)
+    """,
+        limit,
+    )
 
     return [
         TopAttackerResponse(

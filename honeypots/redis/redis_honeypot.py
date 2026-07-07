@@ -1,16 +1,18 @@
 """Redis Honeypot — Realistic Redis 7.2.4 server emulation with full RESP protocol."""
+
 import os
 import json
 import asyncio
 import logging
 import random
 import time
-import math
-from datetime import datetime, timezone
+from datetime import datetime
 
 from session_helper import SessionEmitter
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 logger = logging.getLogger("redis_honeypot")
 
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
@@ -45,12 +47,12 @@ _FAKE_DB0 = {
     "user:role:12348": "user",
     "user:role:12349": "guest",
     "cache:page:home": '<!DOCTYPE html><html><head><title>Our Platform</title></head><body><header><nav><a href="/">Home</a><a href="/about">About</a></nav></header><main><h1>Welcome</h1><p>System upgrade June 30 2026.</p></main></body></html>',
-    "cache:page:about": '<!DOCTYPE html><html><head><title>About</title></head><body><main><h1>About Us</h1><p>Cloud solutions since 2020. 10K+ customers.</p></main></body></html>',
-    "cache:page:contact": '<!DOCTYPE html><html><head><title>Contact</title></head><body><main><h1>Contact</h1><p>support@company.com</p></main></body></html>',
-    "cache:page:pricing": '<!DOCTYPE html><html><head><title>Pricing</title></head><body><main><h1>Plans</h1><div>Starter $9.99/mo</div><div>Pro $29.99/mo</div><div>Enterprise $99.99/mo</div></main></body></html>',
-    "cache:page:dashboard": '<!DOCTYPE html><html><head><title>Dashboard</title></head><body><main><h1>Dashboard</h1><div>Revenue: $45,200 | Users: 892 active | Orders: 156</div></main></body></html>',
-    "cache:page:docs": '<!DOCTYPE html><html><head><title>API Docs</title></head><body><main><h1>API Reference</h1><pre>GET /api/v1/users\nPOST /api/v1/users</pre></main></body></html>',
-    "cache:page:blog": '<!DOCTYPE html><html><head><title>Blog</title></head><body><main><article><h1>Scaling Redis</h1><p>Handling 100K+ ops/sec with clustering.</p></article></main></body></html>',
+    "cache:page:about": "<!DOCTYPE html><html><head><title>About</title></head><body><main><h1>About Us</h1><p>Cloud solutions since 2020. 10K+ customers.</p></main></body></html>",
+    "cache:page:contact": "<!DOCTYPE html><html><head><title>Contact</title></head><body><main><h1>Contact</h1><p>support@company.com</p></main></body></html>",
+    "cache:page:pricing": "<!DOCTYPE html><html><head><title>Pricing</title></head><body><main><h1>Plans</h1><div>Starter $9.99/mo</div><div>Pro $29.99/mo</div><div>Enterprise $99.99/mo</div></main></body></html>",
+    "cache:page:dashboard": "<!DOCTYPE html><html><head><title>Dashboard</title></head><body><main><h1>Dashboard</h1><div>Revenue: $45,200 | Users: 892 active | Orders: 156</div></main></body></html>",
+    "cache:page:docs": "<!DOCTYPE html><html><head><title>API Docs</title></head><body><main><h1>API Reference</h1><pre>GET /api/v1/users\nPOST /api/v1/users</pre></main></body></html>",
+    "cache:page:blog": "<!DOCTYPE html><html><head><title>Blog</title></head><body><main><article><h1>Scaling Redis</h1><p>Handling 100K+ ops/sec with clustering.</p></article></main></body></html>",
     "cache:api:users": '[{"id":12345,"name":"John","email":"john@company.com"},{"id":12346,"name":"Jane","email":"jane@company.com"},{"id":12347,"name":"Bob","email":"bob@company.com"}]',
     "cache:api:products": '[{"id":1,"name":"Widget Pro","price":29.99,"stock":142},{"id":2,"name":"Gadget X","price":49.99,"stock":87}]',
     "cache:api:orders": '[{"id":5001,"user":12345,"total":149.95,"status":"completed"},{"id":5002,"user":12346,"total":29.99,"status":"pending"}]',
@@ -60,7 +62,7 @@ _FAKE_DB0 = {
     "cache:rate_limit:login": '{"remaining":3,"limit":5,"reset":1718646800,"window":"15m"}',
     "cache:rate_limit:email": '{"remaining":98,"limit":100,"reset":1718646800,"window":"1h"}',
     "cache:template:header": '<header><nav><a href="/">Home</a><a href="/about">About</a></nav></header>',
-    "cache:template:footer": '<footer><p>&copy; 2026 Company Inc.</p></footer>',
+    "cache:template:footer": "<footer><p>&copy; 2026 Company Inc.</p></footer>",
     "cache:metrics:cpu": "23.5",
     "cache:metrics:memory": "67.2",
     "cache:metrics:requests": "14523",
@@ -175,10 +177,16 @@ _FAKE_DB0 = {
 }
 
 _NON_STRING_TYPES = {
-    "sessions:active": "set", "sessions:all": "set",
-    "queue:email": "list", "queue:notification": "list", "queue:job": "list",
-    "online:users": "set", "user:ids": "set", "recent:orders": "list",
-    "popular:searches": "zset", "leaderboard:score": "zset",
+    "sessions:active": "set",
+    "sessions:all": "set",
+    "queue:email": "list",
+    "queue:notification": "list",
+    "queue:job": "list",
+    "online:users": "set",
+    "user:ids": "set",
+    "recent:orders": "list",
+    "popular:searches": "zset",
+    "leaderboard:score": "zset",
 }
 
 _KEY_TYPES_DB0 = {k: "string" for k in _FAKE_DB0}
@@ -207,51 +215,110 @@ _FAKE_DBS = {0: _FAKE_DB0, 1: _FAKE_DB1, 2: _FAKE_DB2}
 _KEY_TYPES = {0: _KEY_TYPES_DB0, 1: _KEY_TYPES_DB1, 2: _KEY_TYPES_DB2}
 
 _TTL_KEYS_DB0 = {
-    "user:session:abc123": 3600, "user:session:def456": 3600,
-    "user:session:ghi789": 3600, "user:session:jkl012": 3600, "user:session:mno345": 3600,
-    "cache:page:home": 300, "cache:page:about": 300, "cache:page:contact": 300,
-    "cache:page:pricing": 300, "cache:page:dashboard": 300, "cache:page:docs": 300, "cache:page:blog": 300,
-    "cache:api:users": 60, "cache:api:products": 60, "cache:api:orders": 60, "cache:api:config": 120,
-    "session:abc123": 7200, "session:def456": 7200, "session:ghi789": 7200,
-    "session:jkl012": 7200, "session:mno345": 7200,
-    "temp:weather:new_york": 600, "temp:weather:london": 600, "temp:weather:tokyo": 600,
-    "temp:weather:paris": 600, "temp:weather:sydney": 600,
-    "cache:rate_limit:api": 3600, "cache:rate_limit:login": 900, "cache:rate_limit:email": 3600,
-    "cache:metrics:cpu": 30, "cache:metrics:memory": 30, "cache:metrics:requests": 30,
-    "ratelimit:api:10.0.1.50": 3600, "ratelimit:api:10.0.1.51": 3600,
-    "ratelimit:api:10.0.1.52": 3600, "ratelimit:api:10.0.1.53": 3600,
-    "ratelimit:login:john_doe": 900, "ratelimit:login:jane_smith": 900, "ratelimit:login:bob_johnson": 900,
+    "user:session:abc123": 3600,
+    "user:session:def456": 3600,
+    "user:session:ghi789": 3600,
+    "user:session:jkl012": 3600,
+    "user:session:mno345": 3600,
+    "cache:page:home": 300,
+    "cache:page:about": 300,
+    "cache:page:contact": 300,
+    "cache:page:pricing": 300,
+    "cache:page:dashboard": 300,
+    "cache:page:docs": 300,
+    "cache:page:blog": 300,
+    "cache:api:users": 60,
+    "cache:api:products": 60,
+    "cache:api:orders": 60,
+    "cache:api:config": 120,
+    "session:abc123": 7200,
+    "session:def456": 7200,
+    "session:ghi789": 7200,
+    "session:jkl012": 7200,
+    "session:mno345": 7200,
+    "temp:weather:new_york": 600,
+    "temp:weather:london": 600,
+    "temp:weather:tokyo": 600,
+    "temp:weather:paris": 600,
+    "temp:weather:sydney": 600,
+    "cache:rate_limit:api": 3600,
+    "cache:rate_limit:login": 900,
+    "cache:rate_limit:email": 3600,
+    "cache:metrics:cpu": 30,
+    "cache:metrics:memory": 30,
+    "cache:metrics:requests": 30,
+    "ratelimit:api:10.0.1.50": 3600,
+    "ratelimit:api:10.0.1.51": 3600,
+    "ratelimit:api:10.0.1.52": 3600,
+    "ratelimit:api:10.0.1.53": 3600,
+    "ratelimit:login:john_doe": 900,
+    "ratelimit:login:jane_smith": 900,
+    "ratelimit:login:bob_johnson": 900,
 }
 _TTL_DBS = {0: _TTL_KEYS_DB0}
 
 _CONFIG_ENTRIES = [
-    ("requirepass", "h1dden_p@ssw0rd!"), ("port", "6379"), ("bind", "0.0.0.0"),
-    ("timeout", "0"), ("tcp-keepalive", "300"), ("loglevel", "notice"),
-    ("logfile", ""), ("syslog-enabled", "no"), ("syslog-ident", "redis"),
-    ("syslog-facility", "local0"), ("databases", "16"), ("always-show-logo", "no"),
-    ("maxmemory", "0"), ("maxmemory-policy", "noeviction"), ("maxmemory-samples", "5"),
-    ("save", "900 1 300 10 60 10000"), ("stop-writes-on-bgsave-error", "yes"),
-    ("rdbcompression", "yes"), ("rdbchecksum", "yes"), ("dbfilename", "dump.rdb"),
-    ("rdb-del-sync-files", "no"), ("dir", "/var/lib/redis"),
-    ("slave-serve-stale-data", "yes"), ("slave-read-only", "yes"),
-    ("repl-diskless-sync", "no"), ("repl-diskless-sync-delay", "5"),
-    ("repl-disable-tcp-nodelay", "no"), ("replica-priority", "100"),
-    ("lazyfree-lazy-eviction", "no"), ("lazyfree-lazy-expire", "no"),
-    ("lazyfree-lazy-server-del", "no"), ("replica-lazy-flush", "no"),
-    ("appendonly", "no"), ("appendfilename", "appendonly.aof"),
-    ("appendfsync", "everysec"), ("no-appendfsync-on-rewrite", "no"),
-    ("auto-aof-rewrite-percentage", "100"), ("auto-aof-rewrite-min-size", "64mb"),
-    ("aof-load-truncated", "yes"), ("aof-use-rdb-preamble", "yes"),
-    ("hz", "10"), ("dynamic-hz", "yes"), ("hash-max-ziplist-entries", "512"),
-    ("hash-max-ziplist-value", "64"), ("list-max-ziplist-size", "-2"),
-    ("list-compress-depth", "0"), ("set-max-intset-entries", "512"),
-    ("zset-max-ziplist-entries", "128"), ("zset-max-ziplist-value", "64"),
-    ("stream-node-max-bytes", "4096"), ("stream-node-max-entries", "100"),
-    ("activerehashing", "yes"), ("aof-rewrite-incremental-fsync", "yes"),
-    ("rdb-save-incremental-fsync", "yes"), ("lfu-log-factor", "10"),
-    ("lfu-decay-time", "1"), ("cluster-enabled", "no"),
-    ("cluster-config-file", "nodes.conf"), ("cluster-node-timeout", "15000"),
-    ("protected-mode", "no"), ("pidfile", "/var/run/redis_6379.pid"),
+    ("requirepass", "h1dden_p@ssw0rd!"),
+    ("port", "6379"),
+    ("bind", "0.0.0.0"),
+    ("timeout", "0"),
+    ("tcp-keepalive", "300"),
+    ("loglevel", "notice"),
+    ("logfile", ""),
+    ("syslog-enabled", "no"),
+    ("syslog-ident", "redis"),
+    ("syslog-facility", "local0"),
+    ("databases", "16"),
+    ("always-show-logo", "no"),
+    ("maxmemory", "0"),
+    ("maxmemory-policy", "noeviction"),
+    ("maxmemory-samples", "5"),
+    ("save", "900 1 300 10 60 10000"),
+    ("stop-writes-on-bgsave-error", "yes"),
+    ("rdbcompression", "yes"),
+    ("rdbchecksum", "yes"),
+    ("dbfilename", "dump.rdb"),
+    ("rdb-del-sync-files", "no"),
+    ("dir", "/var/lib/redis"),
+    ("slave-serve-stale-data", "yes"),
+    ("slave-read-only", "yes"),
+    ("repl-diskless-sync", "no"),
+    ("repl-diskless-sync-delay", "5"),
+    ("repl-disable-tcp-nodelay", "no"),
+    ("replica-priority", "100"),
+    ("lazyfree-lazy-eviction", "no"),
+    ("lazyfree-lazy-expire", "no"),
+    ("lazyfree-lazy-server-del", "no"),
+    ("replica-lazy-flush", "no"),
+    ("appendonly", "no"),
+    ("appendfilename", "appendonly.aof"),
+    ("appendfsync", "everysec"),
+    ("no-appendfsync-on-rewrite", "no"),
+    ("auto-aof-rewrite-percentage", "100"),
+    ("auto-aof-rewrite-min-size", "64mb"),
+    ("aof-load-truncated", "yes"),
+    ("aof-use-rdb-preamble", "yes"),
+    ("hz", "10"),
+    ("dynamic-hz", "yes"),
+    ("hash-max-ziplist-entries", "512"),
+    ("hash-max-ziplist-value", "64"),
+    ("list-max-ziplist-size", "-2"),
+    ("list-compress-depth", "0"),
+    ("set-max-intset-entries", "512"),
+    ("zset-max-ziplist-entries", "128"),
+    ("zset-max-ziplist-value", "64"),
+    ("stream-node-max-bytes", "4096"),
+    ("stream-node-max-entries", "100"),
+    ("activerehashing", "yes"),
+    ("aof-rewrite-incremental-fsync", "yes"),
+    ("rdb-save-incremental-fsync", "yes"),
+    ("lfu-log-factor", "10"),
+    ("lfu-decay-time", "1"),
+    ("cluster-enabled", "no"),
+    ("cluster-config-file", "nodes.conf"),
+    ("cluster-node-timeout", "15000"),
+    ("protected-mode", "no"),
+    ("pidfile", "/var/run/redis_6379.pid"),
     ("unixsocket", ""),
 ]
 
@@ -313,20 +380,25 @@ _COMMANDS = [
     ("REPLICAOF", 3, "admin no_auth", 0, 0, 0),
 ]
 
+
 def _encode_simple(s):
     return f"+{s}\r\n".encode()
+
 
 def _encode_error(msg):
     return f"-{msg}\r\n".encode()
 
+
 def _encode_int(i):
     return f":{i}\r\n".encode()
+
 
 def _encode_bulk(val):
     if val is None:
         return b"$-1\r\n"
     data = val.encode() if isinstance(val, str) else val
     return b"$" + str(len(data)).encode() + b"\r\n" + data + b"\r\n"
+
 
 def _encode_array(items):
     if items is None:
@@ -336,22 +408,24 @@ def _encode_array(items):
         result += item
     return result
 
+
 _OK = b"+OK\r\n"
 _PONG = b"+PONG\r\n"
+
 
 def _glob_match(pattern, key):
     pi, ki = 0, 0
     wildcard = -1
     match_pos = -1
     while ki < len(key):
-        if pi < len(pattern) and pattern[pi] == '?':
+        if pi < len(pattern) and pattern[pi] == "?":
             pi += 1
             ki += 1
-        elif pi < len(pattern) and pattern[pi] == '*':
+        elif pi < len(pattern) and pattern[pi] == "*":
             wildcard = pi
             match_pos = ki
             pi += 1
-        elif pi < len(pattern) and pattern[pi] == '\\' and pi + 1 < len(pattern):
+        elif pi < len(pattern) and pattern[pi] == "\\" and pi + 1 < len(pattern):
             pi += 1
             if pi < len(pattern) and pattern[pi] == key[ki]:
                 pi += 1
@@ -362,19 +436,19 @@ def _glob_match(pattern, key):
                 pi = wildcard + 1
                 match_pos += 1
                 ki = match_pos
-        elif pi < len(pattern) and pattern[pi] == '[':
+        elif pi < len(pattern) and pattern[pi] == "[":
             pi += 1
-            if pi < len(pattern) and pattern[pi] == '^':
+            if pi < len(pattern) and pattern[pi] == "^":
                 negate = True
                 pi += 1
             else:
                 negate = False
             start = pi
             matched = False
-            while pi < len(pattern) and pattern[pi] != ']':
+            while pi < len(pattern) and pattern[pi] != "]":
                 pi += 1
             chars = pattern[start:pi]
-            if pi < len(pattern) and pattern[pi] == ']':
+            if pi < len(pattern) and pattern[pi] == "]":
                 pi += 1
             if key[ki] in chars:
                 matched = True
@@ -397,7 +471,7 @@ def _glob_match(pattern, key):
             pi = wildcard + 1
             match_pos += 1
             ki = match_pos
-    while pi < len(pattern) and pattern[pi] == '*':
+    while pi < len(pattern) and pattern[pi] == "*":
         pi += 1
     return pi == len(pattern)
 
@@ -420,10 +494,15 @@ class RedisHoneypot:
     async def publish_event(self, event):
         try:
             import redis.asyncio as aioredis
-            r = aioredis.Redis(host=self.redis_host, port=self.redis_port, decode_responses=True)
+
+            r = aioredis.Redis(
+                host=self.redis_host, port=self.redis_port, decode_responses=True
+            )
             stream_event = {}
             for k, v in event.items():
-                stream_event[k] = json.dumps(v) if isinstance(v, (dict, list)) else str(v)
+                stream_event[k] = (
+                    json.dumps(v) if isinstance(v, (dict, list)) else str(v)
+                )
             await r.xadd("honeypot:events", stream_event, maxlen=100000)
             await r.aclose()
         except Exception as e:
@@ -453,7 +532,7 @@ class RedisHoneypot:
 
         lines = [
             "# Server",
-            f"redis_version:7.2.4",
+            "redis_version:7.2.4",
             "redis_git_sha1:00000000",
             "redis_git_dirty:0",
             "redis_build_id:1234567890abcdef",
@@ -484,7 +563,7 @@ class RedisHoneypot:
             "maxclients:10000",
             "client_oldest_input_bytes:0",
             "client_oldest_output_bytes:0",
-            f"blocked_clients:0",
+            "blocked_clients:0",
             "tracking_clients:0",
             "clients_in_timeout_table:0",
             "",
@@ -563,7 +642,7 @@ class RedisHoneypot:
             "expired_stale_perc:0.00",
             "expired_time_cap_reached_count:0",
             "expire_cycle_cursor_milliseconds:0",
-            f"evicted_keys:0",
+            "evicted_keys:0",
             f"keyspace_hits:{keys_hits}",
             f"keyspace_misses:{keys_misses}",
             "pubsub_channels:0",
@@ -631,14 +710,18 @@ class RedisHoneypot:
     def _get_command_response(self):
         items = []
         for name, arity, flags, first_key, last_key, step in _COMMANDS:
-            items.append(_encode_array([
-                _encode_bulk(name),
-                _encode_int(arity),
-                _encode_bulk(flags),
-                _encode_int(first_key),
-                _encode_int(last_key),
-                _encode_int(step),
-            ]))
+            items.append(
+                _encode_array(
+                    [
+                        _encode_bulk(name),
+                        _encode_int(arity),
+                        _encode_bulk(flags),
+                        _encode_int(first_key),
+                        _encode_int(last_key),
+                        _encode_int(step),
+                    ]
+                )
+            )
         return _encode_array(items)
 
     @staticmethod
@@ -647,16 +730,16 @@ class RedisHoneypot:
         pos = 0
         text = data.decode("utf-8", errors="replace")
         while pos < len(text):
-            while pos < len(text) and text[pos] in ' \r\n':
+            while pos < len(text) and text[pos] in " \r\n":
                 pos += 1
             if pos >= len(text):
                 break
-            if text[pos] == '*':
-                end = text.find('\r\n', pos)
+            if text[pos] == "*":
+                end = text.find("\r\n", pos)
                 if end == -1:
                     break
                 try:
-                    count = int(text[pos+1:end])
+                    count = int(text[pos + 1 : end])
                 except ValueError:
                     break
                 if count <= 0:
@@ -666,15 +749,15 @@ class RedisHoneypot:
                 parts = []
                 ok = True
                 for _ in range(count):
-                    if pos >= len(text) or text[pos] != '$':
+                    if pos >= len(text) or text[pos] != "$":
                         ok = False
                         break
-                    end = text.find('\r\n', pos)
+                    end = text.find("\r\n", pos)
                     if end == -1:
                         ok = False
                         break
                     try:
-                        length = int(text[pos+1:end])
+                        length = int(text[pos + 1 : end])
                     except ValueError:
                         ok = False
                         break
@@ -683,7 +766,7 @@ class RedisHoneypot:
                         parts.append(None)
                     elif length == 0:
                         parts.append("")
-                        if pos + 2 > len(text) or text[pos:pos+2] != '\r\n':
+                        if pos + 2 > len(text) or text[pos : pos + 2] != "\r\n":
                             ok = False
                             break
                         pos += 2
@@ -691,9 +774,9 @@ class RedisHoneypot:
                         if pos + length + 2 > len(text):
                             ok = False
                             break
-                        parts.append(text[pos:pos+length])
+                        parts.append(text[pos : pos + length])
                         pos += length
-                        if text[pos:pos+2] != '\r\n':
+                        if text[pos : pos + 2] != "\r\n":
                             ok = False
                             break
                         pos += 2
@@ -702,7 +785,7 @@ class RedisHoneypot:
                 if not ok:
                     break
             else:
-                end = text.find('\r\n', pos)
+                end = text.find("\r\n", pos)
                 if end == -1:
                     rest = text[pos:].strip()
                     if rest:
@@ -784,7 +867,9 @@ class RedisHoneypot:
             db_types = types.get(db, {})
             if key in db_data:
                 if db_types.get(key, "string") != "string":
-                    return _encode_error("WRONGTYPE Operation against a key holding the wrong kind of value")
+                    return _encode_error(
+                        "WRONGTYPE Operation against a key holding the wrong kind of value"
+                    )
                 return _encode_bulk(db_data[key])
             return b"$-1\r\n"
         elif cmd == "SET":
@@ -816,7 +901,9 @@ class RedisHoneypot:
             return _encode_int(count)
         elif cmd == "EXISTS":
             if not args:
-                return _encode_error("ERR wrong number of arguments for 'exists' command")
+                return _encode_error(
+                    "ERR wrong number of arguments for 'exists' command"
+                )
             db_data = data.get(db, {})
             count = sum(1 for key in args if key in db_data)
             return _encode_int(count)
@@ -851,7 +938,11 @@ class RedisHoneypot:
                 matching = list(dict.fromkeys(matching))
             else:
                 matching = [k for k in db_data if _glob_match(pattern, k)]
-                matching.extend(k for k in types.get(db, {}) if k not in db_data and _glob_match(pattern, k))
+                matching.extend(
+                    k
+                    for k in types.get(db, {})
+                    if k not in db_data and _glob_match(pattern, k)
+                )
                 matching = list(dict.fromkeys(matching))
             return _encode_array([_encode_bulk(k) for k in matching])
         elif cmd == "DBSIZE":
@@ -875,7 +966,6 @@ class RedisHoneypot:
                 return b"$-1\r\n"
             return _encode_bulk(random.choice(list(db_data.keys())))
         elif cmd == "SCAN":
-            cursor = 0
             pattern = None
             count = None
             i = 0
@@ -891,7 +981,7 @@ class RedisHoneypot:
                     i += 2
                 elif i == 0:
                     try:
-                        cursor = int(args[0])
+                        int(args[0])
                     except ValueError:
                         pass
                     i += 1
@@ -903,15 +993,19 @@ class RedisHoneypot:
                 all_keys = [k for k in all_keys if _glob_match(pattern, k)]
             if count and count < len(all_keys):
                 all_keys = all_keys[:count]
-            return _encode_array([
-                _encode_bulk("0"),
-                _encode_array([_encode_bulk(k) for k in all_keys]),
-            ])
+            return _encode_array(
+                [
+                    _encode_bulk("0"),
+                    _encode_array([_encode_bulk(k) for k in all_keys]),
+                ]
+            )
         elif cmd == "CONFIG":
             sub = args[0].upper() if args else ""
             if sub == "GET":
                 if len(args) < 2:
-                    return _encode_error("ERR wrong number of arguments for 'config get' command")
+                    return _encode_error(
+                        "ERR wrong number of arguments for 'config get' command"
+                    )
                 param = args[1]
                 if param == "*":
                     items = []
@@ -926,19 +1020,25 @@ class RedisHoneypot:
                     return _encode_array([])
             elif sub == "SET":
                 if len(args) < 3:
-                    return _encode_error("ERR wrong number of arguments for 'config set' command")
+                    return _encode_error(
+                        "ERR wrong number of arguments for 'config set' command"
+                    )
                 return _OK
             elif sub == "RESETSTAT":
                 return _OK
             elif sub == "REWRITE":
                 return _OK
             else:
-                return _encode_error(f"ERR Unknown subcommand or wrong number of arguments for 'config|{sub}' command")
+                return _encode_error(
+                    f"ERR Unknown subcommand or wrong number of arguments for 'config|{sub}' command"
+                )
         elif cmd == "CLIENT":
             sub = args[0].upper() if args else ""
             if sub == "SETNAME":
                 if len(args) < 2:
-                    return _encode_error("ERR wrong number of arguments for 'client setname' command")
+                    return _encode_error(
+                        "ERR wrong number of arguments for 'client setname' command"
+                    )
                 state["client_name"] = args[1]
                 return _OK
             elif sub == "GETNAME":
@@ -979,7 +1079,9 @@ class RedisHoneypot:
             elif sub == "GETREDIR":
                 return _encode_int(-1)
             elif sub == "INFO":
-                return _encode_bulk(f"id={state['client_id']} addr={state['addr']}:{state['port']} name={state['client_name']}")
+                return _encode_bulk(
+                    f"id={state['client_id']} addr={state['addr']}:{state['port']} name={state['client_name']}"
+                )
             elif sub == "KILL":
                 return _encode_error("ERR No such client")
             elif sub == "PAUSE":
@@ -989,9 +1091,13 @@ class RedisHoneypot:
             elif sub == "NO-EVICT":
                 if len(args) >= 2 and args[1].upper() in ("ON", "OFF"):
                     return _OK
-                return _encode_error("ERR wrong number of arguments for 'client|no-evict' command")
+                return _encode_error(
+                    "ERR wrong number of arguments for 'client|no-evict' command"
+                )
             else:
-                return _encode_error(f"ERR Unknown subcommand or wrong number of arguments for 'client|{sub}' command")
+                return _encode_error(
+                    f"ERR Unknown subcommand or wrong number of arguments for 'client|{sub}' command"
+                )
         elif cmd == "SLOWLOG":
             sub = args[0].upper() if args else ""
             if sub == "GET":
@@ -1007,7 +1113,9 @@ class RedisHoneypot:
             elif sub == "RESET":
                 return _OK
             else:
-                return _encode_error(f"ERR Unknown subcommand or wrong number of arguments for 'slowlog|{sub}' command")
+                return _encode_error(
+                    f"ERR Unknown subcommand or wrong number of arguments for 'slowlog|{sub}' command"
+                )
         elif cmd == "TIME":
             now = time.time()
             secs = int(now)
@@ -1016,20 +1124,32 @@ class RedisHoneypot:
         elif cmd == "LASTSAVE":
             return _encode_int(int(_START_TIME))
         elif cmd == "ROLE":
-            return _encode_array([
-                _encode_bulk("master"),
-                _encode_int(0),
-                _encode_array([]),
-            ])
+            return _encode_array(
+                [
+                    _encode_bulk("master"),
+                    _encode_int(0),
+                    _encode_array([]),
+                ]
+            )
         elif cmd == "COMMAND":
             if args and args[0].upper() == "INFO":
                 name = args[1] if len(args) >= 2 else ""
                 for n, a, f, fk, lk, s in _COMMANDS:
                     if n.upper() == name.upper():
-                        return _encode_array([_encode_array([
-                            _encode_bulk(n), _encode_int(a), _encode_bulk(f),
-                            _encode_int(fk), _encode_int(lk), _encode_int(s),
-                        ])])
+                        return _encode_array(
+                            [
+                                _encode_array(
+                                    [
+                                        _encode_bulk(n),
+                                        _encode_int(a),
+                                        _encode_bulk(f),
+                                        _encode_int(fk),
+                                        _encode_int(lk),
+                                        _encode_int(s),
+                                    ]
+                                )
+                            ]
+                        )
                 return b"*0\r\n"
             elif args and args[0].upper() == "COUNT":
                 return _encode_int(len(_COMMANDS))
@@ -1043,11 +1163,13 @@ class RedisHoneypot:
                 state.get("subscribed", []).append(ch)
                 items.append(_encode_bulk(ch))
             items.append(_encode_int(len(channels)))
-            respons = _encode_array([
-                _encode_bulk("subscribe"),
-                _encode_bulk(channels[0] if channels else ""),
-                _encode_int(1),
-            ])
+            respons = _encode_array(
+                [
+                    _encode_bulk("subscribe"),
+                    _encode_bulk(channels[0] if channels else ""),
+                    _encode_int(1),
+                ]
+            )
             return respons
         elif cmd == "PUBLISH":
             return _encode_int(0)
@@ -1064,7 +1186,9 @@ class RedisHoneypot:
                     db_data[key] = str(val)
                     return _encode_int(val)
                 except (ValueError, TypeError):
-                    return _encode_error("WRONGTYPE Operation against a key holding the wrong kind of value")
+                    return _encode_error(
+                        "WRONGTYPE Operation against a key holding the wrong kind of value"
+                    )
             db_data[key] = "1" if cmd == "INCR" else "-1"
             if db not in types:
                 types[db] = {}
@@ -1072,7 +1196,9 @@ class RedisHoneypot:
             return _encode_int(1 if cmd == "INCR" else -1)
         elif cmd in ("LPUSH", "RPUSH"):
             if len(args) < 2:
-                return _encode_error(f"ERR wrong number of arguments for '{cmd.lower()}' command")
+                return _encode_error(
+                    f"ERR wrong number of arguments for '{cmd.lower()}' command"
+                )
             key = args[0]
             if db not in data:
                 data[db] = {}
@@ -1084,16 +1210,22 @@ class RedisHoneypot:
             return _encode_int(len(args) - 1)
         elif cmd in ("LPOP", "RPOP"):
             if not args:
-                return _encode_error(f"ERR wrong number of arguments for '{cmd.lower()}' command")
+                return _encode_error(
+                    f"ERR wrong number of arguments for '{cmd.lower()}' command"
+                )
             db_data = data.get(db, {})
             if args[0] not in db_data:
                 return b"$-1\r\n"
             if types.get(db, {}).get(args[0]) in ("list",):
                 return _encode_bulk("mock_element")
-            return _encode_error("WRONGTYPE Operation against a key holding the wrong kind of value")
+            return _encode_error(
+                "WRONGTYPE Operation against a key holding the wrong kind of value"
+            )
         elif cmd in ("SADD", "SREM"):
             if len(args) < 2:
-                return _encode_error(f"ERR wrong number of arguments for '{cmd.lower()}' command")
+                return _encode_error(
+                    f"ERR wrong number of arguments for '{cmd.lower()}' command"
+                )
             key = args[0]
             if db not in data:
                 data[db] = {}
@@ -1105,11 +1237,19 @@ class RedisHoneypot:
             return _encode_int(1)
         elif cmd == "SMEMBERS":
             if not args:
-                return _encode_error("ERR wrong number of arguments for 'smembers' command")
+                return _encode_error(
+                    "ERR wrong number of arguments for 'smembers' command"
+                )
             db_data = data.get(db, {})
             if args[0] not in db_data:
                 return b"*0\r\n"
-            return _encode_array([_encode_bulk("member1"), _encode_bulk("member2"), _encode_bulk("member3")])
+            return _encode_array(
+                [
+                    _encode_bulk("member1"),
+                    _encode_bulk("member2"),
+                    _encode_bulk("member3"),
+                ]
+            )
         elif cmd == "HSET":
             if len(args) < 3:
                 return _encode_error("ERR wrong number of arguments for 'hset' command")
@@ -1132,7 +1272,9 @@ class RedisHoneypot:
             return b"$-1\r\n"
         elif cmd == "HGETALL":
             if not args:
-                return _encode_error("ERR wrong number of arguments for 'hgetall' command")
+                return _encode_error(
+                    "ERR wrong number of arguments for 'hgetall' command"
+                )
             db_data = data.get(db, {})
             key = args[0]
             if key in db_data and types.get(db, {}).get(key) == "hash":
@@ -1140,11 +1282,15 @@ class RedisHoneypot:
                 val = "mock_value"
                 return _encode_array([_encode_bulk(field), _encode_bulk(val)])
             if key in db_data:
-                return _encode_error("WRONGTYPE Operation against a key holding the wrong kind of value")
+                return _encode_error(
+                    "WRONGTYPE Operation against a key holding the wrong kind of value"
+                )
             return b"*0\r\n"
         elif cmd == "LRANGE":
             if len(args) < 3:
-                return _encode_error("ERR wrong number of arguments for 'lrange' command")
+                return _encode_error(
+                    "ERR wrong number of arguments for 'lrange' command"
+                )
             db_data = data.get(db, {})
             key = args[0]
             if key not in db_data:
@@ -1164,7 +1310,9 @@ class RedisHoneypot:
             return _encode_int(1)
         elif cmd == "ZRANGEBYSCORE":
             if len(args) < 3:
-                return _encode_error("ERR wrong number of arguments for 'zrangebyscore' command")
+                return _encode_error(
+                    "ERR wrong number of arguments for 'zrangebyscore' command"
+                )
             db_data = data.get(db, {})
             key = args[0]
             if key not in db_data:
@@ -1180,7 +1328,9 @@ class RedisHoneypot:
             return _OK
         elif cmd in ("RENAME", "RENAMENX"):
             if len(args) < 2:
-                return _encode_error(f"ERR wrong number of arguments for '{cmd.lower()}' command")
+                return _encode_error(
+                    f"ERR wrong number of arguments for '{cmd.lower()}' command"
+                )
             db_data = data.get(db, {})
             if args[0] in db_data:
                 db_data[args[1]] = db_data[args[0]]
@@ -1226,9 +1376,13 @@ class RedisHoneypot:
             state["quit"] = True
             return _OK
         elif cmd in ("WAIT", "TOUCH", "APPEND", "STRLEN", "GETSET", "GETEX", "GETDEL"):
-            return _encode_error(f"ERR wrong number of arguments for '{cmd.lower()}' command")
+            return _encode_error(
+                f"ERR wrong number of arguments for '{cmd.lower()}' command"
+            )
         else:
-            return _encode_error(f"ERR unknown command '{cmd}', with args beginning with: {args[0] if args else ''}")
+            return _encode_error(
+                f"ERR unknown command '{cmd}', with args beginning with: {args[0] if args else ''}"
+            )
 
     async def handle_client(self, reader, writer):
         global _CLIENT_ID_COUNTER
@@ -1251,15 +1405,19 @@ class RedisHoneypot:
             "quit": False,
         }
 
-        asyncio.ensure_future(self.publish_event({
-            "timestamp": datetime.utcnow().isoformat(),
-            "honeypot": "redis",
-            "event_type": "connection",
-            "src_ip": ip,
-            "src_port": port,
-            "data": {},
-            "raw": f"Redis connection from {ip}",
-        }))
+        asyncio.ensure_future(
+            self.publish_event(
+                {
+                    "timestamp": datetime.utcnow().isoformat(),
+                    "honeypot": "redis",
+                    "event_type": "connection",
+                    "src_ip": ip,
+                    "src_port": port,
+                    "data": {},
+                    "raw": f"Redis connection from {ip}",
+                }
+            )
+        )
 
         try:
             while not state["quit"]:
@@ -1279,26 +1437,39 @@ class RedisHoneypot:
 
                     state["cmd_count"] += 1
 
-                    if not state["authenticated"] and cmd not in ("AUTH", "PING", "HELLO", "ECHO", "QUIT", "COMMAND"):
+                    if not state["authenticated"] and cmd not in (
+                        "AUTH",
+                        "PING",
+                        "HELLO",
+                        "ECHO",
+                        "QUIT",
+                        "COMMAND",
+                    ):
                         writer.write(b"-NOAUTH Authentication required.\r\n")
                         await writer.drain()
                         continue
 
-                    logger.info(f"Redis [{ip}:{port}] db={state['db']} cmd={cmd} args={args[:6]}")
+                    logger.info(
+                        f"Redis [{ip}:{port}] db={state['db']} cmd={cmd} args={args[:6]}"
+                    )
 
-                    asyncio.ensure_future(self.publish_event({
-                        "timestamp": datetime.utcnow().isoformat(),
-                        "honeypot": "redis",
-                        "event_type": "command",
-                        "src_ip": ip,
-                        "src_port": port,
-                        "data": {
-                            "command": cmd,
-                            "args": args[:10],
-                            "args_count": len(args),
-                        },
-                        "raw": f"Redis {cmd}: {args[:5]}",
-                    }))
+                    asyncio.ensure_future(
+                        self.publish_event(
+                            {
+                                "timestamp": datetime.utcnow().isoformat(),
+                                "honeypot": "redis",
+                                "event_type": "command",
+                                "src_ip": ip,
+                                "src_port": port,
+                                "data": {
+                                    "command": cmd,
+                                    "args": args[:10],
+                                    "args_count": len(args),
+                                },
+                                "raw": f"Redis {cmd}: {args[:5]}",
+                            }
+                        )
+                    )
                     if self.emitter:
                         cmd_str = f"{cmd} {' '.join(str(a) for a in args[:10])}"
                         await self.emitter.emit_command(cmd_str)

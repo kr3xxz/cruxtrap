@@ -1,6 +1,6 @@
 """Playbook: Send alert to Slack webhook."""
+
 import os
-import json
 import logging
 import aiohttp
 
@@ -16,15 +16,24 @@ async def send_slack_alert(alert: dict) -> bool:
         return False
     try:
         blocks = [
-            {"type": "header", "text": {"type": "plain_text", "text": f"🚨 CRUXTRAP Alert: {alert['rule_title']}"}},
-            {"type": "section", "fields": [
-                {"type": "mrkdwn", "text": f"*Level:* {alert['level'].upper()}"},
-                {"type": "mrkdwn", "text": f"*Rule:* `{alert['rule_id']}`"},
-                {"type": "mrkdwn", "text": f"*Source IP:* `{alert['src_ip']}`"},
-                {"type": "mrkdwn", "text": f"*Honeypot:* {alert['honeypot']}"},
-                {"type": "mrkdwn", "text": f"*Event:* {alert['event_type']}"},
-                {"type": "mrkdwn", "text": f"*Time:* {alert['timestamp']}"},
-            ]},
+            {
+                "type": "header",
+                "text": {
+                    "type": "plain_text",
+                    "text": f"🚨 CRUXTRAP Alert: {alert['rule_title']}",
+                },
+            },
+            {
+                "type": "section",
+                "fields": [
+                    {"type": "mrkdwn", "text": f"*Level:* {alert['level'].upper()}"},
+                    {"type": "mrkdwn", "text": f"*Rule:* `{alert['rule_id']}`"},
+                    {"type": "mrkdwn", "text": f"*Source IP:* `{alert['src_ip']}`"},
+                    {"type": "mrkdwn", "text": f"*Honeypot:* {alert['honeypot']}"},
+                    {"type": "mrkdwn", "text": f"*Event:* {alert['event_type']}"},
+                    {"type": "mrkdwn", "text": f"*Time:* {alert['timestamp']}"},
+                ],
+            },
         ]
         async with aiohttp.ClientSession() as session:
             async with session.post(SLACK_WEBHOOK_URL, json={"blocks": blocks}) as resp:

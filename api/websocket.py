@@ -1,4 +1,5 @@
 """WebSocket connection manager for real-time attack broadcast."""
+
 import json
 import logging
 from typing import Set, Dict, Any
@@ -21,11 +22,14 @@ class ConnectionManager:
         logger.info(f"WebSocket disconnected. Total: {len(self.active_connections)}")
 
     async def broadcast(self, event_type: str, data: Dict[str, Any]):
-        message = json.dumps({
-            "type": event_type,
-            "data": data,
-            "timestamp": data.get("timestamp", ""),
-        }, default=str)
+        message = json.dumps(
+            {
+                "type": event_type,
+                "data": data,
+                "timestamp": data.get("timestamp", ""),
+            },
+            default=str,
+        )
 
         dead_connections = set()
         for connection in self.active_connections:

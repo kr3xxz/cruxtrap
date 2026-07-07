@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional
 
 from intelligence.core.base import GapAnalyzer
 from intelligence.core.config import IntelligenceConfig
-from intelligence.core.types import DetectionGap, MITREMapping, SigmaRule, YARARule
+from intelligence.core.types import DetectionGap, SigmaRule, YARARule
 
 GAP_RECOMMENDATIONS: Dict[str, Dict[str, str]] = {
     "T1059": {
@@ -104,7 +104,10 @@ class GapAnalyzerImpl(GapAnalyzer):
                 observation_count=info["count"],
                 has_sigma=has_sigma,
                 has_yara=False,
-                recommended_detection=rec.get("sigma", "Monitor for this technique via process and network logging."),
+                recommended_detection=rec.get(
+                    "sigma",
+                    "Monitor for this technique via process and network logging.",
+                ),
                 sigma_improvement=rec.get("sigma", ""),
             )
             gaps.append(gap)

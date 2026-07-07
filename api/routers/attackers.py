@@ -1,4 +1,5 @@
 """Attacker profiles API — per-IP dossiers with session history and tool fingerprinting."""
+
 import json
 import logging
 from typing import Optional
@@ -22,7 +23,10 @@ async def list_attackers(
     is_scanner: Optional[bool] = None,
     is_automated: Optional[bool] = None,
     reputation_level: Optional[str] = None,
-    sort_by: str = Query("last_seen", pattern="^(last_seen|first_seen|total_sessions|total_actions|reputation_score)$"),
+    sort_by: str = Query(
+        "last_seen",
+        pattern="^(last_seen|first_seen|total_sessions|total_actions|reputation_score)$",
+    ),
     sort_order: str = Query("desc", pattern="^(asc|desc)$"),
     conn: asyncpg.Connection = Depends(get_db_connection),
 ):
@@ -96,9 +100,15 @@ async def list_attackers(
                 "total_sessions": r["total_sessions"],
                 "total_actions": r["total_actions"],
                 "total_commands": r["total_commands"],
-                "unique_honeypots": r["unique_honeypots"] if isinstance(r["unique_honeypots"], list) else json.loads(r["unique_honeypots"] or "[]"),
-                "countries": r["countries"] if isinstance(r["countries"], list) else json.loads(r["countries"] or "[]"),
-                "tools_detected": r["tools_detected"] if isinstance(r["tools_detected"], list) else json.loads(r["tools_detected"] or "[]"),
+                "unique_honeypots": r["unique_honeypots"]
+                if isinstance(r["unique_honeypots"], list)
+                else json.loads(r["unique_honeypots"] or "[]"),
+                "countries": r["countries"]
+                if isinstance(r["countries"], list)
+                else json.loads(r["countries"] or "[]"),
+                "tools_detected": r["tools_detected"]
+                if isinstance(r["tools_detected"], list)
+                else json.loads(r["tools_detected"] or "[]"),
                 "is_tor": r["is_tor"],
                 "is_proxy": r["is_proxy"],
                 "is_scanner": r["is_scanner"],
@@ -107,13 +117,19 @@ async def list_attackers(
                 "reputation_score": r["reputation_score"],
                 "reputation_level": r["reputation_level"],
                 "confidence": r["confidence"],
-                "tags": r["tags"] if isinstance(r["tags"], list) else json.loads(r["tags"] or "[]"),
+                "tags": r["tags"]
+                if isinstance(r["tags"], list)
+                else json.loads(r["tags"] or "[]"),
                 "total_events": r["total_events"],
                 "unique_attack_types": r["unique_attack_types"],
                 "campaign_participation": r["campaign_participation"],
                 "days_active": float(r["days_active"]) if r["days_active"] else 0.0,
-                "severity_multiplier": float(r["severity_multiplier"]) if r["severity_multiplier"] else 1.0,
-                "score_history": r["score_history"] if isinstance(r["score_history"], list) else json.loads(r["score_history"] or "[]"),
+                "severity_multiplier": float(r["severity_multiplier"])
+                if r["severity_multiplier"]
+                else 1.0,
+                "score_history": r["score_history"]
+                if isinstance(r["score_history"], list)
+                else json.loads(r["score_history"] or "[]"),
             }
             for r in rows
         ],
@@ -149,8 +165,12 @@ async def get_attacker(
         raise HTTPException(status_code=404, detail="Attacker not found")
 
     json_fields = [
-        "unique_honeypots", "countries", "tools_detected",
-        "techniques_used", "tags", "sessions",
+        "unique_honeypots",
+        "countries",
+        "tools_detected",
+        "techniques_used",
+        "tags",
+        "sessions",
     ]
     parsed = {}
     for key in json_fields:
@@ -186,8 +206,12 @@ async def get_attacker(
         "unique_attack_types": row["unique_attack_types"],
         "campaign_participation": row["campaign_participation"],
         "days_active": float(row["days_active"]) if row["days_active"] else 0.0,
-        "severity_multiplier": float(row["severity_multiplier"]) if row["severity_multiplier"] else 1.0,
-        "score_history": row["score_history"] if isinstance(row["score_history"], list) else json.loads(row["score_history"] or "[]"),
+        "severity_multiplier": float(row["severity_multiplier"])
+        if row["severity_multiplier"]
+        else 1.0,
+        "score_history": row["score_history"]
+        if isinstance(row["score_history"], list)
+        else json.loads(row["score_history"] or "[]"),
     }
 
 
