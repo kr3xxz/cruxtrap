@@ -100,6 +100,28 @@ export default function CampaignView({ campaigns }: Props) {
               </div>
             )}
 
+            {(c.attack_types?.length ?? 0) > 0 && (
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                <span className="text-[9px] text-gray-500 uppercase tracking-wider mr-1 self-center">Attacks:</span>
+                {c.attack_types!.map((at) => (
+                  <span key={at} className="glass-inset px-1.5 py-0.5 rounded text-[10px] text-red-200 bg-red-500/10 border-red-500/20">
+                    {at}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {(c.tools_detected?.length ?? 0) > 0 && (
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                <span className="text-[9px] text-gray-500 uppercase tracking-wider mr-1 self-center">Tools:</span>
+                {c.tools_detected!.map((tool) => (
+                  <span key={tool} className="glass-inset px-1.5 py-0.5 rounded text-[10px] text-yellow-200 bg-yellow-500/10 border-yellow-500/20">
+                    {tool}
+                  </span>
+                ))}
+              </div>
+            )}
+
             {c.timeline.length > 0 && (
               <div className="mt-3 border-t border-white/[0.04] pt-3">
                 <div className="text-[9px] text-gray-600 uppercase tracking-wider mb-2 font-semibold">Attack Timeline</div>
@@ -119,10 +141,13 @@ export default function CampaignView({ campaigns }: Props) {
                         initial={{ opacity: 0, scale: 0.9 }}
                         animate={{ opacity: 1, scale: 1 }}
                         transition={{ delay: ti * 0.05 }}
-                        className="glass rounded-lg px-2.5 py-1.5 text-[10px] whitespace-nowrap border border-white/[0.06]"
+                        className={`glass rounded-lg px-2.5 py-1.5 text-[10px] whitespace-nowrap border border-white/[0.06] ${t.attack_type && t.attack_type !== 'unknown' ? 'border-l-2 border-l-red-500/40' : ''}`}
                       >
                         <span className="text-gray-200 font-medium">{t.honeypot}</span>
                         <span className="text-gray-500 ml-1">({t.event_type})</span>
+                        {t.attack_type && t.attack_type !== 'unknown' && (
+                          <span className="text-red-300 ml-1 font-medium">[{t.attack_type}]</span>
+                        )}
                       </motion.div>
                     </React.Fragment>
                   ))}

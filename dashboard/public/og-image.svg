@@ -24,7 +24,7 @@
   <path d="M600 230 L680 270 L680 350 C680 400 640 420 600 430 C560 420 520 400 520 350 L520 270 Z" fill="url(#shield)" opacity="0.9"/>
   <polyline points="570,310 590,330 630,290" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   <!-- Title -->
-  <text x="600" y="510" text-anchor="middle" font-family="Inter, sans-serif" font-size="48" font-weight="700" fill="white">CruXTrap</text>
+  <text x="600" y="510" text-anchor="middle" font-family="Inter, sans-serif" font-size="48" font-weight="700" fill="white">CRUXTRAP</text>
   <text x="600" y="545" text-anchor="middle" font-family="Inter, sans-serif" font-size="20" fill="#9ca3af">Multi-Protocol Deception • ML Classification • Real-time WAF • P2P Federation</text>
   <!-- Decorative dots -->
   <circle cx="200" cy="200" r="4" fill="#3b82f6" opacity="0.3"/>

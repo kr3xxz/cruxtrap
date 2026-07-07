@@ -2,7 +2,7 @@
 set -e
 
 echo "============================================"
-echo " CruXTrap — Setup"
+echo " CRUXTRAP — Setup"
 echo "============================================"
 
 # Check prerequisites

@@ -1,0 +1,22 @@
+# Each line is a file pattern followed by one or more owners.
+# For more info: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+* @cruxtrap-maintainers
+
+# API routes
+/api/routers/ @cruxtrap-maintainers
+
+# Honeypot implementations
+/honeypots/ @cruxtrap-maintainers
+
+# Pipeline
+/pipeline/ @cruxtrap-maintainers
+
+# ML models
+/ml/ @cruxtrap-maintainers
+
+# Dashboard
+/dashboard/ @cruxtrap-maintainers
+
+# Infrastructure
+/deploy/ @cruxtrap-maintainers

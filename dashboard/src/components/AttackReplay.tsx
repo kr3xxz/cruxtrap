@@ -1,15 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { api } from '../api/client';
 import type { AttackEvent } from '../types';
 
-interface Props {
-  events: AttackEvent[];
-}
-
-export default function AttackReplay({ events }: Props) {
+export default function AttackReplay() {
   const [selectedEvent, setSelectedEvent] = useState<AttackEvent | null>(null);
+  const [telnetEvents, setTelnetEvents] = useState<AttackEvent[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const telnetEvents = events.filter((e) => e.honeypot === 'telnet' && e.data?.command);
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchTelnetEvents() {
+      try {
+        const data = await api.getAttacks({ honeypot: 'telnet', page_size: '50' });
+        if (!cancelled) setTelnetEvents(data.items.filter((e) => e.data?.command));
+      } catch (err) {
+        console.error('Failed to fetch telnet events:', err);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    fetchTelnetEvents();
+    return () => { cancelled = true; };
+  }, []);
 
   return (
     <motion.div

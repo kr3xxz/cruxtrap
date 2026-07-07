@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 
 from session_helper import SessionEmitter, ActionType
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("mysql_honeypot")
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
 REDIS_PORT = int(os.environ.get("REDIS_PORT", 6379))
@@ -206,6 +207,32 @@ def make_ok_for_eof(warnings=0, status_flags=SERVER_STATUS_AUTOCOMMIT):
     return payload
 
 
+_VALID_MYSQL_CREDENTIALS = {
+    "root": "toor",
+    "admin": "admin123",
+    "wordpress": "wp2024",
+    "wp_user": "wp2024",
+    "phpmyadmin": "phpmyadmin",
+    "backup": "backup2024",
+    "test": "test123",
+}
+
+def _get_challenge(handshake_packet):
+    payload = handshake_packet[4:]
+    auth_plugin_data_part1 = payload[8:16]
+    auth_plugin_data_len_val = payload[35]
+    auth_plugin_data_part2 = payload[36:36 + max(12, auth_plugin_data_len_val - 8)]
+    return auth_plugin_data_part1 + auth_plugin_data_part2[:12]
+
+
+def check_mysql_native_password(password, challenge, response):
+    sha1_pass = hashlib.sha1(password.encode()).digest()
+    sha1_pass2 = hashlib.sha1(sha1_pass).digest()
+    expected_xor = hashlib.sha1(challenge + sha1_pass2).digest()
+    expected_response = bytes(a ^ b for a, b in zip(sha1_pass, expected_xor))
+    return response == expected_response
+
+
 def build_handshake():
     protocol_version = 10
     server_version = b"5.7.38-log\x00"
@@ -235,7 +262,7 @@ def build_handshake():
     payload += auth_plugin_data_part2
     payload += auth_plugin_name
 
-    return make_packet(0, payload)
+    return make_packet(0, payload), auth_plugin_data_part1, auth_plugin_data_part2
 
 
 def build_auth_switch(seq_id, plugin="mysql_native_password"):
@@ -1300,6 +1327,16 @@ class MySQLHoneypot:
         ip, port = writer.get_extra_info("peername", ("0.0.0.0", 0))
         logger.info(f"MySQL connection from {ip}:{port}")
 
+        await self.publish_event({
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "honeypot": "mysql",
+            "event_type": "connection",
+            "src_ip": ip,
+            "src_port": port,
+            "data": {},
+            "raw": f"MySQL connection from {ip}",
+        })
+
         self.emitter = SessionEmitter("mysql", ip, port)
         await self.emitter.emit_connection()
 
@@ -1310,7 +1347,8 @@ class MySQLHoneypot:
         use_deprecate_eof = False
 
         try:
-            handshake = build_handshake()
+            handshake, part1, part2 = build_handshake()
+            challenge = part1 + part2[:12]
             writer.write(handshake)
             await writer.drain()
 
@@ -1333,6 +1371,14 @@ class MySQLHoneypot:
 
             logger.info(f"MySQL auth attempt: {username}@{database} plugin={client_plugin} caps={client_caps:#x}")
 
+            auth_success = False
+            if username in _VALID_MYSQL_CREDENTIALS and auth_response:
+                expected_pw = _VALID_MYSQL_CREDENTIALS[username]
+                try:
+                    auth_success = check_mysql_native_password(expected_pw, challenge, auth_response)
+                except Exception:
+                    pass
+
             event = {
                 "timestamp": datetime.now(timezone.utc).isoformat(),
                 "honeypot": "mysql",
@@ -1345,16 +1391,25 @@ class MySQLHoneypot:
                     "database": database,
                     "auth_plugin": client_plugin,
                     "client_attrs": client_attrs,
+                    "auth_success": auth_success,
                 },
                 "raw": f"MySQL login: {username}@{database}",
             }
             await self.publish_event(event)
             if self.emitter:
-                await self.emitter.emit_login(username, "(mysql_auth)", True)
-                if database:
+                await self.emitter.emit_login(username, "(mysql_native)", auth_success)
+                if database and auth_success:
                     await self.emitter.emit(ActionType.QUERY, {"query": f"USE {database}", "database": database}, f"USE {database}")
 
             await asyncio.sleep(random.uniform(0.2, 0.5))
+
+            if not auth_success:
+                err_msg = f"Access denied for user '{username}'@'{ip}' (using password: {'YES' if auth_response else 'NO'})"
+                err_pkt = build_err_packet(2, ER_ACCESS_DENIED_ERROR, "28000", err_msg)
+                writer.write(err_pkt)
+                await writer.drain()
+                return
+
             ok_pkt = make_packet(2, make_ok(affected_rows=0, last_insert_id=0,
                                             status_flags=SERVER_STATUS_AUTOCOMMIT, warnings=0,
                                             info=""))

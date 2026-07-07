@@ -1,26 +1,32 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
-
 :root {
-  --bg-primary: #0a0a0f;
-  --bg-secondary: #12121a;
-  --bg-card: rgba(18, 18, 26, 0.8);
-  --border-subtle: rgba(255, 255, 255, 0.05);
-  --border-hover: rgba(255, 255, 255, 0.1);
-  --accent-blue: #3b82f6;
-  --accent-cyan: #06b6d4;
-  --accent-purple: #8b5cf6;
-  --accent-green: #10b981;
-  --accent-red: #ef4444;
-  --accent-orange: #f59e0b;
-  --text-primary: #e5e7eb;
-  --text-secondary: #9ca3af;
-  --text-muted: #6b7280;
+  --bg-primary: #05050a;
+  --bg-secondary: #0a0a14;
+  --bg-card: rgba(10, 10, 20, 0.85);
+  --border-subtle: rgba(0, 245, 255, 0.08);
+  --border-hover: rgba(0, 245, 255, 0.2);
+  --accent-neon-cyan: #00f5ff;
+  --accent-neon-pink: #ff00ff;
+  --accent-neon-green: #00ff41;
+  --accent-neon-purple: #b400ff;
+  --accent-neon-blue: #0088ff;
+  --accent-neon-red: #ff003c;
+  --accent-neon-yellow: #ffe600;
+  --text-primary: #e2e8f0;
+  --text-secondary: #8892b0;
+  --text-muted: #4a5568;
   --sidebar-width: 240px;
   --sidebar-collapsed: 64px;
+  --glow-cyan: 0 0 10px rgba(0, 245, 255, 0.3), 0 0 20px rgba(0, 245, 255, 0.1);
+  --glow-pink: 0 0 10px rgba(255, 0, 255, 0.3), 0 0 20px rgba(255, 0, 255, 0.1);
+  --glow-green: 0 0 10px rgba(0, 255, 65, 0.3), 0 0 20px rgba(0, 255, 65, 0.1);
+  --glow-purple: 0 0 10px rgba(180, 0, 255, 0.3), 0 0 20px rgba(180, 0, 255, 0.1);
+  --glow-red: 0 0 10px rgba(255, 0, 60, 0.3), 0 0 20px rgba(255, 0, 60, 0.1);
 }
 
 body {
@@ -28,43 +34,101 @@ body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background: var(--bg-primary);
   background-image:
-    radial-gradient(ellipse at 20% 20%, rgba(15, 23, 42, 0.8) 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 80%, rgba(88, 28, 135, 0.15) 0%, transparent 50%),
-    radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.3) 0%, transparent 100%);
+    radial-gradient(ellipse at 10% 20%, rgba(0, 30, 60, 0.6) 0%, transparent 50%),
+    radial-gradient(ellipse at 90% 80%, rgba(60, 0, 80, 0.3) 0%, transparent 50%),
+    repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 245, 255, 0.015) 2px, rgba(0, 245, 255, 0.015) 4px);
   color: var(--text-primary);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  position: relative;
 }
 
-/* ── Glass morphism ── */
+/* ── CRT scanline overlay ── */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0, 0, 0, 0.03) 2px,
+    rgba(0, 0, 0, 0.03) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ── Vignette effect ── */
+body::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, 0.6) 100%);
+  pointer-events: none;
+  z-index: 9998;
+}
+
+/* ── Cyberpunk Grid ── */
+.cyber-grid {
+  background-image:
+    linear-gradient(rgba(0, 245, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 245, 255, 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  position: relative;
+}
+
+.cyber-grid::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(0, 245, 255, 0.05) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* ── Glass morphism (enhanced cyberpunk) ── */
 @layer components {
   .glass {
-    @apply bg-dark-800/70 backdrop-blur-xl border border-white/[0.06] shadow-xl shadow-black/20;
+    @apply bg-[rgb(10,10,20)]/70 backdrop-blur-xl border border-[rgba(0,245,255,0.06)] shadow-xl shadow-black/30;
   }
   .glass-strong {
-    @apply bg-dark-800/90 backdrop-blur-2xl border border-white/[0.08] shadow-2xl shadow-black/30;
+    @apply bg-[rgb(10,10,20)]/90 backdrop-blur-2xl border border-[rgba(0,245,255,0.08)] shadow-2xl shadow-black/40;
   }
   .glass-hover {
-    @apply glass hover:bg-dark-700/80 hover:border-white/[0.12] hover:shadow-blue-500/5 transition-all duration-300;
+    @apply glass hover:bg-[rgb(15,15,30)]/80 hover:border-[rgba(0,245,255,0.15)] hover:shadow-cyan-500/5 transition-all duration-300;
   }
   .glass-card {
     @apply glass rounded-2xl p-5 relative overflow-hidden;
   }
   .glass-card-hover {
-    @apply glass-card cursor-pointer hover:scale-[1.02] hover:shadow-xl transition-all duration-300;
+    @apply glass-card cursor-pointer hover:scale-[1.02] hover:shadow-2xl hover:shadow-cyan-500/10 transition-all duration-300;
   }
   .glass-inset {
-    @apply bg-dark-900/50 backdrop-blur-sm border border-white/[0.04] rounded-xl;
+    @apply bg-[rgb(5,5,10)]/50 backdrop-blur-sm border border-[rgba(0,245,255,0.04)] rounded-xl;
+  }
+  .glass-neon {
+    @apply glass border-[rgba(0,245,255,0.15)] shadow-lg shadow-cyan-500/10;
   }
   .glow-border {
-    @apply border border-transparent hover:border-blue-500/30 transition-colors duration-300;
+    @apply border border-transparent hover:border-cyan-500/30 transition-colors duration-300;
   }
   .glow-border-active {
-    @apply border-blue-500/40 shadow-lg shadow-blue-500/10;
+    @apply border-cyan-500/40 shadow-lg shadow-cyan-500/10;
   }
+
+  /* ── Gradient text (cyberpunk) ── */
   .gradient-text {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-cyan-400 to-purple-400;
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 via-blue-400 to-purple-400;
   }
   .gradient-text-red {
     @apply bg-clip-text text-transparent bg-gradient-to-r from-red-400 via-orange-400 to-pink-400;
@@ -72,12 +136,29 @@ body {
   .gradient-text-green {
     @apply bg-clip-text text-transparent bg-gradient-to-r from-green-400 via-emerald-400 to-teal-400;
   }
+  .gradient-text-cyber {
+    background: linear-gradient(135deg, #00f5ff 0%, #ff00ff 50%, #00ff41 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .gradient-text-neon {
+    background: linear-gradient(135deg, #00f5ff, #0088ff, #b400ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
   .gradient-bar {
-    @apply h-1 bg-gradient-to-r from-blue-500 via-cyan-500 to-purple-500 rounded-full;
+    @apply h-1 bg-gradient-to-r from-cyan-500 via-blue-500 to-purple-500 rounded-full;
   }
   .gradient-bar-red {
     @apply h-1 bg-gradient-to-r from-red-500 via-orange-500 to-pink-500 rounded-full;
   }
+  .gradient-bar-cyber {
+    @apply h-0.5 bg-gradient-to-r from-cyan-400 via-pink-400 to-green-400 rounded-full;
+  }
+
   .card {
     @apply glass-card;
   }
@@ -85,46 +166,91 @@ body {
     @apply glass-card-hover;
   }
 
+  /* ── Cyberpunk card with animated neon border ── */
+  .card-neon {
+    @apply relative rounded-2xl p-5 overflow-hidden;
+    background: rgba(10, 10, 20, 0.85);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(0, 245, 255, 0.1);
+  }
+  .card-neon::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: -1px;
+    right: -1px;
+    bottom: -1px;
+    border-radius: inherit;
+    background: conic-gradient(
+      from 0deg,
+      transparent,
+      rgba(0, 245, 255, 0.3),
+      transparent,
+      rgba(255, 0, 255, 0.3),
+      transparent,
+      rgba(0, 255, 65, 0.3),
+      transparent,
+      rgba(0, 245, 255, 0.3)
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: borderSpin 4s linear infinite;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .card-neon > * {
+    position: relative;
+    z-index: 1;
+  }
+
   /* ── Skeleton ── */
   .skeleton {
-    @apply bg-gradient-to-r from-dark-700 via-dark-600 to-dark-700 bg-[length:200%_100%] animate-shimmer rounded-xl;
+    @apply bg-gradient-to-r from-[rgb(15,15,30)] via-[rgb(20,25,45)] to-[rgb(15,15,30)] bg-[length:200%_100%] animate-shimmer rounded-xl;
   }
 
-  /* ── Buttons ── */
+  /* ── Buttons (cyberpunk) ── */
   .btn {
-    @apply px-4 py-2 rounded-xl font-medium transition-all duration-200 text-sm;
+    @apply px-4 py-2 rounded-xl font-medium transition-all duration-200 text-sm font-cyber tracking-wider;
   }
   .btn-primary {
-    @apply btn bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white shadow-lg shadow-blue-500/20 hover:shadow-blue-500/40 hover:scale-105 active:scale-95;
+    @apply btn bg-gradient-to-r from-cyan-600 to-blue-700 hover:from-cyan-500 hover:to-blue-600 text-white shadow-lg shadow-cyan-500/20 hover:shadow-cyan-500/40 hover:scale-105 active:scale-95;
   }
   .btn-secondary {
-    @apply btn glass hover:bg-dark-700/80 text-gray-300 hover:text-white border border-white/10 hover:border-white/20;
+    @apply btn glass hover:bg-[rgb(15,15,30)]/80 text-gray-300 hover:text-white border border-[rgba(0,245,255,0.1)] hover:border-[rgba(0,245,255,0.2)];
   }
   .btn-danger {
-    @apply btn bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white shadow-lg shadow-red-500/20 hover:shadow-red-500/40;
+    @apply btn bg-gradient-to-r from-red-600 to-pink-700 hover:from-red-500 hover:to-pink-600 text-white shadow-lg shadow-red-500/20 hover:shadow-red-500/40;
   }
   .btn-ghost {
-    @apply btn hover:bg-white/5 text-gray-400 hover:text-white;
+    @apply btn hover:bg-white/5 text-gray-400 hover:text-cyan-300;
   }
   .btn-icon {
-    @apply p-2 rounded-xl hover:bg-white/5 text-gray-400 hover:text-white transition-all duration-200;
+    @apply p-2 rounded-xl hover:bg-white/5 text-gray-400 hover:text-cyan-300 transition-all duration-200;
+  }
+  .btn-neon {
+    @apply btn relative overflow-hidden bg-transparent border border-cyan-400/30 text-cyan-300 hover:text-white hover:border-cyan-400/60 transition-all duration-300;
+    text-shadow: 0 0 8px rgba(0, 245, 255, 0.3);
+  }
+  .btn-neon:hover {
+    box-shadow: 0 0 15px rgba(0, 245, 255, 0.2), inset 0 0 15px rgba(0, 245, 255, 0.05);
   }
 
-  /* ── Badges ── */
+  /* ── Badges (cyberpunk) ── */
   .badge {
-    @apply px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider;
+    @apply px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider font-mono;
   }
-  .badge-critical { @apply badge bg-red-500/15 text-red-300 border border-red-500/25; }
+  .badge-critical { @apply badge bg-red-500/15 text-red-300 border border-red-500/25 shadow-[0_0_8px_rgba(255,0,60,0.15)]; }
   .badge-high { @apply badge bg-orange-500/15 text-orange-300 border border-orange-500/25; }
   .badge-medium { @apply badge bg-yellow-500/15 text-yellow-300 border border-yellow-500/25; }
   .badge-low { @apply badge bg-blue-500/15 text-blue-300 border border-blue-500/25; }
   .badge-info { @apply badge bg-gray-500/15 text-gray-300 border border-gray-500/25; }
-  .badge-success { @apply badge bg-green-500/15 text-green-300 border border-green-500/25; }
+  .badge-success { @apply badge bg-green-500/15 text-green-300 border border-green-500/25 shadow-[0_0_8px_rgba(0,255,65,0.15)]; }
 
   /* ── Inputs ── */
   .input {
-    @apply w-full px-3 py-2 rounded-xl bg-dark-800/80 border border-white/10 text-white placeholder-gray-500 
-           focus:outline-none focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20 transition-all duration-200 text-sm;
+    @apply w-full px-3 py-2 rounded-xl bg-[rgb(5,5,10)]/80 border border-[rgba(0,245,255,0.1)] text-white placeholder-gray-500 
+           focus:outline-none focus:border-cyan-500/50 focus:ring-2 focus:ring-cyan-500/20 transition-all duration-200 text-sm;
   }
   .input-search {
     @apply input pl-9;
@@ -140,14 +266,14 @@ body {
   .toast-success { @apply toast border-l-green-500; }
   .toast-error { @apply toast border-l-red-500; }
   .toast-warning { @apply toast border-l-yellow-500; }
-  .toast-info { @apply toast border-l-blue-500; }
+  .toast-info { @apply toast border-l-cyan-500; }
 
   /* ── Panel ── */
   .panel {
     @apply glass rounded-2xl overflow-hidden;
   }
   .panel-header {
-    @apply px-5 py-4 border-b border-white/[0.06] flex items-center justify-between;
+    @apply px-5 py-4 border-b border-[rgba(0,245,255,0.06)] flex items-center justify-between;
   }
   .panel-body {
     @apply p-5;
@@ -155,30 +281,36 @@ body {
 
   /* ── Glass divider ── */
   .divider {
-    @apply w-full h-px bg-gradient-to-r from-transparent via-white/10 to-transparent;
+    @apply w-full h-px bg-gradient-to-r from-transparent via-cyan-500/20 to-transparent;
+  }
+  .divider-cyber {
+    @apply w-full h-px bg-gradient-to-r from-transparent via-pink-500/20 via-cyan-500/20 to-transparent;
   }
 }
 
-/* ── Custom Scrollbar ── */
+/* ── Custom Scrollbar (cyberpunk) ── */
 ::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { 
-  background: linear-gradient(to bottom, var(--accent-blue), var(--accent-cyan));
+  background: linear-gradient(to bottom, rgba(0, 245, 255, 0.4), rgba(180, 0, 255, 0.4));
   border-radius: 2px;
-  opacity: 0.5;
 }
-::-webkit-scrollbar-thumb:hover { background: var(--accent-blue); }
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(to bottom, rgba(0, 245, 255, 0.6), rgba(180, 0, 255, 0.6));
+  box-shadow: 0 0 8px rgba(0, 245, 255, 0.3);
+}
 
 .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
 .custom-scrollbar::-webkit-scrollbar-thumb { 
-  background: rgba(59, 130, 246, 0.3);
+  background: rgba(0, 245, 255, 0.3);
   border-radius: 2px;
 }
 
 /* ── Selection ── */
 ::selection {
-  background: rgba(59, 130, 246, 0.3);
+  background: rgba(0, 245, 255, 0.25);
   color: #fff;
+  text-shadow: 0 0 8px rgba(0, 245, 255, 0.5);
 }
 
 /* ── Animations ── */
@@ -195,24 +327,42 @@ body {
   to { transform: translateX(100%); opacity: 0; }
 }
 @keyframes breathe {
-  0%, 100% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.1); }
-  50% { box-shadow: 0 0 40px rgba(59, 130, 246, 0.3); }
+  0%, 100% { box-shadow: 0 0 20px rgba(0, 245, 255, 0.1); }
+  50% { box-shadow: 0 0 40px rgba(0, 245, 255, 0.3); }
+}
+@keyframes borderSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes dataFlow {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 200% 0%; }
+}
+@keyframes rgbShift {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+@keyframes terminalBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
 }
 
-/* ── Sidebar ── */
+/* ── Sidebar (cyberpunk) ── */
 .sidebar-transition {
   transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .sidebar-item {
   @apply flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200
-         text-gray-400 hover:text-white hover:bg-white/[0.06] relative overflow-hidden;
+         text-gray-500 hover:text-cyan-300 hover:bg-[rgba(0,245,255,0.04)] relative overflow-hidden;
 }
 .sidebar-item.active {
-  @apply text-white bg-gradient-to-r from-blue-500/10 to-blue-600/5 border border-blue-500/20 shadow-sm;
+  @apply text-cyan-200 bg-[rgba(0,245,255,0.06)] border border-[rgba(0,245,255,0.15)] shadow-sm;
+  text-shadow: 0 0 10px rgba(0, 245, 255, 0.3);
 }
 .sidebar-item.active::before {
   content: '';
-  @apply absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-gradient-to-b from-blue-400 to-cyan-400 rounded-r-full;
+  @apply absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-gradient-to-b from-cyan-400 to-purple-400 rounded-r-full;
+  box-shadow: 0 0 8px rgba(0, 245, 255, 0.4);
 }
 
 /* ── Status dots ── */
@@ -220,14 +370,17 @@ body {
   @apply w-2 h-2 rounded-full inline-block;
 }
 .status-dot.active {
-  @apply bg-green-500 shadow-lg shadow-green-500/50;
+  @apply bg-green-500;
+  box-shadow: 0 0 6px rgba(0, 255, 65, 0.6), 0 0 12px rgba(0, 255, 65, 0.3);
   animation: pulse-dot 2s ease-in-out infinite;
 }
 .status-dot.warning {
-  @apply bg-yellow-500 shadow-lg shadow-yellow-500/50;
+  @apply bg-yellow-500;
+  box-shadow: 0 0 6px rgba(255, 230, 0, 0.4);
 }
 .status-dot.error {
-  @apply bg-red-500 shadow-lg shadow-red-500/50;
+  @apply bg-red-500;
+  box-shadow: 0 0 6px rgba(255, 0, 60, 0.5);
 }
 .status-dot.inactive {
   @apply bg-gray-600;
@@ -235,22 +388,135 @@ body {
 
 /* ── Live indicator ── */
 .live-dot {
-  @apply w-1.5 h-1.5 rounded-full bg-red-500 inline-block;
+  @apply w-1.5 h-1.5 rounded-full inline-block;
+  background: var(--accent-neon-red);
+  box-shadow: 0 0 6px rgba(255, 0, 60, 0.6), 0 0 12px rgba(255, 0, 60, 0.3);
   animation: pulse-dot 1.5s ease-in-out infinite;
 }
 .live-pulse {
   animation: pulse-dot 2s ease-in-out infinite;
 }
 
-/* ── Gradient glow ── */
-.glow-blue {
-  box-shadow: 0 0 30px rgba(59, 130, 246, 0.15), 0 0 60px rgba(59, 130, 246, 0.05);
+/* ── Neon glow utilities ── */
+.glow-cyan {
+  box-shadow: 0 0 15px rgba(0, 245, 255, 0.15), 0 0 30px rgba(0, 245, 255, 0.05);
 }
-.glow-red {
-  box-shadow: 0 0 30px rgba(239, 68, 68, 0.15), 0 0 60px rgba(239, 68, 68, 0.05);
+.glow-pink {
+  box-shadow: 0 0 15px rgba(255, 0, 255, 0.15), 0 0 30px rgba(255, 0, 255, 0.05);
 }
 .glow-green {
-  box-shadow: 0 0 30px rgba(16, 185, 129, 0.15), 0 0 60px rgba(16, 185, 129, 0.05);
+  box-shadow: 0 0 15px rgba(0, 255, 65, 0.15), 0 0 30px rgba(0, 255, 65, 0.05);
+}
+.glow-purple {
+  box-shadow: 0 0 15px rgba(180, 0, 255, 0.15), 0 0 30px rgba(180, 0, 255, 0.05);
+}
+.glow-red {
+  box-shadow: 0 0 15px rgba(255, 0, 60, 0.15), 0 0 30px rgba(255, 0, 60, 0.05);
+}
+.glow-blue {
+  box-shadow: 0 0 15px rgba(0, 136, 255, 0.15), 0 0 30px rgba(0, 136, 255, 0.05);
+}
+
+/* ── Glitch text ── */
+.glitch-text {
+  position: relative;
+}
+.glitch-text::before,
+.glitch-text::after {
+  content: attr(data-text);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.glitch-text::before {
+  color: rgba(0, 245, 255, 0.6);
+  z-index: -1;
+  animation: glitchBefore 3s infinite;
+}
+.glitch-text::after {
+  color: rgba(255, 0, 255, 0.6);
+  z-index: -2;
+  animation: glitchAfter 3s infinite;
+}
+@keyframes glitchBefore {
+  0%, 90%, 100% { transform: translate(0); opacity: 0; }
+  92% { transform: translate(-3px, 1px); opacity: 1; }
+  94% { transform: translate(3px, -1px); opacity: 0.8; }
+  96% { transform: translate(-2px, 2px); opacity: 1; }
+  98% { transform: translate(1px, -2px); opacity: 0.7; }
+}
+@keyframes glitchAfter {
+  0%, 90%, 100% { transform: translate(0); opacity: 0; }
+  91% { transform: translate(2px, -1px); opacity: 0.7; }
+  93% { transform: translate(-2px, 1px); opacity: 1; }
+  95% { transform: translate(3px, 2px); opacity: 0.8; }
+  97% { transform: translate(-1px, -2px); opacity: 1; }
+  99% { transform: translate(2px, 1px); opacity: 0.6; }
+}
+
+/* ── RGB split text ── */
+.rgb-text {
+  animation: rgbShift 4s linear infinite;
+}
+
+/* ── Terminal text effect ── */
+.terminal-text {
+  font-family: 'JetBrains Mono', monospace;
+  position: relative;
+}
+.terminal-text::after {
+  content: '_';
+  animation: terminalBlink 1s step-end infinite;
+}
+
+/* ── Data stream effect ── */
+.data-stream-bg {
+  position: relative;
+  overflow: hidden;
+}
+.data-stream-bg::before {
+  content: '';
+  position: absolute;
+  top: -100%;
+  left: 0;
+  width: 100%;
+  height: 200%;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 20px,
+    rgba(0, 245, 255, 0.02) 20px,
+    rgba(0, 245, 255, 0.02) 21px
+  );
+  animation: dataFlow 8s linear infinite;
+  pointer-events: none;
+}
+
+/* ── Hologram shimmer ── */
+.hologram {
+  position: relative;
+}
+.hologram::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: conic-gradient(
+    from 0deg,
+    transparent,
+    rgba(0, 245, 255, 0.03),
+    transparent,
+    rgba(255, 0, 255, 0.03),
+    transparent,
+    rgba(0, 245, 255, 0.03)
+  );
+  animation: rgbShift 6s linear infinite;
+  pointer-events: none;
 }
 
 /* ── Number font ── */
@@ -258,10 +524,53 @@ body {
   font-family: 'JetBrains Mono', monospace;
 }
 
+/* ── Cyberpunk heading font ── */
+.font-cyber {
+  font-family: 'Rajdhani', sans-serif;
+}
+
 /* ── Grid background for panels ── */
 .grid-bg {
   background-image: 
-    linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    linear-gradient(rgba(0, 245, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 245, 255, 0.02) 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+/* ── Leaflet override ── */
+.leaflet-container {
+  background: #05050a !important;
+}
+.leaflet-pane {
+  z-index: 1;
+}
+.leaflet-tile-pane {
+  z-index: 2;
+}
+.leaflet-overlay-pane {
+  z-index: 3;
+}
+.leaflet-marker-pane {
+  z-index: 4;
+}
+.leaflet-tooltip-pane {
+  z-index: 5;
+}
+.leaflet-tooltip {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.geo-tooltip {
+  background: rgba(5, 5, 10, 0.95) !important;
+  backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(0, 245, 255, 0.15) !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+  color: #e2e8f0 !important;
+  font-size: 12px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 15px rgba(0, 245, 255, 0.1) !important;
+}
+.geo-tooltip::before {
+  display: none !important;
 }

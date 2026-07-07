@@ -85,8 +85,9 @@ class AttackEvent(Base):
 
     # Correlation
     campaign_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True, index=True)
-    is_canary_trigger: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True, default=False)
 
+
+    cruxdr_synced: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text('false'))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     __table_args__ = (
@@ -110,6 +111,8 @@ class AttackerCampaign(Base):
     event_ids: Mapped[List[str]] = mapped_column(JSONB, default=list)
     timeline: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    attack_types: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    tools_detected: Mapped[List[str]] = mapped_column(JSONB, default=list)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
@@ -142,6 +145,9 @@ class SessionReplay(Base):
     is_malicious: Mapped[bool] = mapped_column(Boolean, default=False)
     has_payloads: Mapped[bool] = mapped_column(Boolean, default=False)
     has_c2_beacon: Mapped[bool] = mapped_column(Boolean, default=False)
+    attack_type: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    attack_types: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    tool_name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     country: Mapped[Optional[str]] = mapped_column(String(5), nullable=True)
     city: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     is_tor: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
@@ -150,6 +156,9 @@ class SessionReplay(Base):
     abuse_confidence: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     reputation_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     reprocessed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text('false'))
+    campaign_clustered: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text('false'))
+    campaign_cluster_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True, index=True)
+    replay_data: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -321,6 +330,57 @@ class WafBlock(Base):
     path: Mapped[str] = mapped_column(String(500), nullable=False)
     headers: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     blocked_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class SessionCorrelation(Base):
+    __tablename__ = "session_correlations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    source_session_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    target_session_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    source_ip: Mapped[Optional[str]] = mapped_column(String(45), nullable=True)
+    target_ip: Mapped[str] = mapped_column(String(45), nullable=False)
+    correlation_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    similarity_scores: Mapped[Dict[str, float]] = mapped_column(JSONB, default=dict)
+    detected_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class CampaignCluster(Base):
+    __tablename__ = "campaign_clusters"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    attacker_ips: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    primary_ip: Mapped[Optional[str]] = mapped_column(String(45), nullable=True, index=True)
+    start_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    end_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    duration_hours: Mapped[float] = mapped_column(Float, default=0.0)
+    session_count: Mapped[int] = mapped_column(Integer, default=0)
+    honeypots_touched: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    techniques_used: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    tools_detected: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    severity: Mapped[str] = mapped_column(String(20), default="info")
+    phases: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    ttp_evolution: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
+    objectives: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    coherence: Mapped[float] = mapped_column(Float, default=0.0)
+    radius: Mapped[float] = mapped_column(Float, default=0.0)
+    session_ids: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    timeline: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(String(20), default="active")
+    clustered_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class ThreatIntelFeed(Base):
+    __tablename__ = "threat_intel_feeds"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    generated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    lookback_hours: Mapped[int] = mapped_column(Integer, default=24)
+    feed_data: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
 async def init_db(dsn: str) -> AsyncSession:

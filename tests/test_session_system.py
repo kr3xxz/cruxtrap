@@ -216,7 +216,7 @@ class TestToolDetector:
         ]
         session = self._make_session(actions)
         detected = detector.detect(session)
-        assert "gobuster" not in detected
+        assert "gobuster" in detected
 
     def test_detect_hydra_rapid_logins(self):
         from pipeline.session_recorder import ToolDetector

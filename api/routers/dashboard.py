@@ -22,8 +22,7 @@ async def dashboard_summary(pg=Depends(get_pg)):
             COUNT(DISTINCT src_ip) as unique_ips,
             COUNT(DISTINCT honeypot) as active_honeypots,
             COUNT(*) FILTER (WHERE timestamp > NOW() - INTERVAL '1 hour') as attacks_last_hour,
-            COUNT(*) FILTER (WHERE severity IN ('high', 'critical')) as high_severity_count,
-            COUNT(*) FILTER (WHERE is_canary_trigger = true) as canary_triggers
+            COUNT(*) FILTER (WHERE severity IN ('high', 'critical')) as high_severity_count
         FROM attack_events
     """)
     top_type_row = await pg.fetchrow("""
@@ -44,7 +43,6 @@ async def dashboard_summary(pg=Depends(get_pg)):
         attacks_last_hour=row["attacks_last_hour"] if row else 0,
         high_severity_count=row["high_severity_count"] if row else 0,
         unique_countries=countries_row["cnt"] if countries_row else 0,
-        canary_triggers=row["canary_triggers"] if row else 0,
     )
 
 
@@ -69,7 +67,7 @@ async def attack_timeline(
 
     return [
         TimelinePoint(
-            timestamp=row["ts"].isoformat() if row["ts"] else "",
+            timestamp=row["ts"],
             count=row["cnt"],
             attack_type=row["attack_type"] or "unknown",
         )
@@ -111,7 +109,7 @@ async def geo_distribution(pg=Depends(get_pg)):
 
 @router.get("/honeypots", response_model=list[HoneypotStatus])
 async def honeypot_status(pg=Depends(get_pg)):
-    honeypots = ["ssh", "http", "ftp", "mysql", "telnet", "rdp", "smb", "redis"]
+    honeypots = ["ssh", "http", "ftp", "mysql", "telnet", "redis"]
     if pg is None:
         return [HoneypotStatus(name=h) for h in honeypots]
 

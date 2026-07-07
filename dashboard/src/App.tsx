@@ -11,21 +11,14 @@ import ThreatIntelFeed from './components/ThreatIntelFeed';
 import MITREAttackMatrix from './components/MITREAttackMatrix';
 import TopAttackers from './components/TopAttackers';
 import CampaignView from './components/CampaignView';
-import CanaryAlerts from './components/CanaryAlerts';
 import SessionReplayViewer from './components/SessionReplayViewer';
 import AttackerProfileDossier from './components/AttackerProfileDossier';
 import AttackReplay from './components/AttackReplay';
-import BlockedIPs from './components/BlockedIPs';
-import AttackerReputation from './components/AttackerReputation';
-import ForecastWidget from './components/ForecastWidget';
-import FederationView from './components/FederationView';
-import PayloadView from './components/PayloadView';
-import WAFView from './components/WAFView';
 import { useDashboardData } from './hooks/useAttackData';
 import { useWebSocket } from './hooks/useWebSocket';
 import type { WSMessage } from './types';
 
-type Tab = 'overview' | 'feed' | 'map' | 'campaigns' | 'canary' | 'mitre' | 'ml' | 'intel' | 'attackers' | 'sessions' | 'dossier' | 'replay' | 'blocked' | 'reputation' | 'forecast' | 'federation' | 'payloads' | 'waf';
+type Tab = 'overview' | 'feed' | 'map' | 'campaigns' | 'mitre' | 'ml' | 'intel' | 'attackers' | 'sessions' | 'dossier' | 'replay';
 
 function LoadingSkeleton() {
   return (
@@ -74,7 +67,6 @@ export default function App() {
     { id: 'feed', label: 'Live Feed' },
     { id: 'map', label: 'Geo Map' },
     { id: 'campaigns', label: 'Campaigns' },
-    { id: 'canary', label: 'Canary' },
     { id: 'mitre', label: 'MITRE' },
     { id: 'ml', label: 'ML' },
     { id: 'intel', label: 'Intel' },
@@ -82,12 +74,6 @@ export default function App() {
     { id: 'sessions', label: 'Sessions' },
     { id: 'dossier', label: 'Dossier' },
     { id: 'replay', label: 'Replay' },
-    { id: 'blocked', label: 'Blocked' },
-    { id: 'reputation', label: 'Reputation' },
-    { id: 'forecast', label: 'Forecast' },
-    { id: 'federation', label: 'Federation' },
-    { id: 'payloads', label: 'Payloads' },
-    { id: 'waf', label: 'WAF' },
   ];
 
   const renderContent = () => {
@@ -106,26 +92,18 @@ export default function App() {
               <HoneypotStatus honeypots={data.honeypots} />
               <TopAttackers attackers={data.topAttackers} />
             </div>
-            <ForecastWidget />
           </motion.div>
         );
       case 'feed': return <LiveAttackFeed events={data.recentAttacks} wsEvents={wsEvents} />;
       case 'map': return <GeoMap fullScreen />;
       case 'campaigns': return <CampaignView campaigns={data.campaigns} />;
-      case 'canary': return <CanaryAlerts events={data.canaryEvents} wsEvents={wsEvents} />;
       case 'mitre': return <MITREAttackMatrix />;
       case 'ml': return <MLClassificationPanel />;
       case 'intel': return <ThreatIntelFeed />;
       case 'attackers': return <TopAttackers attackers={data.topAttackers} fullList />;
       case 'sessions': return <SessionReplayViewer initialIpFilter={navParams?.ip} />;
       case 'dossier': return <AttackerProfileDossier onNavigate={handleNavigate} />;
-      case 'replay': return <AttackReplay events={data.recentAttacks} />;
-      case 'blocked': return <BlockedIPs />;
-      case 'reputation': return <AttackerReputation />;
-      case 'forecast': return <ForecastWidget />;
-      case 'federation': return <FederationView />;
-      case 'payloads': return <PayloadView />;
-      case 'waf': return <WAFView />;
+      case 'replay': return <AttackReplay />;
       default: return null;
     }
   };

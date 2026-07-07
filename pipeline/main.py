@@ -1,43 +1,51 @@
-"""Pipeline entrypoint — runs enricher, correlator, alerting, blocker, scorer, forecast, federation, and payload scanner."""
+"""Pipeline entrypoint — runs enricher, correlator, alerting, scorer, and session recording."""
 import os
 import sys
 import logging
 import asyncio
 import signal
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s %(message)s",
-)
-logger = logging.getLogger("pipeline.main")
+from typing import Any
+from logging_config import configure_logging, get_logger
+
+configure_logging()
+logger = get_logger("pipeline.main")
+
+
+async def _run_migrations():
+    import subprocess, sys
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "scripts.run_migrations"],
+            capture_output=True, text=True, timeout=60,
+        )
+        if result.returncode == 0:
+            logger.info("database schema is up to date")
+        elif "No module named 'alembic'" in result.stderr:
+            logger.warning("alembic not available, skipping migration")
+        elif "DuplicateTable" in result.stderr:
+            logger.info("tables already exist, continuing")
+        else:
+            logger.warning(f"migration warning: {result.stderr[:200]}")
+    except Exception as e:
+        logger.warning(f"migration skipped: {e}")
 
 
 async def run_pipeline():
+    await _run_migrations()
+    from pipeline import alerting
     from pipeline.enricher import EventEnricher
     from pipeline.correlator import AttackerCorrelator
-    from pipeline.alerting import AlertDispatcher
-    from pipeline.blocker import AutoBlocker
     from pipeline.scorer import AttackerScorer
-    from pipeline.forecast import AttackForecaster
-    from pipeline.federation import FederationGossip
-    from pipeline.payload_scanner import PayloadScanner
     from pipeline.session_recorder import SessionRecorder
-    from pipeline.cross_ip_correlator import CrossIPCorrelator
-    from pipeline.cowrie_bridge import CowrieSessionBridge
-    from pipeline.session_cleanup import SessionCleanup
+    from pipeline.campaign_clusterer import CampaignClusterer
 
     enricher = EventEnricher()
     correlator = AttackerCorrelator()
-    dispatcher = AlertDispatcher()
-    blocker = AutoBlocker()
+    dispatcher = alerting.AlertDispatcher()
     scorer = AttackerScorer()
-    forecaster = AttackForecaster()
-    federation = FederationGossip()
-    scanner = PayloadScanner()
     session_recorder = SessionRecorder()
-    cross_ip = CrossIPCorrelator()
-    cowrie_bridge = CowrieSessionBridge()
-    session_cleanup = SessionCleanup()
+    campaign_clusterer = CampaignClusterer()
 
     stop_event = asyncio.Event()
 
@@ -58,16 +66,10 @@ async def run_pipeline():
             enricher.process_stream(),
             correlator.process_stream(),
             _alert_listener(dispatcher, stop_event),
-            blocker.process_stream(),
-            blocker.cleanup_expired(),
             scorer.process_stream(),
-            forecaster.run_forever(),
-            federation.run_forever(),
-            scanner.process_stream(),
             session_recorder.process_streams(),
-            cross_ip.process_stream(),
-            cowrie_bridge.process_stream(),
-            session_cleanup.run_forever(),
+            campaign_clusterer.run_forever(),
+            correlator.cleanup_old_campaigns(),
         )
     except Exception as e:
         logger.error(f"Pipeline error: {e}", exc_info=True)
@@ -76,7 +78,7 @@ async def run_pipeline():
         logger.info("Pipeline stopped")
 
 
-async def _alert_listener(dispatcher: "AlertDispatcher", stop_event: asyncio.Event):
+async def _alert_listener(dispatcher: Any, stop_event: asyncio.Event):
     import redis.asyncio as aioredis
 
     r = aioredis.Redis(
@@ -90,11 +92,13 @@ async def _alert_listener(dispatcher: "AlertDispatcher", stop_event: asyncio.Eve
         try:
             results = await r.xread({"honeypot:alerts": last_id}, count=10, block=3000)
             if results:
-                for stream_name, messages in results:
+                for _stream_name, messages in results:
                     for msg_id, msg_data in messages:
                         alert = dict(msg_data)
                         await dispatcher.dispatch(alert)
                     last_id = msg_id
+        except NameError:
+            raise
         except Exception as e:
             if not stop_event.is_set():
                 logger.error(f"Alert listener error: {e}")

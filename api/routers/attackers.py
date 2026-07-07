@@ -13,7 +13,7 @@ logger = logging.getLogger("api.attackers")
 router = APIRouter(prefix="/api/attackers", tags=["attackers"])
 
 
-@router.get("/")
+@router.get("")
 async def list_attackers(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),
@@ -66,7 +66,13 @@ async def list_attackers(
                unique_honeypots, countries, tools_detected,
                is_tor, is_proxy, is_scanner, is_automated, is_human,
                reputation_score, reputation_level, confidence,
-               tags
+               tags,
+               COALESCE(total_events, 0) as total_events,
+               COALESCE(unique_attack_types, 0) as unique_attack_types,
+               COALESCE(campaign_participation, 0) as campaign_participation,
+               COALESCE(days_active, 0) as days_active,
+               COALESCE(severity_multiplier, 1.0) as severity_multiplier,
+               score_history
         FROM attacker_profiles
         WHERE {where_clause}
         ORDER BY {sort_by} {order_dir}
@@ -102,6 +108,12 @@ async def list_attackers(
                 "reputation_level": r["reputation_level"],
                 "confidence": r["confidence"],
                 "tags": r["tags"] if isinstance(r["tags"], list) else json.loads(r["tags"] or "[]"),
+                "total_events": r["total_events"],
+                "unique_attack_types": r["unique_attack_types"],
+                "campaign_participation": r["campaign_participation"],
+                "days_active": float(r["days_active"]) if r["days_active"] else 0.0,
+                "severity_multiplier": float(r["severity_multiplier"]) if r["severity_multiplier"] else 1.0,
+                "score_history": r["score_history"] if isinstance(r["score_history"], list) else json.loads(r["score_history"] or "[]"),
             }
             for r in rows
         ],
@@ -122,7 +134,13 @@ async def get_attacker(
                   unique_honeypots, countries, tools_detected,
                   techniques_used, is_tor, is_proxy, is_scanner,
                   is_automated, is_human, reputation_score,
-                  reputation_level, confidence, tags, sessions
+                  reputation_level, confidence, tags, sessions,
+                  COALESCE(total_events, 0) as total_events,
+                  COALESCE(unique_attack_types, 0) as unique_attack_types,
+                  COALESCE(campaign_participation, 0) as campaign_participation,
+                  COALESCE(days_active, 0) as days_active,
+                  COALESCE(severity_multiplier, 1.0) as severity_multiplier,
+                  score_history
            FROM attacker_profiles
            WHERE ip = $1""",
         ip,
@@ -164,6 +182,12 @@ async def get_attacker(
         "reputation_score": row["reputation_score"],
         "reputation_level": row["reputation_level"],
         "confidence": row["confidence"],
+        "total_events": row["total_events"],
+        "unique_attack_types": row["unique_attack_types"],
+        "campaign_participation": row["campaign_participation"],
+        "days_active": float(row["days_active"]) if row["days_active"] else 0.0,
+        "severity_multiplier": float(row["severity_multiplier"]) if row["severity_multiplier"] else 1.0,
+        "score_history": row["score_history"] if isinstance(row["score_history"], list) else json.loads(row["score_history"] or "[]"),
     }
 
 

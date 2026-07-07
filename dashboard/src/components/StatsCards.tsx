@@ -10,8 +10,8 @@ function AnimatedCounter({ value, suffix = '' }: { value: number; suffix?: strin
   const [display, setDisplay] = useState(0);
   useEffect(() => {
     if (!value) return;
-    const duration = 800;
-    const steps = 30;
+    const duration = 1000;
+    const steps = 40;
     const increment = value / steps;
     let current = 0;
     const timer = setInterval(() => {
@@ -30,102 +30,94 @@ function AnimatedCounter({ value, suffix = '' }: { value: number; suffix?: strin
 
 const cards = [
   {
-    label: 'Total Attacks',
+    label: 'TOTAL_ATTACKS',
     key: 'total_attacks' as const,
     icon: '⚡',
-    gradient: 'from-amber-500/20 via-orange-500/10 to-transparent',
-    border: 'border-amber-500/20',
-    iconBg: 'bg-amber-500/15',
-    textColor: 'text-amber-400',
-    accent: 'from-amber-500 to-orange-500',
+    neonColor: 'from-amber-400 via-orange-400 to-pink-500',
+    borderGlow: 'rgba(255, 160, 0, 0.3)',
+    textNeon: 'text-amber-300',
+    glowClass: 'glow-amber',
   },
   {
-    label: 'Unique IPs',
+    label: 'UNIQUE_IPS',
     key: 'unique_ips' as const,
     icon: '👤',
-    gradient: 'from-blue-500/20 via-cyan-500/10 to-transparent',
-    border: 'border-blue-500/20',
-    iconBg: 'bg-blue-500/15',
-    textColor: 'text-blue-400',
-    accent: 'from-blue-500 to-cyan-500',
+    neonColor: 'from-cyan-400 via-blue-400 to-purple-500',
+    borderGlow: 'rgba(0, 245, 255, 0.3)',
+    textNeon: 'text-cyan-300',
+    glowClass: 'glow-cyan',
   },
   {
-    label: 'Top Attack',
+    label: 'TOP_ATTACK',
     key: 'top_attack_type' as const,
     icon: '🎯',
-    gradient: 'from-purple-500/20 via-pink-500/10 to-transparent',
-    border: 'border-purple-500/20',
-    iconBg: 'bg-purple-500/15',
-    textColor: 'text-purple-400',
-    accent: 'from-purple-500 to-pink-500',
+    neonColor: 'from-purple-400 via-pink-400 to-cyan-500',
+    borderGlow: 'rgba(180, 0, 255, 0.3)',
+    textNeon: 'text-purple-300',
+    glowClass: 'glow-purple',
     isString: true,
   },
   {
-    label: 'Active Honeypots',
+    label: 'ACTIVE_HONEYPOTS',
     key: 'active_honeypots' as const,
     icon: '🛡️',
-    gradient: 'from-green-500/20 via-emerald-500/10 to-transparent',
-    border: 'border-green-500/20',
-    iconBg: 'bg-green-500/15',
-    textColor: 'text-green-400',
-    accent: 'from-green-500 to-emerald-500',
+    neonColor: 'from-green-400 via-emerald-400 to-cyan-400',
+    borderGlow: 'rgba(0, 255, 65, 0.3)',
+    textNeon: 'text-green-300',
+    glowClass: 'glow-green',
   },
   {
-    label: 'Last Hour',
+    label: 'LAST_HOUR_VOL',
     key: 'attacks_last_hour' as const,
     icon: '⏰',
-    gradient: 'from-rose-500/20 via-pink-500/10 to-transparent',
-    border: 'border-rose-500/20',
-    iconBg: 'bg-rose-500/15',
-    textColor: 'text-rose-400',
-    accent: 'from-rose-500 to-pink-500',
+    neonColor: 'from-pink-400 via-rose-400 to-red-500',
+    borderGlow: 'rgba(255, 0, 60, 0.3)',
+    textNeon: 'text-pink-300',
+    glowClass: 'glow-pink',
   },
   {
-    label: 'Countries',
+    label: 'COUNTRIES',
     key: 'unique_countries' as const,
     icon: '🌍',
-    gradient: 'from-cyan-500/20 via-teal-500/10 to-transparent',
-    border: 'border-cyan-500/20',
-    iconBg: 'bg-cyan-500/15',
-    textColor: 'text-cyan-400',
-    accent: 'from-cyan-500 to-teal-500',
+    neonColor: 'from-cyan-400 via-teal-400 to-green-400',
+    borderGlow: 'rgba(0, 245, 255, 0.3)',
+    textNeon: 'text-cyan-300',
+    glowClass: 'glow-cyan',
   },
 ];
-
-const severityColors = ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#06b6d4'];
 
 export default function StatsCards({ summary }: Props) {
   if (!summary) return null;
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
       {cards.map((card, i) => {
         const value = summary[card.key];
         return (
           <motion.div
             key={card.key}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.06, duration: 0.4, ease: 'easeOut' }}
-            whileHover={{ y: -4, scale: 1.02 }}
-            className={`relative glass rounded-2xl p-4 overflow-hidden group cursor-default ${card.border}`}
+            initial={{ opacity: 0, y: 24, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ delay: i * 0.07, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            whileHover={{ y: -6, scale: 1.03 }}
+            className="card-neon group cursor-default"
           >
-            {/* Background gradient */}
-            <div className={`absolute inset-0 bg-gradient-to-br ${card.gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-500`} />
-
-            {/* Colored top accent line */}
-            <div className={`absolute top-0 left-4 right-4 h-0.5 bg-gradient-to-r ${card.accent} rounded-full opacity-60`} />
-
-            {/* Decorative dots */}
-            <div className="absolute -top-4 -right-4 w-16 h-16 opacity-[0.03]">
-              <div className={`w-full h-full rounded-full bg-gradient-to-br ${card.accent}`} />
+            {/* Background data-stream overlay on hover */}
+            <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none">
+              <div className="absolute inset-0 bg-gradient-to-br from-transparent via-[rgba(0,245,255,0.02)] to-transparent" />
+              <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent" />
             </div>
 
+            {/* Colored neon top accent */}
+            <div className={`absolute top-0 left-3 right-3 h-px bg-gradient-to-r ${card.neonColor} rounded-full opacity-40`}
+              style={{ boxShadow: `0 0 6px ${card.borderGlow}` }}
+            />
+
             {/* Icon */}
-            <div className={`relative w-9 h-9 rounded-xl ${card.iconBg} flex items-center justify-center mb-3 border border-white/[0.06]`}>
+            <div className="relative w-10 h-10 rounded-xl bg-[rgba(0,245,255,0.04)] flex items-center justify-center mb-3 border border-[rgba(0,245,255,0.06)] group-hover:border-[rgba(0,245,255,0.15)] transition-all duration-300">
               <motion.span
                 className="text-lg"
-                animate={{ scale: [1, 1.15, 1] }}
+                animate={{ scale: [1, 1.2, 1] }}
                 transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut', delay: i * 0.4 }}
               >
                 {card.icon}
@@ -133,21 +125,23 @@ export default function StatsCards({ summary }: Props) {
             </div>
 
             {/* Value */}
-            <div className={`relative text-2xl font-bold font-mono ${card.isString ? 'text-xs uppercase tracking-wider mt-1' : ''} text-white`}>
+            <div className={`relative text-2xl font-bold font-mono ${card.isString ? 'text-xs uppercase tracking-wider mt-1' : ''} ${card.textNeon}`}
+              style={card.isString ? {} : { textShadow: `0 0 10px ${card.borderGlow}, 0 0 20px ${card.borderGlow}` }}
+            >
               {card.isString ? (
-                <span className="text-sm uppercase tracking-wider">{String(value)}</span>
+                <span className="text-sm uppercase tracking-wider font-cyber">{String(value)}</span>
               ) : (
                 <AnimatedCounter value={Number(value)} />
               )}
             </div>
 
             {/* Label */}
-            <div className="relative text-[10px] text-gray-500 mt-1 uppercase tracking-wider font-medium">
+            <div className="relative text-[10px] text-gray-600 mt-1 font-mono tracking-[0.15em]">
               {card.label}
             </div>
 
             {/* Mini sparkline dots */}
-            <div className="relative flex items-end gap-[2px] mt-3 opacity-30">
+            <div className="relative flex items-end gap-[2px] mt-3 opacity-20 group-hover:opacity-40 transition-opacity duration-500">
               {[...Array(12)].map((_, si) => (
                 <div
                   key={si}
@@ -155,8 +149,9 @@ export default function StatsCards({ summary }: Props) {
                   style={{
                     width: 3,
                     height: `${Math.sin((si / 12) * Math.PI * 2 + i) * 6 + 10}px`,
-                    background: `linear-gradient(to top, ${severityColors[i % severityColors.length]}, ${severityColors[(i + 1) % severityColors.length]})`,
-                    opacity: 0.4,
+                    background: `linear-gradient(to top, ${card.borderGlow.replace('0.3', '0.6')}, ${card.borderGlow.replace('0.3', '0.2')})`,
+                    opacity: 0.5,
+                    boxShadow: `0 0 3px ${card.borderGlow}`,
                   }}
                 />
               ))}

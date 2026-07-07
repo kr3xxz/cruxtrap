@@ -15,7 +15,6 @@ const tabIcons: Record<string, string> = {
   feed: '⚡',
   map: '🌍',
   campaigns: '🎯',
-  canary: '🦜',
   mitre: '🛡️',
   ml: '🧠',
   intel: '🌐',
@@ -23,20 +22,12 @@ const tabIcons: Record<string, string> = {
   sessions: '🎬',
   dossier: '📋',
   replay: '📼',
-  blocked: '🔒',
-  reputation: '⭐',
-  forecast: '🔮',
-  federation: '🔗',
-  payloads: '🔬',
-  waf: '🛡️',
 };
 
 const tabGroups = [
   { label: 'Monitor', tabs: ['overview', 'feed', 'map'] },
   { label: 'Analysis', tabs: ['campaigns', 'mitre', 'ml', 'intel', 'attackers'] },
-  { label: 'Recorder', tabs: ['sessions', 'dossier', 'replay'] },
-  { label: 'Security', tabs: ['blocked', 'reputation', 'forecast', 'waf'] },
-  { label: 'Advanced', tabs: ['canary', 'federation', 'payloads'] },
+  { label: 'Investigation', tabs: ['sessions', 'dossier', 'replay'] },
 ];
 
 function getTabLabel(tabs: { id: string; label: string }[], id: string): string {
@@ -47,6 +38,12 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
   const [collapsed, setCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [clock, setClock] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setClock(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -72,14 +69,18 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
       {/* ── Sidebar ── */}
       <motion.aside
         animate={{ width: collapsed ? 64 : 240 }}
-        className="sidebar-transition glass border-r border-white/[0.06] flex flex-col z-50 fixed left-0 top-0 h-screen overflow-hidden"
+        className="sidebar-transition bg-[rgb(5,5,12)] border-r border-[rgba(0,245,255,0.06)] flex flex-col z-50 fixed left-0 top-0 h-screen overflow-hidden"
       >
+        {/* Animated top accent line */}
+        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />
+
         {/* Logo */}
-        <div className="flex items-center gap-3 px-4 h-16 border-b border-white/[0.06] shrink-0">
+        <div className="flex items-center gap-3 px-4 h-16 border-b border-[rgba(0,245,255,0.06)] shrink-0 relative">
           <motion.div
-            animate={{ rotate: [0, -10, 10, 0] }}
+            animate={{ rotate: [0, -10, 10, 0], scale: [1, 1.05, 1] }}
             transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
             className="text-2xl shrink-0"
+            style={{ filter: 'drop-shadow(0 0 6px rgba(0,245,255,0.4))' }}
           >
             🍯
           </motion.div>
@@ -91,9 +92,11 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
                 exit={{ opacity: 0, x: -10 }}
                 className="overflow-hidden"
               >
-                <div className="text-sm font-bold gradient-text whitespace-nowrap">CruXTrap</div>
-                <div className="text-[9px] text-gray-600 whitespace-nowrap tracking-wider uppercase">
-                  Threat Detection
+                <div className="text-sm font-bold gradient-text-neon whitespace-nowrap font-cyber tracking-widest glitch-text" data-text="CRUXTRAP">
+                  CRUXTRAP
+                </div>
+                <div className="text-[9px] text-gray-600 whitespace-nowrap tracking-[0.2em] uppercase font-mono">
+                  SOC Terminal
                 </div>
               </motion.div>
             )}
@@ -104,13 +107,13 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
         <div className="px-3 py-3 shrink-0">
           <button
             onClick={() => setSearchOpen(true)}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.06] text-gray-500 hover:text-gray-300 hover:bg-white/[0.06] transition-all text-xs"
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-[rgba(0,245,255,0.03)] border border-[rgba(0,245,255,0.08)] text-gray-500 hover:text-cyan-300 hover:bg-[rgba(0,245,255,0.06)] hover:border-[rgba(0,245,255,0.15)] transition-all text-xs group"
           >
-            <span>🔍</span>
+            <span className="group-hover:animate-pulse">🔍</span>
             {!collapsed && (
               <>
-                <span className="flex-1 text-left">Search tabs...</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-[9px] text-gray-500 font-mono">⌘K</kbd>
+                <span className="flex-1 text-left font-mono text-[10px] tracking-wider">SEARCH_TABS...</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-[rgba(0,245,255,0.1)] text-[9px] text-cyan-400/60 font-mono border border-[rgba(0,245,255,0.1)]">⌘K</kbd>
               </>
             )}
           </button>
@@ -126,7 +129,7 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
                     exit={{ opacity: 0, height: 0 }}
-                    className="text-[9px] uppercase tracking-widest text-gray-600 px-3 mb-1.5 mt-2 font-semibold"
+                    className="text-[9px] uppercase tracking-[0.25em] text-gray-600 px-3 mb-1.5 mt-2 font-semibold font-mono"
                   >
                     {group.label}
                   </motion.div>
@@ -159,7 +162,8 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
                     {isActive && (
                       <motion.div
                         layoutId="activeTabIndicator"
-                        className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-gradient-to-b from-blue-400 to-cyan-400 rounded-r-full"
+                        className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-gradient-to-b from-cyan-400 to-purple-400 rounded-r-full"
+                        style={{ boxShadow: '0 0 8px rgba(0,245,255,0.4), 0 0 16px rgba(0,245,255,0.2)' }}
                       />
                     )}
                   </button>
@@ -170,31 +174,34 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
         </nav>
 
         {/* Bottom stats */}
-        <div className="border-t border-white/[0.06] px-3 py-3 shrink-0">
+        <div className="border-t border-[rgba(0,245,255,0.06)] px-3 py-3 shrink-0 relative">
+          <div className="absolute top-0 left-4 right-4 h-px bg-gradient-to-r from-transparent via-cyan-400/20 to-transparent" />
           <button
             onClick={() => setCollapsed(!collapsed)}
             className="sidebar-item w-full text-gray-500"
           >
-            <span className="text-base">{collapsed ? '→' : '←'}</span>
-            {!collapsed && <span className="text-xs">Collapse</span>}
+            <span className="text-sm">{collapsed ? '→' : '←'}</span>
+            {!collapsed && <span className="text-xs tracking-wider">COLLAPSE</span>}
           </button>
           {summary && !collapsed && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="mt-2 px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.04]"
+              className="mt-2 px-3 py-2.5 rounded-xl bg-[rgba(0,245,255,0.03)] border border-[rgba(0,245,255,0.06)]"
             >
-              <div className="flex items-center justify-between text-[10px] text-gray-500">
-                <span>Attacks</span>
-                <span className="font-mono text-gray-300 font-semibold">{summary.total_attacks.toLocaleString()}</span>
+              <div className="flex items-center justify-between text-[10px] text-gray-500 font-mono">
+                <span className="tracking-wider">ATTACKS</span>
+                <span className="text-cyan-300 font-semibold" style={{ textShadow: '0 0 8px rgba(0,245,255,0.3)' }}>
+                  {summary.total_attacks.toLocaleString()}
+                </span>
               </div>
-              <div className="flex items-center justify-between text-[10px] text-gray-500 mt-1">
-                <span>IPs</span>
-                <span className="font-mono text-gray-300 font-semibold">{summary.unique_ips.toLocaleString()}</span>
+              <div className="flex items-center justify-between text-[10px] text-gray-500 mt-1.5 font-mono">
+                <span className="tracking-wider">IPs</span>
+                <span className="text-purple-300 font-semibold">{summary.unique_ips.toLocaleString()}</span>
               </div>
-              <div className="flex items-center justify-between text-[10px] text-gray-500 mt-1">
-                <span>1h</span>
-                <span className="font-mono text-gray-300 font-semibold">{summary.attacks_last_hour}</span>
+              <div className="flex items-center justify-between text-[10px] text-gray-500 mt-1.5 font-mono">
+                <span className="tracking-wider">1H VOL</span>
+                <span className="text-pink-300 font-semibold">{summary.attacks_last_hour}</span>
               </div>
             </motion.div>
           )}
@@ -207,52 +214,65 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
         style={{ marginLeft: collapsed ? 64 : 240 }}
       >
         {/* Top bar */}
-        <header className="glass border-b border-white/[0.06] px-6 h-16 flex items-center justify-between sticky top-0 z-40">
+        <header className="bg-[rgb(5,5,12)]/80 backdrop-blur-xl border-b border-[rgba(0,245,255,0.06)] px-6 h-16 flex items-center justify-between sticky top-0 z-40">
           <div className="flex items-center gap-3">
-            <h1 className="text-lg font-bold text-white">
+            <h1 className="text-lg font-bold gradient-text-neon font-cyber tracking-wider">
               {getTabLabel(tabs, activeTab)}
             </h1>
-            <span className="text-[10px] text-gray-600 bg-white/[0.04] px-2 py-0.5 rounded-md">
+            <span className="text-[10px] text-cyan-400/50 bg-[rgba(0,245,255,0.06)] px-2 py-0.5 rounded-md font-mono border border-[rgba(0,245,255,0.08)]">
               {tabIcons[activeTab] || ''} {activeTab}
             </span>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSearchOpen(true)}
-              className="btn-icon text-sm"
+              className="btn-icon text-sm hover:text-cyan-300"
               title="Search (⌘K)"
             >
               🔍
             </button>
-            {summary && summary.canary_triggers > 0 && (
-              <motion.button
-                animate={{ scale: [1, 1.1, 1] }}
-                transition={{ duration: 1.5, repeat: Infinity }}
-                className="btn-icon relative"
-                title="Canary triggered!"
+
+            <div className="flex items-center gap-2 pl-2 border-l border-[rgba(0,245,255,0.06)]">
+              <button
+                onClick={async () => {
+                  if (!confirm('Clear all attack data? This cannot be undone.')) return;
+                  try {
+                    const res = await fetch('/api/clear-data', { method: 'POST' });
+                    const data = await res.json();
+                    if (data.status === 'ok') {
+                      alert(`Cleared: ${data.cleared.join(', ')}`);
+                      window.location.reload();
+                    } else {
+                      alert('Failed to clear data');
+                    }
+                  } catch {
+                    alert('Error clearing data');
+                  }
+                }}
+                className="text-[10px] px-2 py-1 rounded-md bg-red-500/10 border border-red-500/30 text-red-300 hover:bg-red-500/20 hover:shadow-[0_0_10px_rgba(255,0,60,0.2)] transition-all font-mono"
+                title="Delete all attack events, campaigns, sessions, and resets canary tokens"
               >
-                🔥
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-red-500 live-pulse" />
-              </motion.button>
-            )}
-            <div className="flex items-center gap-2 pl-2 border-l border-white/[0.06]">
-              <span className="text-xs">
+                ✕ CLEAR
+              </button>
+              <span className="flex items-center gap-1.5">
                 <span className="status-dot active" />
+                <span className="text-[10px] text-green-400/60 font-mono tracking-wider hidden sm:inline" style={{ textShadow: '0 0 8px rgba(0,255,65,0.3)' }}>
+                  LIVE
+                </span>
               </span>
-              <span className="text-[10px] text-gray-500 hidden sm:inline">Live</span>
             </div>
           </div>
         </header>
 
         {/* Page content */}
-        <main className="p-6 max-w-7xl mx-auto">
+        <main className="p-6 max-w-7xl mx-auto relative">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
             >
               {children}
             </motion.div>
@@ -260,15 +280,19 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
         </main>
 
         {/* Footer */}
-        <footer className="border-t border-white/[0.06] px-6 py-3">
+        <footer className="border-t border-[rgba(0,245,255,0.06)] px-6 py-3 bg-[rgb(5,5,12)]/50 backdrop-blur-sm">
           <div className="max-w-7xl mx-auto flex items-center justify-between text-[10px] text-gray-600">
-            <span>CruXTrap v1.0.0</span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono tracking-wider">CRUXTRAP v1.0.0</span>
+              <span className="text-[rgba(0,245,255,0.2)]">|</span>
+              <span className="font-mono text-[rgba(0,245,255,0.3)]">SOC_TERMINAL</span>
+            </div>
             <div className="flex items-center gap-3">
-              <span className="flex items-center gap-1">
+              <span className="flex items-center gap-1.5 font-mono">
                 <span className="status-dot active" />
-                Systems nominal
+                <span className="text-green-500/40">SYSTEMS_NOMINAL</span>
               </span>
-              <span>{new Date().toLocaleTimeString()}</span>
+              <span className="font-mono text-cyan-400/40">{clock.toLocaleTimeString()}</span>
             </div>
           </div>
         </footer>
@@ -281,7 +305,7 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh] bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh] bg-black/70 backdrop-blur-md"
             onClick={() => setSearchOpen(false)}
           >
             <motion.div
@@ -289,20 +313,20 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: -20 }}
               transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-              className="glass-strong rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl"
+              className="bg-[rgb(5,5,12)]/90 backdrop-blur-2xl rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl shadow-cyan-500/10 border border-[rgba(0,245,255,0.1)]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center gap-3 px-4 py-3 border-b border-white/[0.06]">
-                <span className="text-gray-500">🔍</span>
+              <div className="flex items-center gap-3 px-4 py-3 border-b border-[rgba(0,245,255,0.06)]">
+                <span className="text-cyan-400/60">🔍</span>
                 <input
                   autoFocus
                   type="text"
                   placeholder="Search tabs..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="flex-1 bg-transparent border-none outline-none text-white text-sm placeholder-gray-500"
+                  className="flex-1 bg-transparent border-none outline-none text-white text-sm font-mono placeholder-gray-600"
                 />
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] text-gray-500 font-mono">ESC</kbd>
+                <kbd className="px-1.5 py-0.5 rounded bg-[rgba(0,245,255,0.1)] text-[10px] text-cyan-400/60 font-mono border border-[rgba(0,245,255,0.1)]">ESC</kbd>
               </div>
               <div className="max-h-64 overflow-y-auto custom-scrollbar p-2">
                 {(searchQuery ? filteredTabs : tabs).map((tab) => (
@@ -313,18 +337,18 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
                       setSearchOpen(false);
                       setSearchQuery('');
                     }}
-                    className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm text-gray-300 hover:text-white hover:bg-white/[0.06] transition-all"
+                    className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm text-gray-400 hover:text-cyan-300 hover:bg-[rgba(0,245,255,0.04)] transition-all font-mono"
                   >
                     <span>{tabIcons[tab.id] || '📌'}</span>
                     <span>{tab.label}</span>
                     {activeTab === tab.id && (
-                      <span className="ml-auto text-[10px] text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded">active</span>
+                      <span className="ml-auto text-[10px] text-cyan-400 bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20">ACTIVE</span>
                     )}
                   </button>
                 ))}
                 {(searchQuery ? filteredTabs : tabs).length === 0 && (
-                  <div className="text-center py-8 text-gray-500 text-sm">
-                    No tabs match "{searchQuery}"
+                  <div className="text-center py-8 text-gray-500 text-sm font-mono">
+                    NO_RESULTS: "{searchQuery}"
                   </div>
                 )}
               </div>

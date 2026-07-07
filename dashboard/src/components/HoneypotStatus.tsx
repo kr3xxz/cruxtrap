@@ -9,6 +9,7 @@ interface Props {
 const icons: Record<string, string> = {
   ssh: '🔑', http: '🌐', ftp: '📁', mysql: '🗄️',
   telnet: '💻', rdp: '🖥️', smb: '📂', redis: '⚡',
+  elasticsearch: '🔍', conpot: '🏭', 'docker-api': '🐳', smtp: '📧',
   waf: '🛡️',
 };
 
@@ -21,6 +22,10 @@ const gradients: Record<string, string> = {
   rdp: 'from-indigo-500 to-purple-600',
   smb: 'from-teal-500 to-green-600',
   redis: 'from-red-500 to-rose-600',
+  elasticsearch: 'from-amber-500 to-yellow-600',
+  conpot: 'from-slate-500 to-gray-600',
+  'docker-api': 'from-sky-500 to-blue-600',
+  smtp: 'from-violet-500 to-purple-600',
 };
 
 function MiniBar({ value, max, color }: { value: number; max: number; color: string }) {

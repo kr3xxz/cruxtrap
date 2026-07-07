@@ -1,0 +1,28 @@
+title: Web Application Reconnaissance
+id: cruxtrap-002
+status: active
+description: Detects SQLi/XSS probes and path traversal attempts on web honeypot
+logsource:
+  category: honeypot
+  honeypot: web
+detection:
+  selection:
+    event_type: probe
+    extra.path:
+      - "/*"
+      - "/admin*"
+      - "/wp-admin*"
+      - "/.env"
+      - "/.git*"
+      - "*.php*"
+  condition: selection | count(src_ip) > 10 within 120s
+  timeframe: 120s
+level: high
+tags:
+  - attack.t1190
+  - initial_access
+  - attack.t1595
+  - reconnaissance
+response:
+  - block_ip: true
+  - alert_slack: true

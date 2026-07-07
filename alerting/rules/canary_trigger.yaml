@@ -1,0 +1,20 @@
+title: Canary Token Triggered
+id: cruxtrap-003
+status: active
+description: A canary token planted in a honeypot filesystem has been accessed
+logsource:
+  category: canary
+detection:
+  selection:
+    event_type: canary_triggered
+  condition: selection
+level: critical
+tags:
+  - attack.t1005
+  - collection
+  - deception
+response:
+  - block_ip: true
+  - alert_slack: true
+  - alert_discord: true
+  - escalate_immediately: true

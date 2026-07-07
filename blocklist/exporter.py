@@ -23,7 +23,7 @@ class BlocklistExporter:
     def export_iptables(self, filepath: Optional[str] = None) -> str:
         lines = [
             "#!/bin/bash",
-            f"# CruXTrap Blocklist — Generated {self.export_time.isoformat()}",
+            f"# CRUXTRAP Blocklist — Generated {self.export_time.isoformat()}",
             f"# Total IPs: {len(self.ips)}",
             "",
             "# Create chain",
@@ -33,7 +33,7 @@ class BlocklistExporter:
             "",
         ]
         for ip in self.ips:
-            lines.append(f"iptables -A HONEYPOT_BLOCK -s {ip} -j DROP")
+            lines.append(f"iptables -A CRUXTRAP_BLOCK -s {ip} -j DROP")
 
         lines.extend([
             "",
@@ -50,7 +50,7 @@ class BlocklistExporter:
 
     def export_pf(self, filepath: Optional[str] = None) -> str:
         lines = [
-            f"# CruXTrap Blocklist — Generated {self.export_time.isoformat()}",
+            f"# CRUXTRAP Blocklist — Generated {self.export_time.isoformat()}",
             f"# Total IPs: {len(self.ips)}",
             f"table <cruxtrap_block> persist",
         ]
@@ -70,12 +70,12 @@ class BlocklistExporter:
 
     def export_netsh(self, filepath: Optional[str] = None) -> str:
         lines = [
-            f"@echo CruXTrap Blocklist — Generated {self.export_time.isoformat()}",
+            f"@echo CRUXTRAP Blocklist — Generated {self.export_time.isoformat()}",
             f"@echo Total IPs: {len(self.ips)}",
             "",
         ]
         for ip in self.ips:
-            lines.append(f"netsh advfirewall firewall add rule name=\"CruXTrap Block {ip}\" dir=in action=block remoteip={ip}")
+            lines.append(f"netsh advfirewall firewall add rule name=\"CRUXTRAP Block {ip}\" dir=in action=block remoteip={ip}")
 
         content = "\n".join(lines)
         if filepath:

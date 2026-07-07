@@ -12,7 +12,7 @@ from stix2 import (
 CRUXTRAP_UUID = uuid.uuid5(uuid.NAMESPACE_DNS, "cruxtrap.io")
 IDENTITY = Identity(
     id=f"identity--{CRUXTRAP_UUID}",
-    name="CruXTrap Intelligence",
+    name="CRUXTRAP Intelligence",
     identity_class="organization",
     sectors=["technology", "security"],
 )
@@ -110,7 +110,7 @@ def events_to_stix_bundle(events: List[Dict]) -> dict:
         "type": "identity",
         "spec_version": "2.1",
         "id": "identity--honeypot-network",
-        "name": "CruXTrap Intelligence",
+        "name": "CRUXTRAP Intelligence",
         "identity_class": "organization",
     }
     bundle["objects"].append(identity)

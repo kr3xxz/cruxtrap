@@ -27,6 +27,7 @@ class BaselineClassifier:
             "confidence": confidence,
             "anomaly_score": anomaly_score,
             "is_anomaly": anomaly_score > 0.5,
+            "model_used": "baseline",
         }
 
     def _classify(self, features: Dict[str, float]) -> str:

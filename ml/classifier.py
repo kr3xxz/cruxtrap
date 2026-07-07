@@ -1,4 +1,4 @@
-"""Online inference using trained ML models."""
+"""Online inference using trained ML models (XGBoost + SHAP)."""
 import os
 import json
 import logging
@@ -6,8 +6,9 @@ from typing import Dict, Any, Optional, List
 
 import numpy as np
 import joblib
-from sklearn.ensemble import RandomForestClassifier, IsolationForest
+from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import LabelEncoder
+import xgboost as xgb
 
 from ml.features import extract_features
 
@@ -17,43 +18,48 @@ MODEL_DIR = os.path.join(os.path.dirname(__file__), "models")
 
 
 class MLClassifier:
-    """ML classifier for attack type prediction and anomaly detection."""
+    """ML classifier using XGBoost with SHAP explanations."""
 
     def __init__(self, model_dir: str = MODEL_DIR):
         self.model_dir = model_dir
-        self.rf: Optional[RandomForestClassifier] = None
+        self.xgb: Optional[xgb.XGBClassifier] = None
         self.iso_forest: Optional[IsolationForest] = None
         self.label_encoder: Optional[LabelEncoder] = None
         self.feature_names: List[str] = []
         self.model_info: Dict[str, Any] = {}
+        self.explainer = None
         self._loaded = False
 
     def load_models(self):
         if self._loaded:
             return
 
-        rf_path = os.path.join(self.model_dir, "random_forest.pkl")
+        xgb_path = os.path.join(self.model_dir, "xgboost_model.pkl")
         iso_path = os.path.join(self.model_dir, "isolation_forest.pkl")
         le_path = os.path.join(self.model_dir, "label_encoder.pkl")
         feat_path = os.path.join(self.model_dir, "feature_names.pkl")
         info_path = os.path.join(self.model_dir, "model_info.json")
+        explainer_path = os.path.join(self.model_dir, "shap_explainer.pkl")
 
-        if not os.path.exists(rf_path):
-            logger.warning(f"Model not found at {rf_path}. Train first with ml/train.py")
+        if not os.path.exists(xgb_path):
+            logger.warning(f"XGBoost model not found at {xgb_path}. Train first with ml/train.py")
             return
 
         try:
-            self.rf = joblib.load(rf_path)
+            self.xgb = joblib.load(xgb_path)
             self.iso_forest = joblib.load(iso_path)
             self.label_encoder = joblib.load(le_path)
             self.feature_names = joblib.load(feat_path)
+
+            if os.path.exists(explainer_path):
+                self.explainer = joblib.load(explainer_path)
 
             if os.path.exists(info_path):
                 with open(info_path) as f:
                     self.model_info = json.load(f)
 
             self._loaded = True
-            logger.info(f"Loaded models from {self.model_dir}")
+            logger.info(f"Loaded XGBoost models from {self.model_dir}")
             logger.info(f"Model accuracy: {self.model_info.get('accuracy', 'N/A')}")
         except Exception as e:
             logger.error(f"Failed to load models: {e}")
@@ -62,7 +68,7 @@ class MLClassifier:
         if not self._loaded:
             self.load_models()
 
-        if not self._loaded or self.rf is None:
+        if not self._loaded or self.xgb is None:
             return self._fallback_prediction(event)
 
         try:
@@ -74,14 +80,12 @@ class MLClassifier:
 
             feature_2d = feature_vector.reshape(1, -1)
 
-            # Random Forest classification
-            rf_proba = self.rf.predict_proba(feature_2d)[0]
-            rf_pred = self.rf.predict(feature_2d)[0]
+            xgb_proba = self.xgb.predict_proba(feature_2d)[0]
+            xgb_pred = self.xgb.predict(feature_2d)[0]
 
-            attack_type = self.label_encoder.inverse_transform([rf_pred])[0]
-            confidence = float(max(rf_proba))
+            attack_type = self.label_encoder.inverse_transform([xgb_pred])[0]
+            confidence = float(max(xgb_proba))
 
-            # Isolation Forest anomaly detection
             anomaly_score = float(self.iso_forest.score_samples(feature_2d)[0])
             is_anomaly = bool(self.iso_forest.predict(feature_2d)[0] == -1)
 
@@ -90,7 +94,7 @@ class MLClassifier:
                 "confidence": round(confidence, 4),
                 "anomaly_score": round(float(anomaly_score), 4),
                 "is_anomaly": is_anomaly,
-                "model_used": "random_forest",
+                "model_used": "xgboost",
             }
 
         except Exception as e:
@@ -99,6 +103,83 @@ class MLClassifier:
 
     def predict_batch(self, events: List[Dict], history: List[Dict] = None) -> List[Dict]:
         return [self.predict(evt, history) for evt in events]
+
+    def explain(self, event: Dict[str, Any], history: List[Dict] = None) -> List[Dict[str, Any]]:
+        if not self._loaded:
+            self.load_models()
+
+        if not self._loaded or self.xgb is None:
+            return []
+
+        if self.explainer is None:
+            try:
+                import shap
+                self.explainer = shap.TreeExplainer(self.xgb)
+            except Exception as e:
+                logger.error(f"Failed to create SHAP explainer: {e}")
+                return []
+
+        try:
+            features = extract_features(event, history)
+            feature_vector = self._prepare_feature_vector(features)
+
+            if feature_vector is None:
+                return []
+
+            feature_2d = feature_vector.reshape(1, -1)
+            shap_values = self.explainer.shap_values(feature_2d)
+
+            if isinstance(shap_values, list):
+                shap_vals = shap_values[self.xgb.classes_.tolist().index(
+                    self.label_encoder.transform([self.xgb.predict(feature_2d)[0]])[0]
+                )][0]
+            else:
+                shap_vals = shap_values[0]
+
+            result = []
+            for i, name in enumerate(self.feature_names):
+                result.append({
+                    "feature": name,
+                    "value": float(feature_vector[i]),
+                    "impact": float(shap_vals[i]),
+                })
+
+            result.sort(key=lambda x: abs(x["impact"]), reverse=True)
+            return result
+
+        except Exception as e:
+            logger.error(f"SHAP explanation failed: {e}")
+            return []
+
+    def get_shap_importance(self) -> List[Dict[str, Any]]:
+        if not self._loaded:
+            self.load_models()
+
+        if not self._loaded or self.explainer is None:
+            return []
+
+        try:
+            import shap
+            dummy = np.zeros((1, len(self.feature_names)), dtype=np.float64)
+            shap_values = self.explainer.shap_values(dummy)
+
+            if isinstance(shap_values, list):
+                shap_vals = np.abs(shap_values).mean(axis=1)
+                global_importance = shap_vals.mean(axis=0)
+            else:
+                global_importance = np.abs(shap_values).mean(axis=0).flatten()
+
+            importance = []
+            for i, name in enumerate(self.feature_names):
+                importance.append({
+                    "feature": name,
+                    "mean_abs_shap": float(global_importance[i]),
+                })
+
+            importance.sort(key=lambda x: x["mean_abs_shap"], reverse=True)
+            return importance
+        except Exception:
+            return []
 
     def _prepare_feature_vector(self, features: Dict[str, float]) -> Optional[np.ndarray]:
         try:
@@ -111,7 +192,6 @@ class MLClassifier:
             return None
 
     def _fallback_prediction(self, event: Dict) -> Dict[str, Any]:
-        """Fallback when models are not available."""
         from ml.baseline import BaselineClassifier
         baseline = BaselineClassifier()
         features = extract_features(event)
@@ -124,4 +204,5 @@ class MLClassifier:
             **self.model_info,
             "loaded": self._loaded,
             "model_dir": self.model_dir,
+            "model_type": "xgboost",
         }

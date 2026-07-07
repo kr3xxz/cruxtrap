@@ -1,0 +1,235 @@
+@startuml CRUXTRAP Architecture
+!theme plain
+skinparam backgroundColor #1a1a2e
+skinparam component {
+  BackgroundColor #16213e
+  BorderColor #0f3460
+  FontColor #e0e0e0
+  FontSize 11
+}
+skinparam database {
+  BackgroundColor #1a3a4a
+  BorderColor #0f5e7a
+  FontColor #e0e0e0
+}
+skinparam node {
+  BackgroundColor #2a1a3e
+  BorderColor #5a0e7a
+  FontColor #e0e0e0
+}
+skinparam queue {
+  BackgroundColor #1a3a2e
+  BorderColor #0f5a3e
+  FontColor #e0e0e0
+}
+skinparam rectangle {
+  BackgroundColor #1e2a3e
+  BorderColor #3a5a8a
+  FontColor #e0e0e0
+}
+skinparam footer {
+  BackgroundColor transparent
+  BorderColor transparent
+  FontColor #555
+}
+
+title "CRUXTRAP — Production-Grade Deception & Threat Detection Platform"
+footer "Generated 2026-07-06"
+
+'══════════════════════════════════════════════════════════════
+'  LAYER 1: Internet / Attacker
+'══════════════════════════════════════════════════════════════
+node "Internet / Attacker" as INTERNET #4a1a1a
+
+'══════════════════════════════════════════════════════════════
+'  LAYER 2: WAF + Honeypots
+'══════════════════════════════════════════════════════════════
+package "Deception Layer" #1a2a1a {
+  rectangle "WAF :8081\n(13 rules: SQLi/XSS/LFI/CMDi)" as WAF #1a3a2a
+
+  rectangle "SSH :2222\nCowrie / OpenSSH 8.9p1\n755-file fs" as SSH
+  rectangle "HTTP :8080\nWordPress 6.x / Flask\n20+ routes" as HTTP
+  rectangle "FTP :2121\nProFTPD 1.3.5e\n50+ commands" as FTP
+  rectangle "MySQL :3307\nWire 5.7.38\nPrepared stmts" as MYSQL
+  rectangle "Redis :6380\nRESP v7.2.4\n30+ commands" as REDIS_HP
+  rectangle "Telnet :2323\nCisco IOS-like\n90+ commands" as TELNET
+  rectangle "RDP :3389\nWin Server 2022\nTLS+CredSSP" as RDP
+  rectangle "SMB :1445\nSMB 3.1.1\n6 shares" as SMB
+}
+
+INTERNET --> WAF : HTTP traffic
+INTERNET --> SSH : SSH-2.0
+INTERNET --> HTTP : HTTP/1.1
+INTERNET --> FTP : FTP
+INTERNET --> MYSQL : MySQL wire
+INTERNET --> REDIS_HP : RESP
+INTERNET --> TELNET : Telnet/RFC 854
+INTERNET --> RDP : RDP 8.0
+INTERNET --> SMB : SMB2/3
+
+WAF --> HTTP : proxied requests
+
+'══════════════════════════════════════════════════════════════
+'  LAYER 3: Event Bus (Redis Streams)
+'══════════════════════════════════════════════════════════════
+queue "Redis 7\nStreams + Cache\n:6379" as REDIS
+
+SSH --> REDIS : honeypot:events
+HTTP --> REDIS : honeypot:events
+FTP --> REDIS : honeypot:events
+MYSQL --> REDIS : honeypot:events
+REDIS_HP --> REDIS : honeypot:events
+TELNET --> REDIS : honeypot:events
+RDP --> REDIS : honeypot:events
+SMB --> REDIS : honeypot:events
+WAF --> REDIS : waf:events
+
+'══════════════════════════════════════════════════════════════
+'  LAYER 4: Pipeline (27 modules)
+'══════════════════════════════════════════════════════════════
+package "Pipeline — Stream Processors" as PIPELINE #1a1a3a {
+  rectangle "Logger" as LOG
+  rectangle "Enricher\nGeoIP / Tor / AbuseIPDB\nThreatIntel" as ENRICH
+  rectangle "Correlator\nCross-honeypot campaigns\nTimeline builder" as CORR
+  rectangle "Scorer\nReputation scoring" as SCORE
+  rectangle "Blocker\niptables / nftables" as BLOCK
+  rectangle "Fingerprinter\nHTTP / SSH / MySQL / Redis\nSQLi / XSS / LFI" as FINGER
+  rectangle "MITRE Mapper\nATT&CK technique mapping" as MITRE
+  rectangle "Alert Dispatcher\nSlack / Discord / Email" as ALERT
+  rectangle "Forecaster\nARIMA + simple fallback" as FORECAST
+  rectangle "Honeypot Detector\nVM / sandbox / filesystem" as HPDETECT
+  rectangle "Payload Scanner\nClamAV + YARA + IOC" as PAYLOAD
+  rectangle "Federation\nP2P gossip protocol" as FED
+  rectangle "Session Recorder\nAction aggregation\nTool detection" as SESSREC
+  rectangle "Cross-IP Correlator\nCoordinated attacks" as XIPCORR
+  rectangle "Cross-Session\nCorrelator\nBehavioral similarity" as XSESCORR
+  rectangle "Campaign Clusterer\nObjective inference" as CAMPC
+  rectangle "Threat Intel Feed\nSTIX / MISP / APT" as TIFEED
+  rectangle "Replay Engine\nDocker sandbox replay" as REPLAY
+  rectangle "Canary Manager\nToken monitoring" as CANARY
+  rectangle "Cowrie Bridge\nSSH session mapping" as COWBRIDGE
+  rectangle "Session Cleanup\nGC for stale streams" as SCLNUP
+  rectangle "Intel Consumer\nExternal feed ingestion" as INTCON
+  rectangle "STIX Generator\nSTIX 2.1 bundles" as STIXGEN
+}
+
+REDIS --> LOG : consume
+LOG --> ENRICH
+ENRICH --> CORR
+CORR --> SCORE
+CORR --> ALERT
+CORR --> MITRE
+CORR --> CANARY
+SCORE --> BLOCK
+ENRICH --> FINGER
+ENRICH --> FORECAST
+ENRICH --> HPDETECT
+ENRICH --> PAYLOAD
+ENRICH --> FED
+ENRICH --> SESSREC
+SESSREC --> XIPCORR
+SESSREC --> COWBRIDGE
+LOG --> STIXGEN
+CORR --> XSESCORR
+XSESCORR --> CAMPC
+CAMPC --> TIFEED
+TIFEED --> REPLAY
+REPLAY --> SCLNUP
+SCLNUP --> INTCON
+
+'══════════════════════════════════════════════════════════════
+'  LAYER 5: Database
+'══════════════════════════════════════════════════════════════
+database "TimescaleDB\nPostgreSQL 16\n:5432" as PG {
+  rectangle "attack_events\n(hypertable)" as T_ATTACKS
+  rectangle "session_replays" as T_SESSIONS
+  rectangle "attacker_profiles" as T_ATTACKERS
+  rectangle "attacker_campaigns" as T_CAMPAIGNS
+  rectangle "blocked_ips" as T_BLOCKED
+  rectangle "forecast_cache" as T_FORECAST
+  rectangle "threat_intel_feeds" as T_INTEL
+  rectangle "session_correlations" as T_CORR
+  rectangle "federation_peers\n+ sightings" as T_FED
+  rectangle "canary_tokens" as T_CANARY
+  rectangle "payload_samples" as T_PAYLOAD
+  rectangle "waf_blocks" as T_WAF
+}
+
+ENRICH --> PG : write events
+CORR --> PG : campaigns
+SCORE --> PG : reputation
+BLOCK --> PG : blocks
+SESSREC --> PG : sessions
+XIPCORR --> PG : correlations
+XSESCORR --> PG : correlations
+CAMPC --> PG : clusters
+TIFEED --> PG : feeds
+FED --> PG : peers/sightings
+CANARY --> PG : alerts
+PAYLOAD --> PG : payloads
+
+'══════════════════════════════════════════════════════════════
+'  LAYER 6: ML Engine
+'══════════════════════════════════════════════════════════════
+package "ML Engine" #1a1a3a {
+  rectangle "Random Forest\n10-class classifier" as RF
+  rectangle "Isolation Forest\nAnomaly detection" as IF
+  rectangle "XGBoost\nBoosting ensemble" as XGB
+  rectangle "SHAP\nExplainability" as SHAP
+  rectangle "Feature Pipeline\n40+ extractors" as FEAT
+}
+
+FEAT --> RF
+FEAT --> IF
+FEAT --> XGB
+XGB --> SHAP
+
+'══════════════════════════════════════════════════════════════
+'  LAYER 7: API
+'══════════════════════════════════════════════════════════════
+package "FastAPI :8000\n(21 routers, 95+ endpoints)" as API #1a2a3a {
+  rectangle "Dashboard\nsummary/timeline/geo" as R_DASH
+  rectangle "Attacks\nlist/detail" as R_ATTACKS
+  rectangle "Sessions\nCRUD + export" as R_SESSIONS
+  rectangle "Attackers\nlist/profile/block" as R_ATCKRS
+  rectangle "Campaigns" as R_CAMPAIGNS
+  rectangle "Blocking\nblock/unblock" as R_BLOCK
+  rectangle "WAF\nstats/blocked" as R_WAF
+  rectangle "Federation\npeers + sightings" as R_FED
+  rectangle "Forecast" as R_FCAST
+  rectangle "Payloads\nsamples/IOCs" as R_PAYLOAD
+  rectangle "Threat Intel\nSTIX / MITRE" as R_INTEL
+  rectangle "Canary" as R_CANARY
+  rectangle "ML\npredict/model-info" as R_ML
+  rectangle "Geo\nheatmap" as R_GEO
+  rectangle "Enterprise\nplaybooks/cruxdr/deception" as R_ENT
+  rectangle "Investigation\ndossier/story/evidence" as R_INVEST
+  rectangle "IOC Explorer\nsearch/export" as R_IOC
+  rectangle "Threat Platform\ngap/malware/summary" as R_TP
+  rectangle "Intelligence\ncorrelation/analytics" as R_INTEL2
+  rectangle "Correlation" as R_CORR
+}
+
+PG --> API : reads
+REDIS --> API : reads (cache)
+ML --> API : model inference
+
+'══════════════════════════════════════════════════════════════
+'  LAYER 8: Dashboard
+'══════════════════════════════════════════════════════════════
+node "React + TypeScript\nVite :5173\n(35+ components)" as DASHBOARD
+
+API --> DASHBOARD : REST + WebSocket
+
+'══════════════════════════════════════════════════════════════
+'  LAYER 9: Monitoring
+'══════════════════════════════════════════════════════════════
+package "Monitoring" #1a1a1a {
+  rectangle "Prometheus\n:9090" as PROM
+  rectangle "Grafana\n:3000" as GRAFANA
+}
+
+API --> PROM : /api/metrics
+PROM --> GRAFANA : data source
+
+@enduml

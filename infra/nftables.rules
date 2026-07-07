@@ -1,0 +1,84 @@
+#!/usr/sbin/nft -f
+
+# CRUXTRAP Honeynet - NFTables Rules
+flush ruleset
+
+table inet cruxtrap {
+    chain input {
+        type filter hook input priority 0; policy drop;
+
+        # Allow established connections
+        ct state established,related accept
+
+        # Allow loopback
+        iif lo accept
+
+        # SSH management (non-standard port)
+        tcp dport 2222 accept
+
+        # Honeypot ports (DNATed to containers)
+        tcp dport {22, 23, 25, 80, 443, 502, 445, 3306, 3389, 6379, 8080, 9200, 2375} accept
+
+        # Allow ICMP
+        icmp type {echo-request, echo-reply, destination-unreachable, time-exceeded} accept
+        icmpv6 type {echo-request, echo-reply, destination-unreachable, time-exceeded} accept
+
+        # Rate limit SSH connections
+        tcp dport 2222 limit rate 10/minute accept
+
+        # Log and drop everything else
+        log prefix "CRUXTRAP-DROPPED: " flags all
+        reject
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+
+        # Allow forwarding between Docker networks
+        iifname "docker*" oifname "docker*" ct state established,related accept
+        iifname "eth0" oifname "docker*" ct state established,related accept
+
+        # Block honeypot egress to internet
+        iifname "docker*" oifname "eth0" drop
+        log prefix "CRUXTRAP-FWD-DROP: " flags all
+    }
+
+    chain output {
+        type filter hook output priority 0; policy accept;
+    }
+}
+
+# NAT rules for port forwarding
+table ip cruxtrap_nat {
+    chain prerouting {
+        type nat hook prerouting priority 0; policy accept;
+
+        # Forward standard ports to container ports
+        # SSH: host:2222 -> container:2222
+        tcp dport 22 dnat to 127.0.0.1:2222
+        # HTTP: host:80 -> container:8080
+        tcp dport 80 dnat to 127.0.0.1:8080
+        # HTTPS: host:443 -> container:8080
+        tcp dport 443 dnat to 127.0.0.1:8080
+        # FTP: host:21 -> container:2121
+        tcp dport 21 dnat to 127.0.0.1:2121
+        # SMTP: host:25 -> container:25
+        tcp dport 25 dnat to 127.0.0.1:25
+        # Modbus: host:502 -> container:502
+        tcp dport 502 dnat to 127.0.0.1:502
+        # SMB: host:445 -> container:1445
+        tcp dport 445 dnat to 127.0.0.1:1445
+        # MySQL: host:3306 -> container:3307
+        tcp dport 3306 dnat to 127.0.0.1:3307
+        # RDP: host:3389 -> container:3389
+        tcp dport 3389 dnat to 127.0.0.1:3389
+        # Redis: host:6379 -> container:6380
+        tcp dport 6379 dnat to 127.0.0.1:6380
+        # ES: host:9200 -> container:9200
+        tcp dport 9200 dnat to 127.0.0.1:9200
+        # Docker API: host:2375 -> container:2375
+        tcp dport 2375 dnat to 127.0.0.1:2375
+        # Telnet: host:23 -> container:2323
+        tcp dport 23 dnat to 127.0.0.1:2323
+    }
+}

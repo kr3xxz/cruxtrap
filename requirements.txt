@@ -17,15 +17,22 @@ asyncpg==0.30.0
 sqlalchemy[asyncio]==2.0.36
 psycopg2-binary==2.9.10
 
+# Graph Correlation
+networkx==3.4.2
+
 # Redis
 redis[hiredis]==5.2.1
 
 # ML
 scikit-learn==1.6.1
+xgboost>=2.0.0
 joblib==1.4.2
 pandas==2.2.3
 numpy==2.2.0
 shap==0.46.0
+
+# YAML (alerting rules)
+pyyaml==6.0.2
 
 # API
 fastapi==0.115.6
@@ -66,6 +73,9 @@ yara-python==4.5.1
 
 # Federation
 aiohttp[socks]==3.11.11
+
+# Database Migrations
+alembic==1.14.0
 
 # Monitoring
 structlog==24.4.0

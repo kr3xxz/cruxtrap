@@ -73,7 +73,7 @@ async def list_attacks(
 @router.get("/{event_id}", response_model=AttackEventResponse)
 async def get_attack(event_id: str, pg=Depends(get_pg)):
     if pg is None:
-        raise HTTPException(404, "Database not available")
+        raise HTTPException(503, "Database unavailable")
     row = await pg.fetchrow("SELECT * FROM attack_events WHERE id = $1", event_id)
     if not row:
         raise HTTPException(404, "Attack event not found")

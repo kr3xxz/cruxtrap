@@ -27,7 +27,7 @@ logger = logging.getLogger("api.sessions")
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 
 
-@router.get("/")
+@router.get("")
 async def list_sessions(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),
@@ -74,7 +74,8 @@ async def list_sessions(
                file_transfers, credential_count,
                tools_detected, tags, severity,
                is_malicious, has_payloads, has_c2_beacon,
-               country, is_tor, is_scanner, abuse_confidence
+               country, is_tor, is_scanner, abuse_confidence,
+               attack_type, attack_types, tool_name
         FROM session_replays
         WHERE {where_clause}
         ORDER BY {sort_by} {order_dir}
@@ -116,6 +117,9 @@ async def list_sessions(
                 "is_tor": r["is_tor"],
                 "is_scanner": r["is_scanner"],
                 "abuse_confidence": r["abuse_confidence"],
+                "attack_type": r.get("attack_type"),
+                "attack_types": r.get("attack_types") if isinstance(r.get("attack_types"), list) else json.loads(r.get("attack_types") or "[]"),
+                "tool_name": r.get("tool_name"),
             }
             for r in rows
         ],

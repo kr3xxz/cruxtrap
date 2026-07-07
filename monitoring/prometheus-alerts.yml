@@ -1,0 +1,100 @@
+groups:
+  - name: cruxtrap-api
+    rules:
+      - alert: HighAPIErrorRate
+        expr: |
+          (rate(api_request_errors_total[5m]) / rate(api_requests_total[5m]) > 0.05)
+          and rate(api_requests_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API error rate above 5%"
+          description: "API error rate is {{ $value | humanizePercentage }} over the last 5 minutes."
+
+      - alert: HighMemoryUsage
+        expr: process_resident_memory_bytes > 524288000
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage on {{ $labels.job }}"
+          description: "{{ $labels.job }} is using {{ $value | humanize1024 }} of RSS memory."
+
+      - alert: APIDown
+        expr: up{job="cruxtrap-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API is down"
+          description: "The API service has been unreachable for over 1 minute."
+
+      - alert: TooManyOpenFDs
+        expr: process_open_fds > 500
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Too many open file descriptors on {{ $labels.job }}"
+          description: "{{ $labels.job }} has {{ $value }} open file descriptors (threshold: 500)."
+
+      - alert: HighCPUUsage
+        expr: rate(process_cpu_seconds_total[5m]) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on {{ $labels.job }}"
+          description: "{{ $labels.job }} CPU usage is above 80% for more than 5 minutes."
+
+      - alert: ApiLatencyHigh
+        expr: histogram_quantile(0.99, rate(api_request_duration_seconds_bucket[5m])) > 5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API p99 latency above 5s"
+          description: "API p99 latency is {{ $value }}s (threshold: 5s)."
+
+  - name: cruxtrap-pipeline
+    rules:
+      - alert: PipelineDown
+        expr: rate(api_requests_total{endpoint=~"/api/pipeline/.*|/api/events.*"}[5m]) == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pipeline appears stalled"
+          description: "No pipeline-related API requests detected in the last 5 minutes."
+
+  - name: cruxtrap-infrastructure
+    rules:
+      - alert: RedisDown
+        expr: redis_up{job="cruxtrap-redis"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis is down"
+          description: "Redis instance {{ $labels.instance }} is unreachable."
+
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Postgres is down"
+          description: "PostgreSQL instance is unreachable."
+
+  - name: cruxtrap-honeypots
+    rules:
+      - alert: HoneypotDown
+        expr: up{job=~"cruxtrap-hp-.*"} == 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Honeypot {{ $labels.instance }} is down"
+          description: "Honeypot {{ $labels.instance }} has been unreachable for more than 10 minutes."

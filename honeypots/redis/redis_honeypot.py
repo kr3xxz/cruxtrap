@@ -729,8 +729,10 @@ class RedisHoneypot:
                 return _encode_error("ERR wrong number of arguments for 'echo' command")
             return _encode_bulk(args[0])
         elif cmd == "AUTH":
-            state["authenticated"] = True
-            return _OK
+            if args and args[0] == "h1dden_p@ssw0rd!":
+                state["authenticated"] = True
+                return _OK
+            return _encode_error("ERR invalid password")
         elif cmd == "HELLO":
             proto = 2
             if args:

@@ -18,6 +18,14 @@ from session_helper import SessionEmitter, Direction
 
 _http_emitters: dict[str, SessionEmitter] = {}
 
+_VALID_HTTP_CREDENTIALS = {
+    "admin": "admin",
+    "administrator": "admin123",
+    "editor": "editor",
+    "author": "author",
+    "root": "toor",
+}
+
 def get_emitter(ip: str) -> SessionEmitter:
     if ip not in _http_emitters:
         _http_emitters[ip] = SessionEmitter("http", ip, int(request.environ.get("REMOTE_PORT", 0)))
@@ -112,10 +120,13 @@ input[type=submit]:hover{background:#135e96}
 </html>"""
 
 
+WP_SITE_URL = os.environ.get("WP_SITE_URL", "http://localhost:8080")
+
 def wp_headers():
     return {
+        "Server": "nginx/1.24.0",
         "X-Powered-By": "PHP/8.1.22",
-        "Link": '<https://site/wp-json/>; rel="https://api.w.org/"',
+        "Link": f'<{WP_SITE_URL}/wp-json/>; rel="https://api.w.org/"',
         "Content-Type": "text/html; charset=UTF-8",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
@@ -259,6 +270,19 @@ def wp_login():
                 break
         publish_event(event)
 
+        expected = _VALID_HTTP_CREDENTIALS.get(username)
+        auth_ok = expected is not None and password == expected
+
+        if auth_ok:
+            emitter = get_emitter(ip)
+            resp = make_wp_response(redirect("/wp-admin/").get_data(as_text=True), 302)
+            resp.headers["Location"] = "/wp-admin/"
+            resp.set_cookie("wordpress_test_cookie", "WP+Cookie+check", max_age=3600, path="/")
+            resp.set_cookie("wordpress_logged_in_" + hashlib.md5(WP_SECRET.encode()).hexdigest()[:32],
+                            username + "|" + str(int(time.time()) + 86400) + "|" + hashlib.md5((username + WP_SECRET).encode()).hexdigest(),
+                            max_age=86400, path="/", httponly=True)
+            return resp
+
         record_failed_login(ip)
         check_bruteforce(ip)
         time.sleep(0.3)
@@ -292,10 +316,10 @@ def wp_json_posts():
     fake_posts = [
         {"id": 1, "title": {"rendered": "Hello World"}, "slug": "hello-world", "status": "publish",
          "date": "2024-01-15T10:00:00", "excerpt": {"rendered": "Welcome to WordPress. This is your first post."},
-         "link": "https://site/hello-world/"},
+         "link": f"{WP_SITE_URL}/hello-world/"},
         {"id": 2, "title": {"rendered": "Sample Page"}, "slug": "sample-page", "status": "publish",
          "date": "2024-01-16T08:30:00", "excerpt": {"rendered": "This is a sample page."},
-         "link": "https://site/sample-page/"},
+         "link": f"{WP_SITE_URL}/sample-page/"},
     ]
     resp = make_wp_response(json.dumps(fake_posts, indent=2), 200, "application/json; charset=UTF-8")
     resp.headers["X-WP-Total"] = "2"
@@ -309,8 +333,8 @@ def wp_json_users():
     event = make_event(ip, "rest_api_probe", "/wp-json/wp/v2/users")
     publish_event(event)
     fake_users = [
-        {"id": 1, "name": "admin", "slug": "admin", "avatar_urls": {"48": "https://site/wp-content/uploads/avatars/1-48.jpg"}},
-        {"id": 2, "name": "editor", "slug": "editor", "avatar_urls": {"48": "https://site/wp-content/uploads/avatars/2-48.jpg"}},
+        {"id": 1, "name": "admin", "slug": "admin", "avatar_urls": {"48": f"{WP_SITE_URL}/wp-content/uploads/avatars/1-48.jpg"}},
+        {"id": 2, "name": "editor", "slug": "editor", "avatar_urls": {"48": f"{WP_SITE_URL}/wp-content/uploads/avatars/2-48.jpg"}},
     ]
     resp = make_wp_response(json.dumps(fake_users, indent=2), 200, "application/json; charset=UTF-8")
     resp.headers["X-WP-Total"] = "2"
@@ -364,14 +388,14 @@ def robots():
     ip = request.remote_addr or "0.0.0.0"
     event = make_event(ip, "robots_access", "/robots.txt")
     publish_event(event)
-    body = """User-agent: *
+    body = f"""User-agent: *
 Disallow: /wp-admin/
 Disallow: /wp-includes/
 Disallow: /wp-json/
 Disallow: /xmlrpc.php
 Allow: /wp-admin/admin-ajax.php
 
-Sitemap: https://site/sitemap.xml
+Sitemap: {WP_SITE_URL}/sitemap.xml
 """
     return make_wp_response(body, 200, "text/plain; charset=UTF-8")
 
@@ -381,11 +405,11 @@ def sitemap():
     ip = request.remote_addr or "0.0.0.0"
     event = make_event(ip, "sitemap_access", "/sitemap.xml")
     publish_event(event)
-    body = """<?xml version="1.0" encoding="UTF-8"?>
+    body = f"""<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://site/</loc><priority>1.0</priority><changefreq>daily</changefreq></url>
-<url><loc>https://site/hello-world/</loc><priority>0.8</priority><changefreq>monthly</changefreq></url>
-<url><loc>https://site/sample-page/</loc><priority>0.6</priority><changefreq>monthly</changefreq></url>
+<url><loc>{WP_SITE_URL}/</loc><priority>1.0</priority><changefreq>daily</changefreq></url>
+<url><loc>{WP_SITE_URL}/hello-world/</loc><priority>0.8</priority><changefreq>monthly</changefreq></url>
+<url><loc>{WP_SITE_URL}/sample-page/</loc><priority>0.6</priority><changefreq>monthly</changefreq></url>
 </urlset>"""
     return make_wp_response(body, 200, "application/xml; charset=UTF-8")
 
@@ -513,8 +537,8 @@ def fake_env():
 DB_NAME=wordpress
 DB_USER=wp_user
 DB_PASSWORD={CANARY_KEY}
-WP_HOME=https://site
-WP_SITEURL=https://site
+WP_HOME={WP_SITE_URL}
+WP_SITEURL={WP_SITE_URL}
 AUTH_KEY={CANARY_KEY}
 SECURE_AUTH_KEY={CANARY_KEY}
 LOGGED_IN_KEY={CANARY_KEY}
@@ -713,5 +737,18 @@ def log_all_requests():
     publish_event(event)
 
 
+@app.after_request
+def ensure_server_header(response):
+    response.headers["Server"] = "nginx/1.24.0"
+    return response
+
+
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8080, debug=False)
+    from wsgiref.simple_server import make_server, WSGIRequestHandler as WSGIREFHandler
+
+    class NginxVersionHandler(WSGIREFHandler):
+        server_version = "nginx/1.24.0"
+        sys_version = ""
+
+    server = make_server("0.0.0.0", 8080, app, handler_class=NginxVersionHandler)
+    server.serve_forever()

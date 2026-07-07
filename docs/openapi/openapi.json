@@ -1,0 +1,1724 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CRUXTRAP API",
+    "version": "1.0.0",
+    "description": "REST API for the CRUXTRAP distributed honeypot platform. Provides programmatic access to attack events, ML predictions, threat intelligence, and enterprise security analytics."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000",
+      "description": "Local development"
+    }
+  ],
+  "tags": [
+    {
+      "name": "attacks",
+      "description": "Attacks endpoints"
+    },
+    {
+      "name": "sessions",
+      "description": "Sessions endpoints"
+    },
+    {
+      "name": "attackers",
+      "description": "Attackers endpoints"
+    },
+    {
+      "name": "dashboard",
+      "description": "Dashboard endpoints"
+    },
+    {
+      "name": "ml",
+      "description": "Ml endpoints"
+    },
+    {
+      "name": "threat-intel",
+      "description": "Threat-Intel endpoints"
+    },
+    {
+      "name": "correlation",
+      "description": "Correlation endpoints"
+    },
+    {
+      "name": "canary",
+      "description": "Canary endpoints"
+    },
+    {
+      "name": "blocking",
+      "description": "Blocking endpoints"
+    },
+    {
+      "name": "reputation",
+      "description": "Reputation endpoints"
+    },
+    {
+      "name": "forecast",
+      "description": "Forecast endpoints"
+    },
+    {
+      "name": "federation",
+      "description": "Federation endpoints"
+    },
+    {
+      "name": "payloads",
+      "description": "Payloads endpoints"
+    },
+    {
+      "name": "geo",
+      "description": "Geo endpoints"
+    },
+    {
+      "name": "waf",
+      "description": "Waf endpoints"
+    },
+    {
+      "name": "investigation",
+      "description": "Investigation endpoints"
+    },
+    {
+      "name": "iocs",
+      "description": "Iocs endpoints"
+    },
+    {
+      "name": "threat-platform",
+      "description": "Threat-Platform endpoints"
+    },
+    {
+      "name": "enterprise",
+      "description": "Enterprise endpoints"
+    }
+  ],
+  "paths": {
+    "/api/attacks": {
+      "get": {
+        "summary": "List attack events",
+        "description": "List attack events",
+        "tags": [
+          "attacks"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/attacks/{id}": {
+      "get": {
+        "summary": "Get attack event detail",
+        "description": "Get attack event detail",
+        "tags": [
+          "attacks"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/attacks/summary": {
+      "get": {
+        "summary": "Get attack summary stats",
+        "description": "Get attack summary stats",
+        "tags": [
+          "attacks"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/attacks/timeline": {
+      "get": {
+        "summary": "Get attack timeline data",
+        "description": "Get attack timeline data",
+        "tags": [
+          "attacks"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/attacks/types": {
+      "get": {
+        "summary": "Get attack type distribution",
+        "description": "Get attack type distribution",
+        "tags": [
+          "attacks"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/sessions": {
+      "get": {
+        "summary": "List sessions",
+        "description": "List sessions",
+        "tags": [
+          "sessions"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/sessions/{id}": {
+      "get": {
+        "summary": "Get session detail",
+        "description": "Get session detail",
+        "tags": [
+          "sessions"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Delete session",
+        "description": "Delete session",
+        "tags": [
+          "sessions"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/sessions/{id}/export": {
+      "get": {
+        "summary": "Export session (jsonl/csv)",
+        "description": "Export session (jsonl/csv)",
+        "tags": [
+          "sessions"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/attackers": {
+      "get": {
+        "summary": "List attackers",
+        "description": "List attackers",
+        "tags": [
+          "attackers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/attackers/{ip}": {
+      "get": {
+        "summary": "Get attacker detail",
+        "description": "Get attacker detail",
+        "tags": [
+          "attackers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Delete attacker",
+        "description": "Delete attacker",
+        "tags": [
+          "attackers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/dashboard/summary": {
+      "get": {
+        "summary": "Dashboard summary stats",
+        "description": "Dashboard summary stats",
+        "tags": [
+          "dashboard"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/dashboard/honeypots": {
+      "get": {
+        "summary": "Honeypot status overview",
+        "description": "Honeypot status overview",
+        "tags": [
+          "dashboard"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/dashboard/overview": {
+      "get": {
+        "summary": "Enterprise overview data",
+        "description": "Enterprise overview data",
+        "tags": [
+          "dashboard"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/ml/model-info": {
+      "get": {
+        "summary": "ML model info and status",
+        "description": "ML model info and status",
+        "tags": [
+          "ml"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/ml/predict": {
+      "post": {
+        "summary": "Predict attack type from event",
+        "description": "Predict attack type from event",
+        "tags": [
+          "ml"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/ml/feature-importance": {
+      "get": {
+        "summary": "Feature importance scores",
+        "description": "Feature importance scores",
+        "tags": [
+          "ml"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/threat-intel/feed": {
+      "get": {
+        "summary": "Threat intel feed",
+        "description": "Threat intel feed",
+        "tags": [
+          "threat-intel"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/threat-intel/stix": {
+      "get": {
+        "summary": "STIX 2.1 feed",
+        "description": "STIX 2.1 feed",
+        "tags": [
+          "threat-intel"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/correlation/cross-ip": {
+      "get": {
+        "summary": "Cross-IP correlations",
+        "description": "Cross-IP correlations",
+        "tags": [
+          "correlation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/canary/tokens": {
+      "get": {
+        "summary": "List canary tokens",
+        "description": "List canary tokens",
+        "tags": [
+          "canary"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/canary/events": {
+      "get": {
+        "summary": "Canary trigger events",
+        "description": "Canary trigger events",
+        "tags": [
+          "canary"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/blocked-ips": {
+      "get": {
+        "summary": "List blocked IPs",
+        "description": "List blocked IPs",
+        "tags": [
+          "blocking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Block an IP",
+        "description": "Block an IP",
+        "tags": [
+          "blocking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/blocked-ips/{ip}": {
+      "delete": {
+        "summary": "Unblock an IP",
+        "description": "Unblock an IP",
+        "tags": [
+          "blocking"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/reputation/top": {
+      "get": {
+        "summary": "Top attacker reputations",
+        "description": "Top attacker reputations",
+        "tags": [
+          "reputation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/reputation/{ip}": {
+      "get": {
+        "summary": "Check IP reputation",
+        "description": "Check IP reputation",
+        "tags": [
+          "reputation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/forecast": {
+      "get": {
+        "summary": "Attack volume forecast",
+        "description": "Attack volume forecast",
+        "tags": [
+          "forecast"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/federation/peers": {
+      "get": {
+        "summary": "List federation peers",
+        "description": "List federation peers",
+        "tags": [
+          "federation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Add federation peer",
+        "description": "Add federation peer",
+        "tags": [
+          "federation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/federation/peers/{id}": {
+      "delete": {
+        "summary": "Remove federation peer",
+        "description": "Remove federation peer",
+        "tags": [
+          "federation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/payloads": {
+      "get": {
+        "summary": "List payload samples",
+        "description": "List payload samples",
+        "tags": [
+          "payloads"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/payloads/stats": {
+      "get": {
+        "summary": "Payload statistics",
+        "description": "Payload statistics",
+        "tags": [
+          "payloads"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/payloads/iocs": {
+      "get": {
+        "summary": "Extracted IOCs",
+        "description": "Extracted IOCs",
+        "tags": [
+          "payloads"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/geo/heatmap": {
+      "get": {
+        "summary": "Geo heatmap data",
+        "description": "Geo heatmap data",
+        "tags": [
+          "geo"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/waf/stats": {
+      "get": {
+        "summary": "WAF statistics",
+        "description": "WAF statistics",
+        "tags": [
+          "waf"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/waf/blocked": {
+      "get": {
+        "summary": "WAF blocked requests",
+        "description": "WAF blocked requests",
+        "tags": [
+          "waf"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/dossier/{ip}": {
+      "get": {
+        "summary": "Attacker dossier",
+        "description": "Attacker dossier",
+        "tags": [
+          "investigation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/story/{session_id}": {
+      "get": {
+        "summary": "Attack story",
+        "description": "Attack story",
+        "tags": [
+          "investigation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/timeline/{session_id}": {
+      "get": {
+        "summary": "Investigation timeline",
+        "description": "Investigation timeline",
+        "tags": [
+          "investigation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/evidence/{session_id}": {
+      "get": {
+        "summary": "Session evidence",
+        "description": "Session evidence",
+        "tags": [
+          "investigation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/summary/{session_id}": {
+      "get": {
+        "summary": "Session summary",
+        "description": "Session summary",
+        "tags": [
+          "investigation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/graph/{ip}": {
+      "get": {
+        "summary": "Attacker relationship graph",
+        "description": "Attacker relationship graph",
+        "tags": [
+          "investigation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/attack-path/{session_id}": {
+      "get": {
+        "summary": "Attack path visualization",
+        "description": "Attack path visualization",
+        "tags": [
+          "investigation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/iocs": {
+      "get": {
+        "summary": "IOC explorer",
+        "description": "IOC explorer",
+        "tags": [
+          "iocs"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/iocs/stats": {
+      "get": {
+        "summary": "IOC statistics",
+        "description": "IOC statistics",
+        "tags": [
+          "iocs"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/threat-dashboard": {
+      "get": {
+        "summary": "Threat intelligence dashboard",
+        "description": "Threat intelligence dashboard",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/malware/analyze": {
+      "post": {
+        "summary": "Malware analysis",
+        "description": "Malware analysis",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/gap-analysis": {
+      "get": {
+        "summary": "Detection gap analysis",
+        "description": "Detection gap analysis",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/search/natural": {
+      "post": {
+        "summary": "Natural language search",
+        "description": "Natural language search",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/summaries/generate": {
+      "post": {
+        "summary": "Generate threat summaries",
+        "description": "Generate threat summaries",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/overview": {
+      "get": {
+        "summary": "Enterprise overview",
+        "description": "Enterprise overview",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/reputation/{ip}/full": {
+      "get": {
+        "summary": "Enhanced reputation check",
+        "description": "Enhanced reputation check",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/forecast/detailed": {
+      "get": {
+        "summary": "Detailed forecast",
+        "description": "Detailed forecast",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/federation/dashboard": {
+      "get": {
+        "summary": "Federation dashboard",
+        "description": "Federation dashboard",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/canary/dashboard": {
+      "get": {
+        "summary": "Canary dashboard",
+        "description": "Canary dashboard",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/search": {
+      "get": {
+        "summary": "Enterprise search",
+        "description": "Enterprise search",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/reports/generate": {
+      "post": {
+        "summary": "Generate SOC reports",
+        "description": "Generate SOC reports",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/playbook/generate": {
+      "get": {
+        "summary": "Generate SOC playbook",
+        "description": "Generate SOC playbook",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/runbook/generate": {
+      "get": {
+        "summary": "Generate incident runbook",
+        "description": "Generate incident runbook",
+        "tags": [
+          "threat-platform"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/correlations": {
+      "get": {
+        "summary": "Cross-session correlations",
+        "description": "Cross-session correlations",
+        "tags": [
+          "enterprise"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/correlations/{session_id}": {
+      "get": {
+        "summary": "Correlations for session",
+        "description": "Correlations for session",
+        "tags": [
+          "enterprise"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/campaigns": {
+      "get": {
+        "summary": "Campaign clusters",
+        "description": "Campaign clusters",
+        "tags": [
+          "enterprise"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/campaigns/{id}": {
+      "get": {
+        "summary": "Campaign detail",
+        "description": "Campaign detail",
+        "tags": [
+          "enterprise"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/threat-intel/current": {
+      "get": {
+        "summary": "Current threat intel",
+        "description": "Current threat intel",
+        "tags": [
+          "enterprise"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/threat-intel/history": {
+      "get": {
+        "summary": "Threat intel history",
+        "description": "Threat intel history",
+        "tags": [
+          "enterprise"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/threat-intel/export": {
+      "get": {
+        "summary": "Export threat intel",
+        "description": "Export threat intel",
+        "tags": [
+          "enterprise"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/deception-detection": {
+      "get": {
+        "summary": "Deception detection list",
+        "description": "Deception detection list",
+        "tags": [
+          "enterprise"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/deception-detection/{session_id}": {
+      "get": {
+        "summary": "Session deception detection",
+        "description": "Session deception detection",
+        "tags": [
+          "enterprise"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/replay": {
+      "post": {
+        "summary": "Trigger session replay",
+        "description": "Trigger session replay",
+        "tags": [
+          "enterprise"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/replay/test-cases": {
+      "get": {
+        "summary": "Replay test cases",
+        "description": "Replay test cases",
+        "tags": [
+          "enterprise"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/cruxdr/status": {
+      "get": {
+        "summary": "CruXDR integration status",
+        "description": "CruXDR integration status",
+        "tags": [
+          "enterprise"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/enterprise/cruxdr/validate-sigma": {
+      "post": {
+        "summary": "Validate Sigma rules",
+        "description": "Validate Sigma rules",
+        "tags": [
+          "enterprise"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "503": {
+            "description": "Service unavailable (DB/ML not connected)"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "API key for authenticated endpoints. Set via API_KEY env var."
+      }
+    }
+  }
+}

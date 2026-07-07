@@ -31,7 +31,6 @@ class AttackEventResponse(BaseModel):
     mitre_technique_name: Optional[str] = None
     mitre_tactic: Optional[str] = None
     campaign_id: Optional[str] = None
-    is_canary_trigger: Optional[bool] = None
     data: Optional[Dict[str, Any]] = None
 
 
@@ -50,7 +49,6 @@ class DashboardSummary(BaseModel):
     attacks_last_hour: int = 0
     high_severity_count: int = 0
     unique_countries: int = 0
-    canary_triggers: int = 0
 
 
 class TimelinePoint(BaseModel):
@@ -106,6 +104,8 @@ class CampaignResponse(BaseModel):
     severity: str = "info"
     timeline: List[Dict[str, Any]] = []
     is_active: bool = True
+    attack_types: List[str] = []
+    tools_detected: List[str] = []
 
 
 class TopAttackerResponse(BaseModel):
@@ -143,6 +143,27 @@ class HoneypotStatus(BaseModel):
 
 class STIXFeedResponse(BaseModel):
     bundle: Dict[str, Any]
+
+
+class SHAPFeatureImpact(BaseModel):
+    feature: str
+    value: float
+    impact: float
+
+
+class SHAPGlobalImportance(BaseModel):
+    feature: str
+    mean_abs_shap: float
+
+
+class SHAPExplanationResponse(BaseModel):
+    event_id: str
+    attack_type: str
+    confidence: float
+    anomaly_score: float
+    is_anomaly: bool
+    model_used: str
+    shap_values: List[SHAPFeatureImpact]
 
 
 class HealthResponse(BaseModel):

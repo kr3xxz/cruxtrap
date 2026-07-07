@@ -52,17 +52,17 @@ class ToolDetector:
             "indicators": [
                 ("user_agent", "sqlmap"),
                 ("query_params", r"(%27|%22|%3C|%3E|--|union|select.*from)"),
-                ("request_pattern", r"(sleep\(\d+\)|benchmark\(|pg_sleep|waitfor\s+delay)"),
+                ("http_query", r"(sleep\(\d+\)|benchmark\(|pg_sleep|waitfor\s+delay)"),
             ],
-            "http_signature": "sequential SQLi probes with increasing complexity",
+            "attack_type": "sql_injection",
         },
         "nmap": {
             "indicators": [
                 ("user_agent", r"Nmap|nmap"),
-                ("connection_pattern", "multiple ports same IP rapid succession"),
-                ("tcp_flags", "SYN-only without completing handshake"),
+                ("connection_order", "multiple_ports_rapid"),
+                ("src_port", r"0"),
             ],
-            "http_signature": "probes multiple ports with parallel connections",
+            "attack_type": "port_scan",
         },
         "metasploit": {
             "indicators": [
@@ -70,83 +70,79 @@ class ToolDetector:
                 ("path", r"(admin|setup|config|\.\.\/)"),
                 ("payload", r"(cmd=|exec=|passthru|shell_exec|system\()"),
             ],
-            "http_signature": "targets known CMS vulnerabilities with payload delivery",
+            "attack_type": "ransomware_probe",
         },
         "gobuster": {
             "indicators": [
                 ("user_agent", r"Go-http-client|gobuster"),
-                ("request_pattern", r"sequential non-existent paths"),
-                ("response_pattern", r"419|429|403 without cookies"),
+                ("path_404_ratio", "high"),
             ],
-            "http_signature": "brute-force directory enumeration",
+            "attack_type": "directory_traversal",
         },
         "hydra": {
             "indicators": [
-                ("login_pattern", r"rapid sequential logins same username"),
-                ("timing", r"\d+ attempts \/ \d+ seconds"),
+                ("login_count", r"10"),
+                ("login_failure_ratio", "high"),
             ],
-            "http_signature": "credential stuffing with high velocity",
+            "attack_type": "brute_force",
         },
         "nikto": {
             "indicators": [
                 ("user_agent", r"Nikto|nikto"),
-                ("header", r"http://cirt.net/nikto2"),
+                ("http_header", r"http://cirt.net/nikto2"),
                 ("path", r"(/cgi-bin/|/test/|/admin/)"),
             ],
-            "http_signature": "comprehensive web server vulnerability scan",
+            "attack_type": "vulnerability_scan",
         },
         "wpscan": {
             "indicators": [
                 ("user_agent", r"WPScan|wpscan"),
                 ("path", r"(/wp-json/|/wp-admin/|/wp-content/|/xmlrpc\.php)"),
-                ("request_pattern", "WordPress-specific enumeration"),
             ],
-            "http_signature": "WordPress vulnerability scanner",
+            "attack_type": "vulnerability_scan",
         },
         "masscan": {
             "indicators": [
-                ("src_port", r"0"),
-                ("connection_pattern", "single SYN to random ports"),
+                ("src_port", r"^0$"),
+                ("event_type", r"connection|probe"),
             ],
-            "http_signature": "wide-range port scanner",
+            "attack_type": "port_scan",
         },
         "acunetix": {
             "indicators": [
                 ("user_agent", r"acunetix|Acunetix|AcuMonitor"),
-                ("header", r"Acunetix|acunetix"),
+                ("http_header", r"Acunetix|acunetix"),
             ],
-            "http_signature": "commercial web vulnerability scanner",
+            "attack_type": "vulnerability_scan",
         },
         "burpsuite": {
             "indicators": [
                 ("user_agent", r"Burp|BurpSuite|burpsuite"),
-                ("header", r"Accept:.*\*/*\*/*"),
-                ("connection_pattern", "repeated requests with manual delays"),
+                ("http_header", r"Accept:.*\*/*\*/*"),
             ],
-            "http_signature": "intercepting proxy for manual testing",
+            "attack_type": "vulnerability_scan",
         },
         "hydra_ssh": {
             "indicators": [
-                ("login_pattern", "rapid sequential logins with different passwords"),
-                ("timing", "inter-arrival < 500ms"),
+                ("login_count", r"10"),
+                ("credential_count", r"5"),
             ],
-            "http_signature": "SSH credential brute-force",
+            "attack_type": "brute_force",
         },
         "ransomware_probe": {
             "indicators": [
                 ("command", r"(vssadmin|wmic|bcdedit|wevtutil|shutdown /r|schtasks)"),
-                ("file_pattern", r"(\.xlsx|\.docx|\.pdf|\.sql|\.bak|\.vhd)"),
-                ("network", r"(net share|net use|net view|dir /s)"),
+                ("command", r"(net share|net use|net view|dir /s)"),
             ],
-            "http_signature": "ransomware pre-execution enumeration",
+            "attack_type": "ransomware_probe",
         },
         "cobalt_strike": {
             "indicators": [
-                ("beacon", r"(Mozilla/5\.0 \(Windows NT|Accept: \*/\*|Cache-Control: no-cache)"),
-                ("jitter", r"regular intervals with 30-60s jitter"),
-                ("uri", r"(/jquery|/update|/help|/__utm)"),
+                ("user_agent", r"Mozilla/5\.0 \(Windows NT"),
+                ("http_header", r"Accept: \*/\*"),
+                ("http_header", r"Cache-Control: no-cache"),
             ],
-            "http_signature": "C2 beacon with specific HTTP headers",
+            "attack_type": "botnet_beacon",
         },
     }
 
@@ -162,7 +158,6 @@ class ToolDetector:
             for indicator_type, pattern in sig["indicators"]:
                 for action in actions:
                     action_data = action.get("data", {})
-                    action_raw = action.get("raw", "")
                     if indicator_type == "user_agent":
                         ua = action_data.get("user_agent", "")
                         if self._match(pattern, ua):
@@ -175,8 +170,6 @@ class ToolDetector:
                         cmd = action_data.get("command", "") or action_data.get("cmd", "")
                         if self._match(pattern, cmd):
                             score += 2
-                    elif indicator_type == "login_pattern":
-                        pass
                     elif indicator_type == "payload":
                         body = action_data.get("body", "") or action_data.get("payload", "")
                         if self._match(pattern, body):
@@ -185,12 +178,65 @@ class ToolDetector:
                         query = json.dumps(action_data.get("query_params", {}))
                         if self._match(pattern, query):
                             score += 1
-            if score >= max_score * 0.4:
+                    elif indicator_type == "http_query":
+                        query = action_data.get("query", "") or action_data.get("query_string", "")
+                        if self._match(pattern, query):
+                            score += 2
+                    elif indicator_type == "http_header":
+                        raw = action.get("raw", "")
+                        if self._match(pattern, raw):
+                            score += 2
+                    elif indicator_type == "src_port":
+                        port = action_data.get("src_port", "")
+                        if self._match(str(pattern), str(port)):
+                            score += 2
+                    elif indicator_type == "event_type":
+                        at = action.get("type", "")
+                        if self._match(pattern, at):
+                            score += 2
+                    elif indicator_type == "connection_order":
+                        if action.get("type") == "connection" and len(actions) >= 3:
+                            sources = set(a.get("data", {}).get("src_port", 0) for a in actions if a.get("type") == "connection")
+                            if len(sources) >= 3:
+                                score += 2
+                    elif indicator_type == "path_404_ratio":
+                        if len(actions) >= 10:
+                            not_found = sum(1 for a in actions if a.get("type") == "http_response" and action_data.get("status") in (404, 403))
+                            if not_found / len(actions) > 0.5:
+                                score += 2
+                    elif indicator_type == "login_count":
+                        threshold = int(pattern)
+                        login_actions = [a for a in actions if a.get("type") in ("auth", "login")]
+                        if len(login_actions) >= threshold:
+                            score += 2
+                    elif indicator_type == "login_failure_ratio":
+                        auth_actions = [a for a in actions if a.get("type") in ("auth", "login")]
+                        if auth_actions:
+                            failures = sum(1 for a in auth_actions if not action_data.get("success", False))
+                            if failures / len(auth_actions) > 0.8:
+                                score += 2
+                    elif indicator_type == "credential_count":
+                        threshold = int(pattern)
+                        creds = session.get("credentials_captured", [])
+                        if len(creds) >= threshold:
+                            score += 2
+            if max_score > 0 and score >= max_score * 0.4:
                 detected.append(tool_name)
         return detected
 
+    def detect_attack_type(self, session: dict) -> tuple[Optional[str], Optional[str]]:
+        """Returns (attack_type, tool_name) for the session."""
+        tools = self.detect(session)
+        if not tools:
+            return None, None
+        best_tool = tools[0]
+        sig = self.SIGNATURES.get(best_tool, {})
+        return sig.get("attack_type"), best_tool
+
     def _match(self, pattern: str, text: str) -> bool:
         import re
+        if not isinstance(text, str):
+            text = str(text) if text is not None else ""
         if pattern not in self._regex_cache:
             self._regex_cache[pattern] = re.compile(pattern, re.I)
         return bool(self._regex_cache[pattern].search(text))
@@ -283,8 +329,16 @@ class SessionRecorder:
 
             action_type = event.get("action_type", "")
 
-            if action_type in ("command",):
-                cmd = event.get("data", {}).get("command", event.get("raw", ""))
+            if action_type == "disconnection":
+                session["end_time"] = datetime.utcnow()
+                await self._save_session(session_id)
+                return
+
+            if action_type in ("command", "command_failed"):
+                cmd = event.get("data", {}).get("command",
+                    event.get("data", {}).get("input",
+                    event.get("data", {}).get("message",
+                    event.get("raw", ""))))
                 if cmd not in session["commands_list"]:
                     session["commands_list"].append(cmd)
                 session["command_count"] += 1
@@ -298,11 +352,16 @@ class SessionRecorder:
                 if fname and fname not in session.get("files_accessed", []):
                     session.setdefault("files_accessed", []).append(fname)
 
-            if action_type in ("login_attempt", "login_success"):
+            if action_type in ("login_attempt", "login_success", "login_failure"):
+                data_field = event.get("data", {})
+                if not isinstance(data_field, dict):
+                    data_field = {}
+                username = data_field.get("username", "") or event.get("username", "")
+                password = data_field.get("password", "") or event.get("password", "")
                 cred = {
-                    "username": event.get("data", {}).get("username", ""),
-                    "password": event.get("data", {}).get("password", ""),
-                    "timestamp": event.get("action_ts", ""),
+                    "username": username,
+                    "password": password,
+                    "timestamp": event.get("action_ts", "") or event.get("timestamp", ""),
                     "success": action_type == "login_success",
                 }
                 session.setdefault("credentials_captured", []).append(cred)
@@ -380,6 +439,10 @@ class SessionRecorder:
                 if isinstance(tool, str):
                     SESSION_TOOL_DETECTIONS.labels(tool=tool).inc()
 
+            attack_type, tool_name = self._tool_detector.detect_attack_type(session)
+            session["attack_type"] = attack_type
+            session["tool_name"] = tool_name
+
             malicious_keywords = [
                 "exploit", "payload", "shell", "exec", "eval", "base64",
                 "drop_table", "union_select", "etc_passwd",
@@ -401,6 +464,9 @@ class SessionRecorder:
             if not self._pg:
                 return
             async with self._pg.acquire() as conn:
+                attack_type = session.get("attack_type")
+                tool_name = session.get("tool_name")
+                attack_types = [attack_type] if attack_type else []
                 await conn.execute(
                     """INSERT INTO session_replays
                        (id, session_id, honeypot, src_ip, src_port,
@@ -412,9 +478,11 @@ class SessionRecorder:
                         files_accessed, queries_executed,
                         tools_detected, tags, severity,
                         is_malicious, has_payloads, has_c2_beacon, reprocessed,
-                        created_at, updated_at)
+                        created_at, updated_at,
+                        attack_type, attack_types, tool_name)
                        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,
-                               $14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,FALSE,NOW(),NOW())
+                               $14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,FALSE,NOW(),NOW(),
+                               $26,$27::jsonb,$28)
                        ON CONFLICT (session_id) DO UPDATE SET
                            end_time = EXCLUDED.end_time,
                            duration = EXCLUDED.duration,
@@ -435,6 +503,9 @@ class SessionRecorder:
                            is_malicious = EXCLUDED.is_malicious,
                            has_payloads = EXCLUDED.has_payloads,
                            has_c2_beacon = EXCLUDED.has_c2_beacon,
+                           attack_type = COALESCE(EXCLUDED.attack_type, session_replays.attack_type),
+                           attack_types = EXCLUDED.attack_types,
+                           tool_name = COALESCE(EXCLUDED.tool_name, session_replays.tool_name),
                            updated_at = NOW()""",
                     str(uuid.uuid4()), session["session_id"],
                     session["honeypot"], session["src_ip"], session["src_port"],
@@ -456,6 +527,9 @@ class SessionRecorder:
                     session["is_malicious"],
                     session["has_payloads"],
                     session["has_c2_beacon"],
+                    attack_type,
+                    json.dumps(attack_types),
+                    tool_name,
                 )
 
                 # Also update attacker_profiles
@@ -497,8 +571,15 @@ class SessionRecorder:
 
             self._action_buffers[session_id] = []
 
+            src_ip = session.get("src_ip", "")
+            if src_ip and self._redis:
+                try:
+                    await self._redis.delete(f"dossier:{src_ip}")
+                except Exception:
+                    pass
+
         except Exception as e:
-            logger.error(f"Failed to save session {session_id}: {e}")
+            logger.exception("Failed to save session %s: %s", session_id, str(e))
 
     def _calc_severity(self, session: dict) -> str:
         score = 0

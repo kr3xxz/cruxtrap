@@ -1,0 +1,322 @@
+{
+  "title": "System Overview",
+  "uid": "cruxtrap-system-overview",
+  "version": 1,
+  "schemaVersion": 39,
+  "tags": ["cruxtrap", "system"],
+  "timezone": "browser",
+  "editable": true,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": ["5s", "10s", "30s", "1m", "5m", "15m", "30m", "1h", "2h", "1d"]
+  },
+  "panels": [
+    {
+      "title": "Running Containers",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 0, "w": 3, "h": 4 },
+      "description": "Number of running containers (services with up == 1)",
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "values": false },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "value": null, "color": "#ef4444" },
+              { "value": 14, "color": "#eab308" },
+              { "value": 18, "color": "#22c55e" }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "expr": "count(up == 1)",
+          "legendFormat": "Running"
+        }
+      ]
+    },
+    {
+      "title": "CPU Usage",
+      "type": "gauge",
+      "gridPos": { "x": 3, "y": 0, "w": 3, "h": 4 },
+      "description": "CPU usage rate across all Python processes",
+      "options": {
+        "reduceOptions": { "calcs": ["mean"] },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "value": null, "color": "#22c55e" },
+              { "value": 0.5, "color": "#eab308" },
+              { "value": 0.8, "color": "#ef4444" }
+            ]
+          },
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {}
+        }
+      },
+      "targets": [
+        {
+          "expr": "avg(rate(process_cpu_seconds_total[5m]))",
+          "legendFormat": "CPU"
+        }
+      ]
+    },
+    {
+      "title": "Memory Usage",
+      "type": "gauge",
+      "gridPos": { "x": 6, "y": 0, "w": 3, "h": 4 },
+      "description": "Average process memory usage across services",
+      "options": {
+        "reduceOptions": { "calcs": ["mean"] },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "value": null, "color": "#22c55e" },
+              { "value": 2.56e8, "color": "#eab308" },
+              { "value": 5.0e8, "color": "#ef4444" }
+            ]
+          },
+          "unit": "bytes",
+          "min": 0,
+          "max": 5.0e8,
+          "custom": {}
+        }
+      },
+      "targets": [
+        {
+          "expr": "avg(process_resident_memory_bytes)",
+          "legendFormat": "Memory"
+        }
+      ]
+    },
+    {
+      "title": "Open File Descriptors",
+      "type": "gauge",
+      "gridPos": { "x": 9, "y": 0, "w": 3, "h": 4 },
+      "description": "Current open file descriptors across services",
+      "options": {
+        "reduceOptions": { "calcs": ["max"] },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "value": null, "color": "#22c55e" },
+              { "value": 200, "color": "#eab308" },
+              { "value": 500, "color": "#ef4444" }
+            ]
+          },
+          "unit": "short",
+          "min": 0,
+          "max": 500,
+          "custom": {}
+        }
+      },
+      "targets": [
+        {
+          "expr": "max(process_open_fds)",
+          "legendFormat": "FDs"
+        }
+      ]
+    },
+    {
+      "title": "Request Rate (QPS)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 4, "w": 6, "h": 8 },
+      "description": "API request rate per second by endpoint",
+      "options": {
+        "legend": { "show": true, "calcs": ["mean", "max"] },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "showPoints": "auto",
+            "fillOpacity": 20,
+            "spanNulls": true
+          },
+          "unit": "reqps"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (endpoint) (rate(api_requests_total[5m]))",
+          "legendFormat": "{{ endpoint }}"
+        }
+      ]
+    },
+    {
+      "title": "Error Rate",
+      "type": "timeseries",
+      "gridPos": { "x": 6, "y": 4, "w": 6, "h": 8 },
+      "description": "API error rate over time",
+      "options": {
+        "legend": { "show": true, "calcs": ["mean", "max"] },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "showPoints": "auto",
+            "fillOpacity": 20,
+            "spanNulls": true
+          },
+          "unit": "percentunit"
+        }
+      },
+      "targets": [
+        {
+          "expr": "rate(api_request_errors_total[5m]) / rate(api_requests_total[5m])",
+          "legendFormat": "Error Rate"
+        }
+      ]
+    },
+    {
+      "title": "P99 Latency",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 12, "w": 6, "h": 8 },
+      "description": "API 99th percentile request latency",
+      "options": {
+        "legend": { "show": true, "calcs": ["mean", "max"] },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "showPoints": "auto",
+            "fillOpacity": 10,
+            "spanNulls": true
+          },
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(api_request_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p99"
+        }
+      ]
+    },
+    {
+      "title": "Top Endpoints by Request Count",
+      "type": "table",
+      "gridPos": { "x": 6, "y": 12, "w": 4, "h": 8 },
+      "description": "Endpoints ranked by total request volume",
+      "options": {
+        "sortBy": [
+          { "displayName": "Requests", "desc": true }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "custom": {
+            "align": "left",
+            "displayMode": "auto"
+          },
+          "unit": "short"
+        }
+      },
+      "transformations": [
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "endpoint": { "aggregations": [], "operation": "groupby" },
+              "Value": { "aggregations": ["sum"], "operation": "aggregate" }
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              { "field": "Sum of Value", "desc": true }
+            ]
+          }
+        }
+      ],
+      "targets": [
+        {
+          "expr": "sort_desc(sum by (endpoint) (api_requests_total))",
+          "legendFormat": "{{ endpoint }}",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "title": "WebSocket Connections",
+      "type": "stat",
+      "gridPos": { "x": 10, "y": 12, "w": 2, "h": 4 },
+      "description": "Current WebSocket connection count",
+      "options": {
+        "colorMode": "background",
+        "graphMode": "sparkline",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "values": false },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "value": null, "color": "#3b82f6" }
+            ]
+          },
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "expr": "api_ws_connections_total",
+          "legendFormat": "WS Connections"
+        }
+      ]
+    }
+  ]
+}

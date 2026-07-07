@@ -9,6 +9,29 @@ from datetime import datetime
 import redis.asyncio as aioredis
 import aiohttp
 
+from pipeline.attack_fingerprinter import fingerprint_event
+
+
+def _attack_type_to_severity(attack_type: str) -> str:
+    mapping = {
+        "sql_injection": "high",
+        "ransomware_probe": "critical",
+        "data_exfiltration": "high",
+        "code_execution": "critical",
+        "payload_delivery": "high",
+        "privilege_escalation": "high",
+        "brute_force": "medium",
+        "credential_stuffing": "high",
+        "directory_traversal": "medium",
+        "vulnerability_scan": "low",
+        "port_scan": "low",
+        "information_disclosure": "medium",
+        "normal_traffic": "info",
+        "iot_scan": "low",
+        "iot_malware": "high",
+    }
+    return mapping.get(attack_type, "info")
+
 logger = logging.getLogger("pipeline.enricher")
 
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
@@ -43,6 +66,15 @@ class GeoIPResolver:
 
         logger.info("GeoIP: initialized (no local database)")
 
+    @staticmethod
+    def _is_private_ip(ip: str) -> bool:
+        """Check if IP is private (RFC 1918, loopback, etc)."""
+        import ipaddress
+        try:
+            return ipaddress.ip_address(ip).is_private
+        except ValueError:
+            return True
+
     async def lookup(self, ip: str) -> Dict[str, Any]:
         result = {
             "country": None,
@@ -52,6 +84,9 @@ class GeoIPResolver:
             "asn": None,
             "as_org": None,
         }
+
+        if self._is_private_ip(ip):
+            return result
 
         if self._reader:
             try:
@@ -127,6 +162,9 @@ class TorExitNodeChecker:
         self._last_fetch = 0
 
     async def is_tor_exit(self, ip: str) -> bool:
+        # Skip private IPs immediately
+        if GeoIPResolver._is_private_ip(ip):
+            return False
         if not self._exit_nodes or (datetime.utcnow().timestamp() - self._last_fetch > 3600):
             await self._refresh_list()
         return ip in self._exit_nodes
@@ -143,8 +181,12 @@ class TorExitNodeChecker:
                         self._exit_nodes = set(text.strip().split("\n"))
                         self._last_fetch = datetime.utcnow().timestamp()
                         logger.info(f"Loaded {len(self._exit_nodes)} Tor exit nodes")
+                    else:
+                        self._last_fetch = datetime.utcnow().timestamp()
+                        logger.debug(f"Tor exit list returned {resp.status}")
         except Exception as e:
             logger.debug(f"Failed to fetch Tor exit list: {e}")
+            self._last_fetch = datetime.utcnow().timestamp()
 
 
 class EventEnricher:
@@ -153,7 +195,6 @@ class EventEnricher:
         self.abuse = AbuseIPDBChecker(ABUSEIPDB_API_KEY)
         self.tor = TorExitNodeChecker()
         self._redis: Optional[aioredis.Redis] = None
-        self._threat_intel = None
 
     async def connect_redis(self):
         self._redis = aioredis.Redis(
@@ -232,12 +273,33 @@ class EventEnricher:
             abuse = await self.abuse.check(ip)
             event.update({k: v for k, v in abuse.items() if v is not None})
 
-            # External threat intel (GreyNoise, VirusTotal, Shodan)
-            if self._threat_intel is None:
-                from pipeline.threat_intel_enricher import ThreatIntelPipeline
-                self._threat_intel = ThreatIntelPipeline()
-            threat = await self._threat_intel.enrich(event, ip)
-            event.update(threat)
+            # Map Cowrie fields if present
+            if not event.get("honeypot") and event.get("protocol"):
+                event["honeypot"] = event["protocol"]
+            if not event.get("event_type") and event.get("eventid"):
+                event["event_type"] = event["eventid"]
+
+            # Attack fingerprinting — detect specific tools/attacks
+            fingerprint = fingerprint_event(event)
+            if fingerprint.get("attack_type") and not event.get("attack_type"):
+                event["attack_type"] = fingerprint["attack_type"]
+            if fingerprint.get("tool_name"):
+                event["tool_name"] = fingerprint["tool_name"]
+            if fingerprint.get("confidence", 0) > 0:
+                event["confidence"] = max(
+                    float(event.get("confidence", 0) or 0),
+                    fingerprint["confidence"],
+                )
+            if fingerprint.get("mitre_technique_id"):
+                event["mitre_technique_id"] = fingerprint["mitre_technique_id"]
+                event["mitre_technique_name"] = fingerprint["mitre_technique_name"]
+                event["mitre_tactic"] = fingerprint["mitre_tactic"]
+
+            # Set severity based on attack type if not already set
+            if not event.get("severity"):
+                event["severity"] = _attack_type_to_severity(
+                    event.get("attack_type", "")
+                )
 
             # Publish enriched event to output stream
             await self._redis.xadd(
@@ -248,7 +310,7 @@ class EventEnricher:
 
             # Also publish to alert stream for high-severity events
             severity = event.get("severity", "info")
-            if severity in ("high", "critical") or event.get("is_canary_trigger"):
+            if severity in ("high", "critical"):
                 await self._redis.xadd(
                     "honeypot:alerts",
                     {
@@ -264,7 +326,10 @@ class EventEnricher:
         except Exception as e:
             logger.error(f"Enrichment failed for {msg_id}: {e}")
 
-        await self._redis.xack("honeypot:events", "honeypot:consumers", msg_id)
+        try:
+            await self._redis.xack("honeypot:events", "honeypot:consumers", msg_id)
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

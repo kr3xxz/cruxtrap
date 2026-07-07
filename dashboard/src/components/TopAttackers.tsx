@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { api } from '../api/client';
-import { useToast } from './Toast';
 import type { TopAttacker } from '../types';
 
 interface Props {
@@ -10,21 +8,7 @@ interface Props {
 }
 
 function AttackerRow({ attacker, index }: { attacker: TopAttacker; index: number }) {
-  const { addToast } = useToast();
-  const [blocking, setBlocking] = useState(false);
   const [expanded, setExpanded] = useState(false);
-
-  const handleBlock = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setBlocking(true);
-    try {
-      await api.blockIP(attacker.ip, `Blocked from dashboard`, 1.0, 'manual', attacker.attack_types?.[0]);
-      addToast({ type: 'success', title: 'IP Blocked', message: `${attacker.ip} has been blocked.` });
-    } catch (err) {
-      addToast({ type: 'error', title: 'Block Failed', message: String(err) });
-    }
-    setBlocking(false);
-  };
 
   return (
     <motion.tr
@@ -57,17 +41,6 @@ function AttackerRow({ attacker, index }: { attacker: TopAttacker; index: number
             <span className="text-[9px] text-gray-600">+{attacker.attack_types.length - 3}</span>
           )}
         </div>
-      </td>
-      <td className="py-2.5 text-right">
-        <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={handleBlock}
-          disabled={blocking}
-          className="px-2 py-1 rounded-lg text-[10px] font-medium bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/20 transition-all disabled:opacity-50"
-        >
-          {blocking ? '...' : 'Block'}
-        </motion.button>
       </td>
     </motion.tr>
   );
@@ -112,7 +85,6 @@ export default function TopAttackers({ attackers, fullList }: Props) {
                 <th className="text-right py-2.5 uppercase tracking-wider text-[9px] font-semibold">Events</th>
                 <th className="text-left py-2.5 uppercase tracking-wider text-[9px] font-semibold hidden md:table-cell">Country</th>
                 <th className="text-left py-2.5 uppercase tracking-wider text-[9px] font-semibold hidden lg:table-cell">Types</th>
-                <th className="text-right py-2.5 uppercase tracking-wider text-[9px] font-semibold">Action</th>
               </tr>
             </thead>
             <tbody>

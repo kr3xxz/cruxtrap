@@ -38,10 +38,6 @@ class AlertDispatcher:
         key = self._dedup_key(alert)
         now = datetime.utcnow()
 
-        # Canary triggers always dispatch
-        if alert.get("is_canary_trigger"):
-            return True
-
         if key in self._dedup_cache:
             if now - self._dedup_cache[key] < DEDUP_COOLDOWN:
                 logger.debug(f"Dedup suppressed alert: {key}")
@@ -75,11 +71,6 @@ class AlertDispatcher:
         raw = alert.get("raw", "No details")
         timestamp = alert.get("timestamp", datetime.utcnow().isoformat())
 
-        canary_info = ""
-        if alert.get("is_canary_trigger"):
-            canary_data = alert.get("data", {})
-            canary_info = f"\nToken: {canary_data.get('canary_token', 'N/A')}\nLocation: {canary_data.get('location', 'N/A')}"
-
         message = (
             f"{emoji} *Honeypot Alert* | Severity: *{severity.upper()}*"
             f"\n• Type: {event_type}"
@@ -87,7 +78,6 @@ class AlertDispatcher:
             f"\n• Source IP: {ip}"
             f"\n• Time: {timestamp}"
             f"\n• Details: {raw}"
-            f"{canary_info}"
         )
 
         if self.slack_url:

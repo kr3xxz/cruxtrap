@@ -9,9 +9,12 @@ WORKDIR /app
 COPY --from=builder /usr/local /usr/local
 COPY api/ api/
 COPY ml/ ml/
+COPY intelligence/ intelligence/
 COPY pipeline/ pipeline/
+COPY logging_config.py .
 COPY scripts/ scripts/
-COPY tests/ tests/
+COPY alembic/ alembic/
+COPY alembic.ini .
 RUN mkdir -p ml/models && chown -R api:api ml/models
 ENV PYTHONPATH=/app
 USER api

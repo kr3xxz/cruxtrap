@@ -1,0 +1,21 @@
+title: Cross-Honeypot Lateral Movement
+id: cruxtrap-005
+status: active
+description: Same attacker IP or correlated campaign detected across multiple honeypots
+logsource:
+  category: correlation
+detection:
+  selection:
+    campaign_size: ">= 2"
+    honeypots_involved: ">= 2"
+  condition: selection
+level: critical
+tags:
+  - attack.t1021
+  - lateral_movement
+  - attack.t1078
+  - credential_access
+response:
+  - block_ip: true
+  - alert_slack: true
+  - alert_discord: true

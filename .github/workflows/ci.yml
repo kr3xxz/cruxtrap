@@ -1,0 +1,98 @@
+name: CRUXTRAP CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff
+      - name: Lint Python
+        run: ruff check . --ignore E4,E7,E741,W191 --exclude node_modules,dashboard,ml/models
+      - name: Lint Dockerfiles
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: honeypots/ssh/Dockerfile
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      postgres:
+        image: timescale/timescaledb:2.17.2-pg16
+        env:
+          POSTGRES_DB: cruxtrap_test
+          POSTGRES_USER: cruxtrap
+          POSTGRES_PASSWORD: test_password
+        options: >-
+          --health-cmd pg_isready -U cruxtrap
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run all tests
+        env:
+          REDIS_HOST: localhost
+          POSTGRES_HOST: localhost
+          POSTGRES_DB: cruxtrap_test
+          POSTGRES_USER: cruxtrap
+          POSTGRES_PASSWORD: test_password
+        run: |
+          python -m pytest tests/ -v --timeout=30 -x
+          python -m pytest correlation-engine/tests/ -v --timeout=30 -x
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install dependencies
+        run: |
+          cd dashboard && npm ci
+      - name: TypeScript typecheck
+        run: |
+          cd dashboard && npx tsc --noEmit
+      - name: Build
+        run: |
+          cd dashboard && npm run build
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build Docker images
+        run: |
+          docker compose config
+          docker compose build --parallel

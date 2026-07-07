@@ -247,6 +247,9 @@ export default function SessionReplayViewer({ initialIpFilter }: Props) {
                       </span>
                     </div>
                     <span className="text-[10px] text-gray-600">{s.honeypot}</span>
+                    {s.attack_type && (
+                      <span className="text-[9px] text-red-300 border border-red-500/30 px-1 py-0.5 rounded">{s.attack_type}</span>
+                    )}
                   </div>
                   <div className="flex items-center gap-3 text-[10px] text-gray-500">
                     <span>{s.action_count} actions</span>

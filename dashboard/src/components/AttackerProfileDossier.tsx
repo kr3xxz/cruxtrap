@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { api } from '../api/client';
-import { useToast } from './Toast';
 import type { AttackerProfile } from '../types';
 
 interface Props {
@@ -17,8 +16,7 @@ export default function AttackerProfileDossier({ onNavigate }: Props) {
   const [filterLevel, setFilterLevel] = useState<string>('');
   const [filterTor, setFilterTor] = useState<string>('');
   const [searchIp, setSearchIp] = useState('');
-  const [blocking, setBlocking] = useState(false);
-  const { addToast } = useToast();
+
 
   const fetchAttackers = useCallback(async () => {
     setLoading(true);
@@ -47,17 +45,6 @@ export default function AttackerProfileDossier({ onNavigate }: Props) {
     } catch (err) {
       console.error('Failed to fetch attacker detail:', err);
     }
-  };
-
-  const handleBlock = async (ip: string) => {
-    setBlocking(true);
-    try {
-      await api.blockIP(ip, 'Blocked from attacker dossier', 1.0, 'manual');
-      addToast({ type: 'success', title: 'IP Blocked', message: `${ip} has been blocked.` });
-    } catch (err) {
-      addToast({ type: 'error', title: 'Block Failed', message: String(err) });
-    }
-    setBlocking(false);
   };
 
   const getLevelColor = (level: string | undefined) => {
@@ -136,7 +123,6 @@ export default function AttackerProfileDossier({ onNavigate }: Props) {
                   <th className="text-right py-2.5 uppercase tracking-wider text-[9px] font-semibold hidden md:table-cell">Score</th>
                   <th className="text-left py-2.5 uppercase tracking-wider text-[9px] font-semibold hidden md:table-cell">Level</th>
                   <th className="text-left py-2.5 uppercase tracking-wider text-[9px] font-semibold hidden lg:table-cell">Tools</th>
-                  <th className="text-right py-2.5 uppercase tracking-wider text-[9px] font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -174,15 +160,6 @@ export default function AttackerProfileDossier({ onNavigate }: Props) {
                           <span key={t} className="glass-inset px-1.5 py-0.5 rounded text-[9px] text-cyan-400">{t}</span>
                         ))}
                       </div>
-                    </td>
-                    <td className="py-2.5 text-right">
-                      <button
-                        onClick={(e) => { e.stopPropagation(); handleBlock(a.ip); }}
-                        disabled={blocking}
-                        className="px-2 py-1 rounded-lg text-[10px] font-medium bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/20 transition-all disabled:opacity-50"
-                      >
-                        {blocking ? '...' : 'Block'}
-                      </button>
                     </td>
                   </motion.tr>
                 ))}

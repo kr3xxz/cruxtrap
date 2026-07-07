@@ -25,7 +25,6 @@ export interface AttackEvent {
   mitre_technique_name?: string;
   mitre_tactic?: string;
   campaign_id?: string;
-  is_canary_trigger?: boolean;
   data?: Record<string, unknown>;
 }
 
@@ -37,7 +36,6 @@ export interface DashboardSummary {
   attacks_last_hour: number;
   high_severity_count: number;
   unique_countries: number;
-  canary_triggers: number;
 }
 
 export interface TimelinePoint {
@@ -46,21 +44,25 @@ export interface TimelinePoint {
   attack_type: string;
 }
 
-export interface GeoPoint {
-  ip: string;
-  latitude: number;
-  longitude: number;
-  country: string;
-  city?: string;
-  attack_type: string;
-  severity: string;
-  count: number;
-}
-
 export interface HeatmapPoint {
   latitude: number;
   longitude: number;
   intensity: number;
+  attack_types?: string[];
+  severities?: string[];
+  country?: string;
+  city?: string;
+}
+
+export interface GeoDetailPoint {
+  latitude: number;
+  longitude: number;
+  intensity: number;
+  attack_type: string;
+  severity: string;
+  country?: string;
+  city?: string;
+  count: number;
 }
 
 export interface Campaign {
@@ -73,8 +75,10 @@ export interface Campaign {
   techniques_used: string[];
   severity_score: number;
   severity: string;
-  timeline: Array<{ timestamp: string; event_id: string; honeypot: string; event_type: string }>;
+  timeline: Array<{ timestamp: string; event_id: string; honeypot: string; event_type: string; attack_type?: string }>;
   is_active: boolean;
+  attack_types?: string[];
+  tools_detected?: string[];
 }
 
 export interface TopAttacker {
@@ -92,18 +96,6 @@ export interface HoneypotStatus {
   status: string;
   attack_count: number;
   top_ip?: string;
-}
-
-export interface CanaryEvent {
-  id: string;
-  token: string;
-  token_type: string;
-  honeypot: string;
-  location: string;
-  description?: string;
-  is_triggered: boolean;
-  triggered_at?: string;
-  triggered_by_ip?: string;
 }
 
 export interface MLPrediction {
@@ -130,22 +122,9 @@ export interface MITREEntry {
 }
 
 export interface WSMessage {
-  type: 'attack' | 'campaign_update' | 'canary_triggered' | 'pong' | 'block' | 'reputation';
+  type: 'attack' | 'campaign_update' | 'pong';
   data: Record<string, unknown>;
   timestamp: string;
-}
-
-export interface BlockedIP {
-  id: string;
-  ip: string;
-  reason: string;
-  source: string;
-  confidence: number;
-  attack_type?: string;
-  blocked_at: string;
-  expires_at?: string;
-  is_active: boolean;
-  event_count: number;
 }
 
 export interface ReputationEntry {
@@ -162,42 +141,6 @@ export interface ReputationEntry {
   severity_multiplier: number;
   last_event_at: string;
   score_history: Array<{ score: number; timestamp: string; event_type: string; delta: number }>;
-}
-
-export interface ForecastPoint {
-  forecast_hour: string;
-  predicted_count: number;
-  lower_bound: number;
-  upper_bound: number;
-}
-
-export interface ForecastData {
-  forecasts: ForecastPoint[];
-  current_hour_count: number;
-  trend: string;
-}
-
-export interface FederationPeer {
-  id: string;
-  name: string;
-  url: string;
-  is_active: boolean;
-  last_seen?: string;
-  total_sightings_sent: number;
-  total_sightings_received: number;
-  created_at: string;
-}
-
-export interface Sighting {
-  id: string;
-  ip: string;
-  attack_type: string;
-  honeypot: string;
-  severity: string;
-  source_peer: string;
-  confidence: number;
-  first_seen: string;
-  last_seen: string;
 }
 
 export interface SessionSummary {
@@ -218,12 +161,13 @@ export interface SessionSummary {
   tags: string[];
   severity?: string;
   is_malicious: boolean;
-  has_payloads: boolean;
-  has_c2_beacon: boolean;
   country?: string;
   is_tor?: boolean;
   is_scanner?: boolean;
   abuse_confidence?: number;
+  attack_type?: string;
+  attack_types?: string[];
+  tool_name?: string;
 }
 
 export interface SessionAction {
@@ -273,16 +217,56 @@ export interface AttackerProfile {
   sessions: string[];
 }
 
-export interface PayloadSample {
+export interface RiskScore {
+  score: number;
+  classification: string;
+  signals: string[];
+  detail_breakdown: Record<string, number>;
+}
+
+export interface DossierReputation {
+  score?: number;
+  level?: string;
+  is_tor: boolean;
+  is_proxy: boolean;
+  is_scanner: boolean;
+}
+
+export interface DossierIdentity {
+  country?: string;
+  first_seen: string;
+  last_seen: string;
+  active_days: number;
+  total_sessions: number;
+  total_actions: number;
+  total_commands: number;
+}
+
+export interface CampaignMembership {
   id: string;
-  honeypot: string;
-  src_ip: string;
-  filename?: string;
-  file_hash_sha256: string;
-  file_size: number;
-  is_malicious?: boolean;
-  scan_result?: string;
-  yara_matches: string[];
-  iocs: string[];
-  created_at: string;
+  name: string;
+  severity: string;
+  session_count: number;
+  confidence: number;
+  objectives?: string[];
+  techniques_used?: string[];
+}
+
+export interface AttackerDossier {
+  ip: string;
+  risk_score: RiskScore;
+  reputation: DossierReputation;
+  identity: DossierIdentity;
+  threat_classification: string;
+  campaigns: CampaignMembership[];
+  mitre_coverage: { technique_id: string; technique_name: string; tactic: string; count: number }[];
+  unique_techniques: string[];
+  tools_used: string[];
+  top_commands: { command: string; count: number }[];
+  credentials_attempted: { username?: string; password?: string; raw?: string }[];
+  payloads_downloaded: string[];
+  iocs_discovered: string[];
+  timeline: { timestamp: string; session_id: string; honeypot: string; severity: string; action_count: number }[];
+  related_sessions: { session_id: string; honeypot: string; start_time: string; severity: string; action_count: number; has_intelligence: boolean }[];
+  related_attackers: { ip: string; correlation_type: string; confidence: number }[];
 }

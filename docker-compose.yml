@@ -1,5 +1,3 @@
-version: "3.9"
-
 x-cruxtrap-common: &cruxtrap-common
   networks:
     - cruxtrap-net
@@ -15,13 +13,15 @@ x-cruxtrap-common: &cruxtrap-common
     - no-new-privileges:true
 
 x-resources: &resources
-  cpus: "0.5"
-  mem_limit: 256m
+  cpus: "0.75"
+  mem_limit: 512m
 
 services:
   # ─── Infrastructure ──────────────────────────────────────────────
   postgres:
     image: timescale/timescaledb:2.17.2-pg16
+    <<: *resources
+    command: postgres -c max_connections=200
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-cruxtrap}
       POSTGRES_USER: ${POSTGRES_USER:-cruxtrap}
@@ -30,6 +30,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - cruxtrap-net
+    restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cruxtrap}"]
       interval: 10s
@@ -38,11 +39,13 @@ services:
 
   redis:
     image: redis:7-alpine
+    <<: *resources
     command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
     networks:
       - cruxtrap-net
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -55,12 +58,37 @@ services:
     build:
       context: ./honeypots/ssh
     ports:
-      - "2222:2222"
+      - "127.0.0.1:2222:2222"
     depends_on:
       redis:
         condition: service_healthy
     environment:
       PYTHONPATH: /cowrie/cowrie-git/src
+    volumes:
+      - ./honeypots/ssh/redis.py:/cowrie/cowrie-git/src/cowrie/output/redis.py:ro
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; s=socket.socket(); s.settimeout(2); s.connect(('127.0.0.1', 2222)); s.close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  cowrie-bridge:
+    <<: [*cruxtrap-common, *resources]
+    build:
+      context: ./honeypots/ssh/bridge
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; s=socket.socket(); s.settimeout(2); s.connect(('redis', 6379)); s.close()\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
   cruxtrap-http:
     <<: [*cruxtrap-common, *resources]
@@ -68,10 +96,16 @@ services:
       context: ./honeypots
       dockerfile: http/Dockerfile
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; s=socket.socket(); s.settimeout(2); s.connect(('127.0.0.1', 8080)); s.close()\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   cruxtrap-ftp:
     <<: [*cruxtrap-common, *resources]
@@ -82,10 +116,16 @@ services:
       - /tmp
       - /home/honeypot/files:uid=1000,gid=1000
     ports:
-      - "2121:21"
+      - "127.0.0.1:2121:21"
     depends_on:
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; s=socket.socket(); s.settimeout(2); s.connect(('127.0.0.1', 21)); s.close()\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   cruxtrap-mysql:
     <<: [*cruxtrap-common, *resources]
@@ -93,43 +133,33 @@ services:
       context: ./honeypots
       dockerfile: mysql/Dockerfile
     ports:
-      - "3307:3306"
+      - "127.0.0.1:3307:3306"
     depends_on:
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; s=socket.socket(); s.settimeout(2); s.connect(('127.0.0.1', 3306)); s.close()\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   cruxtrap-telnet:
     <<: [*cruxtrap-common, *resources]
     build:
-      context: ./honeypots
-      dockerfile: telnet/Dockerfile
+      context: .
+      dockerfile: honeypots/telnet/Dockerfile
     ports:
-      - "2323:23"
+      - "127.0.0.1:2323:23"
     depends_on:
       redis:
         condition: service_healthy
-
-  cruxtrap-rdp:
-    <<: [*cruxtrap-common, *resources]
-    build:
-      context: ./honeypots
-      dockerfile: rdp/Dockerfile
-    ports:
-      - "3389:3389"
-    depends_on:
-      redis:
-        condition: service_healthy
-
-  cruxtrap-smb:
-    <<: [*cruxtrap-common, *resources]
-    build:
-      context: ./honeypots
-      dockerfile: smb/Dockerfile
-    ports:
-      - "1445:445"
-    depends_on:
-      redis:
-        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; s=socket.socket(); s.settimeout(2); s.connect(('127.0.0.1', 23)); s.close()\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   cruxtrap-redis:
     <<: [*cruxtrap-common, *resources]
@@ -137,35 +167,20 @@ services:
       context: ./honeypots
       dockerfile: redis/Dockerfile
     ports:
-      - "6380:6379"
+      - "127.0.0.1:6380:6379"
     depends_on:
       redis:
         condition: service_healthy
-
-  # ─── WAF (sits in front of HTTP honeypot) ──────────────────────────
-  waf:
-    build:
-      context: ./waf
-    ports:
-      - "8081:8081"
-    depends_on:
-      redis:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
-      cruxtrap-http:
-        condition: service_started
-    networks:
-      - cruxtrap-net
-    restart: unless-stopped
-    environment:
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      WAF_BACKEND_URL: http://cruxtrap-http:8080
-      PG_DSN: postgresql://cruxtrap:changeme_pr0ducti0n@postgres:5432/cruxtrap
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; s=socket.socket(); s.settimeout(2); s.connect(('127.0.0.1', 6379)); s.close()\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   # ─── Pipeline ────────────────────────────────────────────────────
   pipeline:
+    <<: [*cruxtrap-common, *resources]
     build:
       context: .
       dockerfile: pipeline/Dockerfile
@@ -174,9 +189,12 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
-    networks:
-      - cruxtrap-net
-    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; [socket.socket(socket.AF_INET, socket.SOCK_STREAM).connect_ex((h, p)) for h,p in [('redis',6379),('postgres',5432)]]; exit(0)\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-cruxtrap}
       POSTGRES_USER: ${POSTGRES_USER:-cruxtrap}
@@ -185,21 +203,34 @@ services:
       POSTGRES_PORT: 5432
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      CAMPAIGN_CLUSTER_INTERVAL: 300
+      CAMPAIGN_CLUSTER_WINDOW: 72
+      MIN_CLUSTER_SIZE: 2
+    volumes:
+      - intelligence_data:/data
+      - ./geoip/GeoLite2-City.mmdb:/var/lib/GeoIP/GeoLite2-City.mmdb:ro
     cap_add:
       - NET_ADMIN
 
   # ─── API ─────────────────────────────────────────────────────────
   api:
+    <<: [*cruxtrap-common, *resources]
     build:
       context: .
       dockerfile: api/Dockerfile
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       redis:
         condition: service_healthy
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; resp=urllib.request.urlopen('http://localhost:8000/api/health/live', timeout=3); assert resp.status == 200\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-cruxtrap}
       POSTGRES_USER: ${POSTGRES_USER:-cruxtrap}
@@ -210,21 +241,32 @@ services:
       REDIS_PORT: 6379
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
-    networks:
-      - cruxtrap-net
-    restart: unless-stopped
+
+    volumes:
+      - intelligence_data:/data
+      - ./geoip/GeoLite2-City.mmdb:/var/lib/GeoIP/GeoLite2-City.mmdb:ro
 
   # ─── Dashboard ───────────────────────────────────────────────────
   dashboard:
-    build:
-      context: ./dashboard
-    ports:
-      - "5173:5173"
-    depends_on:
-      - api
+    <<: [*resources]
     networks:
       - cruxtrap-net
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    build:
+      context: ./dashboard
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5173/ > /dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
 
   # ─── Monitoring (optional, enabled with --profile monitoring) ──────
   prometheus:
@@ -233,6 +275,7 @@ services:
       - monitoring
     volumes:
       - ./grafana/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./grafana/prometheus-alerts.yml:/etc/prometheus/alert.rules.yml:ro
       - prometheus_data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -241,36 +284,50 @@ services:
       - '--web.console.templates=/etc/prometheus/consoles'
       - '--web.enable-lifecycle'
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     networks:
       - cruxtrap-net
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
 
   grafana:
     image: grafana/grafana:11.3.1
     profiles:
       - monitoring
     depends_on:
-      - prometheus
+      prometheus:
+        condition: service_healthy
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_data:/var/lib/grafana
     environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
       - GF_INSTALL_PLUGINS=grafana-piechart-panel
       - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/attack_overview.json
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     networks:
       - cruxtrap-net
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health > /dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
 
 volumes:
   postgres_data:
   redis_data:
   ml_models:
+  intelligence_data:
   prometheus_data:
   grafana_data:
 
