@@ -248,7 +248,7 @@ class CorrelationGraph:
                 INSERT INTO attacker_campaigns (campaign_id, session_ids, ips, honeypots, first_seen, last_seen, score, linked_sessions)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                 ON CONFLICT (campaign_id) DO UPDATE SET
-                    session_ids = $2, ips = $3, honey pots = $4,
+                    session_ids = $2, ips = $3, honeypots = $4,
                     last_seen = $6, score = $7, linked_sessions = $8
             """,
                 campaign_info["campaign_id"],

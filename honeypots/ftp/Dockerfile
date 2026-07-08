@@ -1,5 +1,5 @@
 FROM python:3.11-slim
-RUN pip install --no-cache-dir pyftpdlib redis hiredis && \
+RUN pip install --no-cache-dir 'pyftpdlib>=1.5,<2' 'redis>=5.0,<6' 'hiredis>=2.0,<4' && \
     useradd -m -s /bin/bash honeypot && \
     mkdir -p /home/honeypot/files && \
     echo "honeypot:honeypot" | chpasswd
