@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from api.dependencies import deps, get_pg
+from api.dependencies import get_pg
 
 router = APIRouter(prefix="/api/forecast", tags=["forecast"])
 
