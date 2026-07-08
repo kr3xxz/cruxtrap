@@ -33,5 +33,9 @@ ml/models/
 .DS_Store
 Thumbs.db
 
+# VM host scripts
+pin-vm.bat
+pin-vm.ps1
+
 # Docker
 .docker/

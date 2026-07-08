@@ -25,6 +25,7 @@ from api.auth import api_key_middleware, verify_api_key
 from api.errors import global_exception_handler, http_exception_handler, ErrorCode
 from api.routers import (
     attacks,
+    blocked_ips,
     dashboard,
     ml,
     threat_intel,
@@ -126,6 +127,7 @@ app.include_router(attackers_reputation.router)
 app.include_router(geo.router)
 app.include_router(sessions.router)
 app.include_router(attackers.router)
+app.include_router(blocked_ips.router)
 app.include_router(investigation.router)
 app.include_router(health.router)
 
