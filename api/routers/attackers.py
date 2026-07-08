@@ -15,6 +15,7 @@ router = APIRouter(prefix="/api/attackers", tags=["attackers"])
 
 
 @router.get("")
+@router.get("/")
 async def list_attackers(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),

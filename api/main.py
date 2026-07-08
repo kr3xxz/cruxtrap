@@ -36,6 +36,13 @@ from api.routers import (
     attackers,
     investigation,
     health,
+    forecast,
+    federation,
+    payloads,
+    waf,
+    canary,
+    enterprise,
+    intelligence,
 )
 from logging_config import configure_logging, get_logger
 
@@ -130,6 +137,13 @@ app.include_router(attackers.router)
 app.include_router(blocked_ips.router)
 app.include_router(investigation.router)
 app.include_router(health.router)
+app.include_router(forecast.router)
+app.include_router(federation.router)
+app.include_router(payloads.router)
+app.include_router(waf.router)
+app.include_router(canary.router)
+app.include_router(enterprise.router)
+app.include_router(intelligence.router)
 
 
 @app.websocket("/ws")

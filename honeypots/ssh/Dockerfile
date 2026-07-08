@@ -1,3 +1,3 @@
-FROM cowrie/cowrie:24.0.0
+FROM cowrie/cowrie:latest
 COPY --chown=cowrie:cowrie cowrie.cfg /cowrie/cowrie-git/cowrie.cfg
 EXPOSE 2222
