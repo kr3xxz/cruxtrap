@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Sessions{% endblock %}
+{% block content %}
+<h1>Sessions</h1>
+<table>
+    <tr><th>Session ID</th><th>Source IP</th><th>Username</th><th>Country</th><th>Commands</th><th>Login OK</th><th>Duration</th><th>Started</th></tr>
+    {% for s in sessions %}
+    <tr>
+        <td><a href="/sessions/{{ s.id }}">{{ s.id[:12] }}...</a></td>
+        <td>{{ s.src_ip }}</td>
+        <td>{{ s.username or '' }}</td>
+        <td>{{ s.country or '' }}</td>
+        <td>{{ s.commands_count }}</td>
+        <td>{{ 'Yes' if s.login_success else 'No' }}</td>
+        <td>{{ s.duration_seconds }}s</td>
+        <td>{{ s.start_time.strftime('%Y-%m-%d %H:%M') if s.start_time else '' }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endblock %}

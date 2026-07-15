@@ -1,6 +1,0 @@
-[13:25:24] tcp_probe port=21 open=False
-[13:25:24] tcp_probe port=80 open=False
-[13:25:24] tcp_probe port=3306 open=False
-[13:25:24] tcp_probe port=5432 open=False
-[13:25:24] tcp_probe port=6379 open=False
-[13:25:24] tcp_probe port=27017 open=False

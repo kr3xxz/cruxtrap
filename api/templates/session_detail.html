@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Session {{ session.id[:12] }}{% endblock %}
+{% block content %}
+<h1>Session: {{ session.id }}</h1>
+<table>
+    <tr><td>Source IP</td><td>{{ session.src_ip }}</td></tr>
+    <tr><td>Username</td><td>{{ session.username or '' }}</td></tr>
+    <tr><td>Country</td><td>{{ session.country or '' }}</td></tr>
+    <tr><td>Commands</td><td>{{ session.commands_count }}</td></tr>
+    <tr><td>Duration</td><td>{{ session.duration_seconds }}s</td></tr>
+    <tr><td>Started</td><td>{{ session.start_time.strftime('%Y-%m-%d %H:%M:%S') if session.start_time else '' }}</td></tr>
+</table>
+<h2>Actions ({{ actions|length }})</h2>
+<table>
+    <tr><th>#</th><th>Type</th><th>Command</th><th>Username</th><th>Password</th><th>RL Action</th><th>Malicious</th></tr>
+    {% for a in actions %}
+    <tr>
+        <td>{{ a.action_seq }}</td>
+        <td>{{ a.action_type }}</td>
+        <td><code>{{ a.command[:80] if a.command else '' }}</code></td>
+        <td>{{ a.username or '' }}</td>
+        <td>{{ a.password or '' }}</td>
+        <td>{{ a.rl_action or '' }}</td>
+        <td>{{ 'Yes' if a.is_malicious else 'No' }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endblock %}

@@ -1,9 +1,0 @@
-========================================
-  Acme Corp — Unauthorized Access Detected
-========================================
-
-This is a decoy FTP server. Your actions are
-being recorded for security analysis.
-
-All captured data will be used for threat
-intelligence purposes.

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Stats{% endblock %}
+{% block content %}
+<h1>CRUXTRAP Honeypot Dashboard</h1>
+<div class="cards">
+    <div class="card"><h3>Total Attackers</h3><p class="big">{{ total_attackers }}</p></div>
+    <div class="card"><h3>Total Sessions</h3><p class="big">{{ total_sessions }}</p></div>
+    <div class="card"><h3>Total Commands</h3><p class="big">{{ total_commands }}</p></div>
+</div>
+<h2>Recent Sessions</h2>
+<table>
+    <tr><th>Session ID</th><th>Source IP</th><th>Username</th><th>Country</th><th>Commands</th><th>Started</th><th>Duration</th></tr>
+    {% for s in recent_sessions %}
+    <tr>
+        <td><a href="/sessions/{{ s.id }}">{{ s.id[:12] }}...</a></td>
+        <td>{{ s.src_ip }}</td>
+        <td>{{ s.username or '' }}</td>
+        <td>{{ s.country or '' }}</td>
+        <td>{{ s.commands_count }}</td>
+        <td>{{ s.start_time.strftime('%Y-%m-%d %H:%M') if s.start_time else '' }}</td>
+        <td>{{ s.duration_seconds }}s</td>
+    </tr>
+    {% endfor %}
+</table>
+<h2>Top Attackers</h2>
+<table>
+    <tr><th>IP</th><th>Country</th><th>Connections</th><th>Commands</th><th>Last Seen</th></tr>
+    {% for a in top_attackers %}
+    <tr>
+        <td><a href="/attackers/{{ a.src_ip }}">{{ a.src_ip }}</a></td>
+        <td>{{ a.country or '' }}</td>
+        <td>{{ a.total_connections }}</td>
+        <td>{{ a.total_commands }}</td>
+        <td>{{ a.last_seen.strftime('%Y-%m-%d %H:%M') if a.last_seen else '' }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endblock %}

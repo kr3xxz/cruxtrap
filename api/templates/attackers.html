@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Attackers{% endblock %}
+{% block content %}
+<h1>Attackers</h1>
+<table>
+    <tr><th>IP</th><th>Username</th><th>Country</th><th>City</th><th>Connections</th><th>Commands</th><th>First Seen</th><th>Last Seen</th></tr>
+    {% for a in attackers %}
+    <tr>
+        <td><a href="/attackers/{{ a.src_ip }}">{{ a.src_ip }}</a></td>
+        <td>{{ a.username or '' }}</td>
+        <td>{{ a.country or '' }}</td>
+        <td>{{ a.city or '' }}</td>
+        <td>{{ a.total_connections }}</td>
+        <td>{{ a.total_commands }}</td>
+        <td>{{ a.first_seen.strftime('%Y-%m-%d %H:%M') if a.first_seen else '' }}</td>
+        <td>{{ a.last_seen.strftime('%Y-%m-%d %H:%M') if a.last_seen else '' }}</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endblock %}
