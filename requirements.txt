@@ -6,7 +6,6 @@ pydantic-extra-types==2.9.0
 
 # Honeypots (installed per-service in Dockerfiles)
 flask==3.1.0
-pyftpdlib==2.0.0
 
 # Async
 aiofiles==24.1.0
@@ -31,8 +30,10 @@ pandas==2.2.3
 numpy==2.2.0
 shap==0.46.0
 
-# YAML (alerting rules)
-pyyaml==6.0.2
+# YARA (intelligence engine)
+yara-python==4.5.1
+
+
 
 # API
 fastapi==0.115.6
@@ -64,15 +65,6 @@ pytest-asyncio==0.24.0
 pytest-cov==6.0.0
 httpx==0.28.1
 ruff==0.8.4
-
-# Forecasting
-statsmodels==0.14.4
-
-# Payload Scanning
-yara-python==4.5.1
-
-# Federation
-aiohttp[socks]==3.11.11
 
 # Database Migrations
 alembic==1.14.0

@@ -71,7 +71,7 @@ groups:
   - name: cruxtrap-infrastructure
     rules:
       - alert: RedisDown
-        expr: redis_up{job="cruxtrap-redis"} == 0
+        expr: redis_up{job="redis"} == 0
         for: 1m
         labels:
           severity: critical

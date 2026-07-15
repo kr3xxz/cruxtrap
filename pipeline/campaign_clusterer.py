@@ -7,9 +7,9 @@ import logging
 import asyncio
 import uuid
 import random
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Set
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import asyncpg
 
@@ -20,6 +20,7 @@ from intelligence.correlation.similarity import (
     GraphRelationshipMapper,
 )
 from intelligence.correlation.clustering import SessionClusterEngine
+from pipeline.schemas import ORIGIN_PRODUCES_CAMPAIGN
 
 logger = logging.getLogger("pipeline.campaign_clusterer")
 
@@ -135,7 +136,23 @@ class CampaignClusterer:
 
     async def initialize(self) -> None:
         self._pg = await asyncpg.create_pool(PG_DSN, min_size=2, max_size=5)
-        logger.info("CampaignClusterer initialised")
+        self._investigation_counter = await self._get_next_investigation_number()
+        logger.info("CampaignClusterer initialised (next INV# %d)", self._investigation_counter)
+
+    async def _get_next_investigation_number(self) -> int:
+        if not self._pg:
+            return 1
+        async with self._pg.acquire() as conn:
+            row = await conn.fetchval(
+                "SELECT COUNT(*) FROM campaign_clusters WHERE investigation_id IS NOT NULL"
+            )
+            return (row or 0) + 1
+
+    def _next_investigation_id(self) -> str:
+        year = datetime.now(timezone.utc).year
+        num = self._investigation_counter
+        self._investigation_counter += 1
+        return f"INV-{year}-{num:06d}"
 
     async def shutdown(self) -> None:
         if self._pg:
@@ -164,10 +181,13 @@ class CampaignClusterer:
             return await conn.fetch(
                 """SELECT session_id, src_ip, honeypot, start_time, end_time,
                           commands_list, tools_detected, tags, severity,
-                          urls_accessed, files_accessed
+                          urls_accessed, files_accessed, attack_type,
+                          tool_name, country,
+                          behaviour_data, origin
                    FROM session_replays
                    WHERE created_at >= LOCALTIMESTAMP - ($1 || ' hours')::interval
                      AND (campaign_clustered IS NULL OR campaign_clustered = FALSE)
+                     AND origin IN ('attacker')
                    ORDER BY start_time ASC""",
                 str(CLUSTER_WINDOW_HOURS),
             )
@@ -175,8 +195,10 @@ class CampaignClusterer:
     async def _cluster_open_sessions(self) -> None:
         rows = await self._fetch_unclustered_sessions()
         if not rows:
+            logger.debug("No unclustered sessions found")
             return
 
+        logger.debug("_cluster_open_sessions: %d unclustered sessions", len(rows))
         session_dicts = [self._row_to_session_dict(r) for r in rows]
         self._graph_mapper.ingest_sessions(session_dicts)
 
@@ -209,32 +231,24 @@ class CampaignClusterer:
             (result.get("noise_count", 0) / max(len(rows), 1)) * 100,
         )
 
-    def _row_to_session_dict(self, row: asyncpg.Record) -> Dict[str, Any]:
-        intel = row.get("intelligence_data") or {}
-        if isinstance(intel, str):
+    @staticmethod
+    def _parse_jsonb(val: Any) -> Any:
+        if val is None:
+            return None
+        if isinstance(val, str):
             try:
-                intel = json.loads(intel)
-            except Exception:
-                intel = {}
+                return json.loads(val)
+            except (json.JSONDecodeError, TypeError):
+                return val
+        if isinstance(val, (list, dict)):
+            return val
+        return val
 
-        commands = list(row.get("commands_list") or [])
-        tools = list(row.get("tools_detected") or [])
-        techniques = []
-        if isinstance(intel, dict):
-            chain = intel.get("attack_chain", {})
-            if isinstance(chain, dict):
-                for m in chain.get("mappings", []):
-                    if isinstance(m, dict) and m.get("technique_id"):
-                        techniques.append(m["technique_id"])
-
-        urls = list(row.get("urls_accessed") or [])
-        intel_iocs = intel.get("iocs", []) if isinstance(intel, dict) else []
-        for ioc in intel_iocs:
-            if isinstance(ioc, dict) and ioc.get("ioc_type") in ("url", "domain"):
-                val = ioc.get("value", "")
-                if val:
-                    if ioc["ioc_type"] == "url":
-                        urls.append(val)
+    def _row_to_session_dict(self, row: asyncpg.Record) -> Dict[str, Any]:
+        commands = self._parse_jsonb(row.get("commands_list")) or []
+        tools = self._parse_jsonb(row.get("tools_detected")) or []
+        urls = self._parse_jsonb(row.get("urls_accessed")) or []
+        behaviour_data = self._parse_jsonb(row.get("behaviour_data")) or {}
 
         return {
             "session_id": row["session_id"],
@@ -244,8 +258,14 @@ class CampaignClusterer:
             "end_time": row["end_time"].isoformat() if row["end_time"] else "",
             "commands": commands,
             "tools_detected": tools,
-            "techniques_used": techniques,
+            "techniques_used": [],
             "urls": urls,
+            "attack_type": row.get("attack_type") or "",
+            "severity": row.get("severity") or "info",
+            "event_type": row.get("attack_type") or "session",
+            "tool_name": row.get("tool_name") or "",
+            "country": row.get("country") or "",
+            "behaviour_data": behaviour_data,
         }
 
     def _build_campaign_from_cluster(
@@ -316,6 +336,8 @@ class CampaignClusterer:
         ttp_evolution = self._track_ttp_evolution(cluster_sessions)
         objectives = self._infer_objectives(phases, all_techniques, all_tools)
 
+        behaviour_summary = self._aggregate_behaviours(cluster_sessions)
+
         seed = hashlib.md5(":".join(sorted(all_ips)).encode()).hexdigest()
         rng = random.Random(int(seed[:8], 16))
         campaign_name = self._generate_name(rng, all_techniques, all_tools, all_ips)
@@ -326,6 +348,31 @@ class CampaignClusterer:
         severity = self._calc_severity(
             len(cluster_sessions), len(all_honeypots), all_techniques, all_tools
         )
+
+        now = datetime.now(timezone.utc)
+        campaign_status = "active" if (now - campaign_end.replace(tzinfo=timezone.utc)).total_seconds() < 86400 else "dormant"
+        investigation_status = "new"
+        risk_score = self._compute_risk_score(
+            len(cluster_sessions), len(all_honeypots), all_techniques, all_tools, campaign_status
+        )
+        behavior_score = self._compute_behaviour_score(behaviour_summary)
+        command_count = len(all_commands)
+        credential_count = sum(
+            1 for s in cluster_sessions if any(kw in str(s.get("attack_type", "")).lower() for kw in ("login", "credential", "auth"))
+        )
+        file_count = sum(
+            1 for s in cluster_sessions if any(kw in str(s.get("attack_type", "")).lower() for kw in ("file", "download", "upload"))
+        )
+        payload_count = sum(
+            1 for t in all_tools if t.lower() in ("wget", "curl", "powershell", "certutil", "bitsadmin")
+        )
+        change_feed = self._build_change_feed(cluster_sessions, now, investigation_status)
+        campaign_objective = self._infer_primary_objective(objectives)
+        summary = self._generate_investigation_summary(
+            cluster_sessions, all_honeypots, all_techniques, all_tools, all_commands,
+            command_count, credential_count, file_count, campaign_objective
+        )
+        mitre_techniques = sorted(all_techniques)
 
         return {
             "id": str(uuid.uuid4()),
@@ -355,10 +402,23 @@ class CampaignClusterer:
             "radius": cluster_dict.get("radius", 0.0),
             "session_ids": session_ids,
             "timeline": self._build_timeline(cluster_sessions),
-            "status": "active"
-            if (datetime.utcnow() - campaign_end).total_seconds() < 86400
-            else "dormant",
-            "clustered_at": datetime.utcnow(),
+            "behaviour_summary": behaviour_summary,
+            "status": campaign_status,
+            "clustered_at": now,
+            "investigation_id": self._next_investigation_id(),
+            "last_activity": campaign_end,
+            "created_at": now,
+            "summary": summary,
+            "objective": campaign_objective,
+            "behavior_score": round(behavior_score, 4),
+            "risk_score": round(risk_score, 4),
+            "change_feed": change_feed,
+            "command_count": command_count,
+            "credential_count": credential_count,
+            "file_count": file_count,
+            "payload_count": payload_count,
+            "mitre_techniques": mitre_techniques,
+            "investigation_status": investigation_status,
         }
 
     def _detect_phases(
@@ -522,7 +582,7 @@ class CampaignClusterer:
         template = rng.choice(CAMPAIGN_NAME_TEMPLATES)
         adj = rng.choice(ADJECTIVES)
         noun = rng.choice(NOUNS)
-        year = str(datetime.utcnow().year)
+        year = str(datetime.now(timezone.utc).year)
         three_letters = "".join(rng.choices("ABCDEFGHIJKLMNOPQRSTUVWXYZ", k=3))
         return template.format(
             adj=adj, noun=noun, year=year, hree_letters=three_letters
@@ -570,16 +630,195 @@ class CampaignClusterer:
         sorted_sessions = sorted(sessions, key=lambda s: s.get("start_time", ""))
         return [
             {
-                "seq": i + 1,
-                "session_id": s.get("session_id", ""),
-                "src_ip": s.get("src_ip", ""),
+                "timestamp": s.get("start_time", ""),
+                "event_id": s.get("session_id", ""),
                 "honeypot": s.get("honeypot", ""),
-                "start": s.get("start_time", ""),
+                "event_type": s.get("event_type", "session"),
+                "attack_type": s.get("attack_type", ""),
+                "severity": s.get("severity", "info"),
                 "tools": s.get("tools_detected", []),
-                "techniques_count": len(s.get("techniques_used", [])),
+                "techniques": s.get("techniques_used", []),
             }
             for i, s in enumerate(sorted_sessions)
         ]
+
+    def _aggregate_behaviours(self, sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
+        primary_counts: Counter = Counter()
+        all_phases = set()
+        all_risks = []
+        confidences = []
+        behavioural_session_count = 0
+        secondary_labels: Counter = Counter()
+
+        for sess in sessions:
+            bd = sess.get("behaviour_data") or {}
+            if not isinstance(bd, dict) or not bd.get("primary_behaviour"):
+                continue
+            behavioural_session_count += 1
+            pb = bd["primary_behaviour"]
+            if isinstance(pb, dict) and pb.get("label"):
+                primary_counts[pb["label"]] += 1
+                if pb.get("phase"):
+                    all_phases.add(pb["phase"])
+            for sb in bd.get("secondary_behaviours", []):
+                if isinstance(sb, dict) and sb.get("label"):
+                    secondary_labels[sb["label"]] += 1
+            for phase in bd.get("mitre_phases", []):
+                if isinstance(phase, str):
+                    all_phases.add(phase)
+            risk = bd.get("risk", "info")
+            if risk not in all_risks:
+                all_risks.append(risk)
+            confidence = bd.get("confidence")
+            if isinstance(confidence, (int, float)):
+                confidences.append(confidence)
+
+        if behavioural_session_count == 0:
+            return {}
+
+        risk_order = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+        overall_risk = max(all_risks, key=lambda r: risk_order.get(r, 0)) if all_risks else "info"
+        avg_confidence = round(sum(confidences) / len(confidences), 1) if confidences else 0.0
+        top_primary = primary_counts.most_common(1)
+
+        return {
+            "primary_behaviours": dict(primary_counts.most_common(5)),
+            "secondary_behaviours": dict(secondary_labels.most_common(10)),
+            "observed_phases": sorted(all_phases),
+            "overall_risk": overall_risk,
+            "average_confidence": avg_confidence,
+            "behavioural_session_count": behavioural_session_count,
+            "dominant_behaviour": top_primary[0][0] if top_primary else None,
+        }
+
+    def _compute_risk_score(
+        self, session_count: int, honeypot_count: int, techniques: Set[str], tools: Set[str], status: str
+    ) -> float:
+        score = 0.0
+        score += min(25, session_count * 5)
+        score += min(20, honeypot_count * 10)
+        score += min(25, len(techniques) * 4)
+        score += min(15, len(tools) * 3)
+        if any("impact" in t.lower() or t.startswith("T1486") for t in techniques):
+            score += 20
+        if any("exfil" in t.lower() for t in techniques):
+            score += 15
+        if any("ransom" in t.lower() for t in tools):
+            score += 20
+        return min(100, score) / 100.0
+
+    def _compute_behaviour_score(self, behaviour_summary: Dict[str, Any]) -> float:
+        if not behaviour_summary:
+            return 0.0
+        score = 0.30
+        conf = behaviour_summary.get("average_confidence", 0)
+        if isinstance(conf, (int, float)):
+            score += conf * 0.3
+        phases = behaviour_summary.get("observed_phases", [])
+        score += min(0.2, len(phases) * 0.04)
+        pb = behaviour_summary.get("primary_behaviours", {})
+        score += min(0.2, len(pb) * 0.05)
+        return min(0.99, score)
+
+    def _build_change_feed(self, sessions: List[Dict[str, Any]], now: datetime, inv_status: str) -> List[Dict[str, Any]]:
+        feed = []
+        feed.append({
+            "timestamp": now.isoformat(),
+            "event": "Investigation Created",
+            "type": "system",
+            "icon": "plus",
+        })
+        sorted_sessions = sorted(sessions, key=lambda s: s.get("start_time", ""))
+        for s in sorted_sessions:
+            ts = s.get("start_time", "")
+            hp = s.get("honeypot", "")
+            at = s.get("attack_type", "")
+            st = s.get("event_type", "")
+            cmds = s.get("commands", [])
+            feed.append({
+                "timestamp": ts,
+                "event": f"{hp.upper()} {'Login' if 'login' in st else 'Connection'} " + (f"({at})" if at else ""),
+                "type": st,
+                "icon": hp,
+            })
+            if cmds:
+                feed.append({
+                    "timestamp": ts,
+                    "event": f"Executed {len(cmds)} command{'s' if len(cmds) > 1 else ''}",
+                    "type": "command",
+                    "icon": "terminal",
+                })
+        feed.append({
+            "timestamp": now.isoformat(),
+            "event": "Investigation saved — " + inv_status.upper(),
+            "type": "system",
+            "icon": "check",
+        })
+        return feed
+
+    def _infer_primary_objective(self, objectives: List[str]) -> str:
+        if not objectives:
+            return "Unknown"
+        priority = [
+            "Exfiltrate data", "Disrupt or encrypt systems", "Establish C2 communication",
+            "Escalate privileges", "Move laterally across network",
+            "Harvest credentials", "Collect sensitive data",
+            "Establish persistence", "Execute malicious code",
+            "Evade detection", "Discover internal resources",
+            "Gain initial access to network", "Reconnaissance and target mapping",
+        ]
+        for p in priority:
+            for o in objectives:
+                if o == p:
+                    return o
+        return objectives[0]
+
+    def _generate_investigation_summary(
+        self,
+        sessions: List[Dict[str, Any]],
+        honeypots: Set[str],
+        techniques: Set[str],
+        tools: Set[str],
+        commands: List[str],
+        command_count: int,
+        credential_count: int,
+        file_count: int,
+        objective: str,
+    ) -> str:
+        parts = []
+        ips = list(set(s.get("src_ip", "") for s in sessions if s.get("src_ip")))
+        honeypot_list = ", ".join(sorted(honeypots))
+        ip_str = ips[0] if len(ips) == 1 else f"{len(ips)} attacker IPs"
+
+        target_desc = f"the {honeypot_list} honeypot" if len(honeypots) == 1 else f"{len(honeypots)} honeypots ({honeypot_list})"
+        parts.append(f"This attacker ({ip_str}) targeted {target_desc}.")
+
+        auth_events = [s for s in sessions if "login" in s.get("event_type", "").lower() or "auth" in s.get("attack_type", "").lower()]
+        if auth_events:
+            successes = [s for s in auth_events if "success" in s.get("event_type", "").lower()]
+            failures = [s for s in auth_events if "failed" in s.get("event_type", "").lower()]
+            if successes:
+                parts.append(f"Authenticated successfully ({len(successes)} login{'s' if len(successes) > 1 else ''}).")
+            if failures:
+                parts.append(f"Authentication failed {len(failures)} time{'s' if len(failures) > 1 else ''}.")
+
+        if command_count > 0:
+            top_cmds = [c.strip().split()[0] for c in commands if c.strip()]
+            cmd_summary = ", ".join(sorted(set(top_cmds))[:5])
+            parts.append(f"Executed {command_count} command{'s' if command_count > 1 else ''} ({cmd_summary}).")
+
+        if techniques:
+            parts.append(f"Observed {len(techniques)} MITRE technique{'s' if len(techniques) > 1 else ''}.")
+
+        if file_count > 0:
+            parts.append(f"Accessed {file_count} file{'s' if file_count > 1 else ''}.")
+        if credential_count > 0:
+            parts.append(f"{credential_count} credential event{'s' if credential_count > 1 else ''} detected.")
+
+        if objective and objective != "Unknown":
+            parts.append(f"Primary objective appears to be: {objective}.")
+
+        return " ".join(parts)
 
     async def _store_cluster(self, cluster: Dict[str, Any]) -> None:
         if not self._pg:
@@ -591,11 +830,17 @@ class CampaignClusterer:
                     duration_hours, session_count, honeypots_touched,
                     techniques_used, tools_detected, confidence, severity,
                     phases, ttp_evolution, objectives, coherence, radius,
-                    session_ids, timeline, status, clustered_at)
+                    session_ids, timeline, behaviour_summary, status, clustered_at,
+                    multi_ip_linked, investigation_id, last_activity, created_at,
+                    summary, objective, behavior_score, risk_score, change_feed,
+                    command_count, credential_count, file_count, payload_count,
+                    mitre_techniques, investigation_status)
                    VALUES ($1,$2,$3::jsonb,$4,$5,$6,$7,$8,$9::jsonb,
                            $10::jsonb,$11::jsonb,$12,$13,$14::jsonb,
                            $15::jsonb,$16::jsonb,$17,$18,$19::jsonb,
-                           $20::jsonb,$21,$22)
+                           $20::jsonb,$21::jsonb,$22,$23,FALSE,
+                           $24,$25,$26,$27,$28,$29,$30,$31::jsonb,
+                           $32,$33,$34,$35,$36::jsonb,$37)
                    ON CONFLICT (id) DO NOTHING""",
                 cluster["id"],
                 cluster["name"],
@@ -617,8 +862,23 @@ class CampaignClusterer:
                 cluster["radius"],
                 json.dumps(cluster["session_ids"]),
                 json.dumps(cluster["timeline"]),
+                json.dumps(cluster.get("behaviour_summary", {})),
                 cluster["status"],
                 cluster["clustered_at"],
+                cluster.get("investigation_id", ""),
+                cluster["last_activity"],
+                cluster["created_at"],
+                cluster.get("summary", ""),
+                cluster.get("objective", ""),
+                cluster["behavior_score"],
+                cluster["risk_score"],
+                json.dumps(cluster.get("change_feed", [])),
+                cluster["command_count"],
+                cluster["credential_count"],
+                cluster["file_count"],
+                cluster["payload_count"],
+                json.dumps(cluster.get("mitre_techniques", [])),
+                cluster.get("investigation_status", "new"),
             )
         logger.info(
             "Stored campaign: %s (%.0f%% conf, %d sessions, %s)",
@@ -654,12 +914,14 @@ class CampaignClusterer:
                    (id, name, attacker_ips, start_time, end_time, duration_hours,
                     session_count, honeypots_touched, techniques_used, tools_detected,
                     confidence, severity, phases, ttp_evolution, objectives,
-                    coherence, radius, session_ids, timeline, clustered_at, status)
+                    coherence, radius, session_ids, timeline, clustered_at, status,
+                    multi_ip_linked)
                    VALUES (gen_random_uuid()::text, 'InfrastructureGraph',
                            '[]'::jsonb, NOW(), NOW(), 0, 0, '[]'::jsonb,
                            '[]'::jsonb, '[]'::jsonb, 0, 'info',
                            '[]'::jsonb, '[]'::jsonb, '[]'::jsonb,
-                           0, 0, $1::jsonb, $2::jsonb, NOW(), 'infrastructure')
+                           0, 0, $1::jsonb, $2::jsonb, NOW(), 'infrastructure',
+                           FALSE)
                    ON CONFLICT DO NOTHING""",
                 json.dumps([]),
                 json.dumps(graph),
@@ -713,17 +975,16 @@ class CampaignClusterer:
             for ip in ips:
                 async with self._pg.acquire() as conn:
                     ip_rows = await conn.fetch(
-                        """SELECT intelligence_data FROM session_replays
-                           WHERE src_ip = $1 AND intelligence_data IS NOT NULL
-                           LIMIT 10""",
+                        """SELECT commands_list FROM session_replays
+                           WHERE src_ip = $1 LIMIT 10""",
                         ip,
                     )
                 for ip_row in ip_rows:
-                    intel = ip_row["intelligence_data"]
-                    if isinstance(intel, dict):
-                        for ioc in intel.get("iocs", []):
-                            if isinstance(ioc, dict) and ioc.get("value"):
-                                shared_iocs.append(ioc["value"])
+                    cmds = ip_row["commands_list"]
+                    if isinstance(cmds, list):
+                        for cmd in cmds:
+                            if isinstance(cmd, str) and cmd not in shared_iocs:
+                                shared_iocs.append(cmd[:100])
 
             linkage_score = min(
                 1.0,
@@ -732,13 +993,7 @@ class CampaignClusterer:
 
             async with self._pg.acquire() as conn:
                 await conn.execute(
-                    """UPDATE campaign_clusters
-                       SET multi_ip_linked = TRUE,
-                           linkage_score = $1,
-                           shared_iocs = $2::jsonb
-                       WHERE id = $3""",
-                    round(linkage_score, 4),
-                    json.dumps(list(set(shared_iocs))[:50]),
+                    "UPDATE campaign_clusters SET multi_ip_linked = TRUE WHERE id = $1",
                     row["id"],
                 )
             if linkage_score > 0.7:

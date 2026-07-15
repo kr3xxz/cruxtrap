@@ -1,0 +1,6 @@
+# SSH discovery campaign configuration
+
+ssh:
+  min_commands: 4
+  max_commands: 10
+  auth_retries: 3

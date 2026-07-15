@@ -1,13 +1,8 @@
-"""Comprehensive tests for the session recording system.
-
-Covers: SessionEmitter, ToolDetector, serialize/deserialize, session_recorder logic,
-cross_ip_correlator, cowrie_bridge, session_cleanup, and API export endpoint.
-"""
+"""Tests for the session recording system."""
 
 import json
 import gzip
 import uuid
-from datetime import timedelta
 
 
 # ──────────────────────────────────────────────
@@ -371,136 +366,6 @@ class TestSessionCompression:
 
 
 # ──────────────────────────────────────────────
-# Cross-IP Correlator
-# ──────────────────────────────────────────────
-
-
-class TestCrossIPCorrelator:
-    """Test payload extraction and hashing."""
-
-    def test_extract_payload_from_raw(self):
-        """extract_payload should extract from 'raw' field."""
-        from pipeline.cross_ip_correlator import extract_payload
-
-        event = {"raw": "SELECT * FROM users"}
-        payload = extract_payload(event)
-        assert "SELECT * FROM users" in payload
-
-    def test_extract_payload_from_command(self):
-        """extract_payload should extract from 'command' in data."""
-        from pipeline.cross_ip_correlator import extract_payload
-
-        event = {"data": json.dumps({"command": "ls -la"})}
-        payload = extract_payload(event)
-        assert "ls -la" in payload
-
-    def test_extract_payload_from_query(self):
-        """extract_payload should extract from 'query' in data."""
-        from pipeline.cross_ip_correlator import extract_payload
-
-        event = {"data": json.dumps({"query": "DROP TABLE users"})}
-        payload = extract_payload(event)
-        assert "DROP TABLE users" in payload
-
-    def test_extract_payload_empty(self):
-        """extract_payload should return empty string for events with no payload."""
-        from pipeline.cross_ip_correlator import extract_payload
-
-        event = {"event_type": "connection"}
-        payload = extract_payload(event)
-        assert payload == "connection"
-
-    def test_hash_payload_consistency(self):
-        """Same payload should produce same hash."""
-        from pipeline.cross_ip_correlator import hash_payload
-
-        h1 = hash_payload("SELECT 1")
-        h2 = hash_payload("SELECT 1")
-        assert h1 == h2
-
-    def test_hash_payload_different(self):
-        """Different payloads should produce different hashes."""
-        from pipeline.cross_ip_correlator import hash_payload
-
-        h1 = hash_payload("SELECT 1")
-        h2 = hash_payload("SELECT 2")
-        assert h1 != h2
-
-    def test_hash_payload_format(self):
-        """Hash should be 16 hex characters."""
-        from pipeline.cross_ip_correlator import hash_payload
-
-        h = hash_payload("test")
-        assert len(h) == 16
-        int(h, 16)  # Should be valid hex
-
-
-# ──────────────────────────────────────────────
-# Cowrie Event Mapping
-# ──────────────────────────────────────────────
-
-
-class TestCowrieBridge:
-    """Test Cowrie event parsing and mapping."""
-
-    def test_event_type_mapping(self):
-        """All known Cowrie event types should have a session action mapping."""
-        from pipeline.cowrie_bridge import COWRIE_EVENT_MAP
-
-        assert COWRIE_EVENT_MAP["cowrie.session.connect"] == "connection"
-        assert COWRIE_EVENT_MAP["cowrie.session.closed"] == "disconnection"
-        assert COWRIE_EVENT_MAP["cowrie.login.success"] == "login_success"
-        assert COWRIE_EVENT_MAP["cowrie.login.failed"] == "login_failure"
-        assert COWRIE_EVENT_MAP["cowrie.command.input"] == "command"
-        assert COWRIE_EVENT_MAP["cowrie.session.file_download"] == "file_download"
-        assert COWRIE_EVENT_MAP["cowrie.session.file_upload"] == "file_upload"
-        assert COWRIE_EVENT_MAP["cowrie.client.fingerprint"] == "fingerprint"
-
-    def test_fallback_for_unknown_events(self):
-        """Unknown Cowrie event types should fall back to cleaned type name."""
-
-        # Unknown events use the event_type without the "cowrie." prefix
-        assert event_type_to_action("cowrie.unknown.event") == "unknown.event"
-        assert event_type_to_action("cowrie.client.version") == "client_version"
-
-
-def event_type_to_action(event_type: str) -> str:
-    """Fallback mapping as used in the bridge."""
-    from pipeline.cowrie_bridge import COWRIE_EVENT_MAP
-
-    if event_type in COWRIE_EVENT_MAP:
-        return COWRIE_EVENT_MAP[event_type]
-    return event_type.replace("cowrie.", "")
-
-
-# ──────────────────────────────────────────────
-# Session Cleanup Logic
-# ──────────────────────────────────────────────
-
-
-class TestSessionCleanup:
-    """Test session cleanup TTL and filtering logic."""
-
-    def test_stream_ttl_check(self):
-        """Streams older than TTL should be eligible for deletion."""
-        from pipeline.session_cleanup import SESSION_STREAM_TTL
-
-        assert SESSION_STREAM_TTL == timedelta(hours=24)
-
-    def test_db_ttl_check(self):
-        """DB records older than DB TTL should be eligible for expiration marking."""
-        from pipeline.session_cleanup import SESSION_DB_TTL
-
-        assert SESSION_DB_TTL == timedelta(hours=48)
-
-    def test_cleanup_interval(self):
-        """Cleanup should run at regular interval."""
-        from pipeline.session_cleanup import CLEANUP_INTERVAL
-
-        assert CLEANUP_INTERVAL == 3600
-
-
-# ──────────────────────────────────────────────
 # API Export
 # ──────────────────────────────────────────────
 
@@ -749,34 +614,6 @@ class TestPipelineWiring:
         assert hasattr(obj, "process_streams")
         assert hasattr(obj, "connect")
         assert hasattr(obj, "close")
-
-    def test_cowrie_bridge_importable(self):
-        from pipeline.cowrie_bridge import CowrieSessionBridge
-
-        obj = CowrieSessionBridge()
-        assert hasattr(obj, "process_stream")
-        assert hasattr(obj, "connect")
-        assert hasattr(obj, "close")
-
-    def test_session_cleanup_importable(self):
-        from pipeline.session_cleanup import SessionCleanup
-
-        obj = SessionCleanup()
-        assert hasattr(obj, "run_forever")
-        assert hasattr(obj, "connect")
-        assert hasattr(obj, "close")
-
-    def test_cross_ip_importable(self):
-        from pipeline.cross_ip_correlator import CrossIPCorrelator
-
-        obj = CrossIPCorrelator()
-        assert hasattr(obj, "process_stream")
-
-    def test_threat_intel_importable(self):
-        from pipeline.threat_intel_enricher import ThreatIntelPipeline
-
-        obj = ThreatIntelPipeline()
-        assert hasattr(obj, "enrich")
 
     def test_session_events_module(self):
         from pipeline.session_events import (

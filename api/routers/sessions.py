@@ -11,7 +11,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 import asyncpg
 
 from api.dependencies import get_db_connection
+from pipeline.session_recorder import BehaviourClassifier
 from prometheus_client import Counter, REGISTRY
+
+_behaviour_classifier = BehaviourClassifier()
 
 try:
     SESSION_COUNT = Counter(
@@ -83,7 +86,8 @@ async def list_sessions(
                tools_detected, tags, severity,
                is_malicious, has_payloads, has_c2_beacon,
                country, is_tor, is_scanner, abuse_confidence,
-               attack_type, attack_types, tool_name
+               attack_type, attack_types, tool_name,
+               behaviour_data
         FROM session_replays
         WHERE {where_clause}
         ORDER BY {sort_by} {order_dir}
@@ -134,6 +138,9 @@ async def list_sessions(
                 if isinstance(r.get("attack_types"), list)
                 else json.loads(r.get("attack_types") or "[]"),
                 "tool_name": r.get("tool_name"),
+                "behaviour": r.get("behaviour_data")
+                if isinstance(r.get("behaviour_data"), dict)
+                else json.loads(r.get("behaviour_data") or "null") if r.get("behaviour_data") else None,
             }
             for r in rows
         ],
@@ -160,7 +167,8 @@ async def get_session(
                   is_malicious, has_payloads, has_c2_beacon,
                   country, city, is_tor, is_proxy, is_scanner,
                   abuse_confidence, reputation_score,
-                  created_at, updated_at
+                  created_at, updated_at,
+                  behaviour_data
            FROM session_replays
            WHERE session_id = $1""",
         session_id,
@@ -238,7 +246,46 @@ async def get_session(
         "reputation_score": row["reputation_score"],
         "created_at": row["created_at"].isoformat() if row["created_at"] else None,
         "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
+        "behaviour": _parse_behaviour_data(row),
     }
+
+
+def _parse_behaviour_data(row) -> Optional[dict]:
+    raw = row.get("behaviour_data")
+    if raw and isinstance(raw, dict):
+        return raw
+    if raw and isinstance(raw, str):
+        try:
+            return json.loads(raw)
+        except (json.JSONDecodeError, TypeError):
+            pass
+    if row.get("actions_compressed"):
+        try:
+            raw_actions = json.loads(gzip.decompress(row["actions_compressed"]).decode())
+        except Exception:
+            return None
+        tools = row.get("tools_detected")
+        if isinstance(tools, str):
+            try:
+                tools = json.loads(tools)
+            except Exception:
+                tools = []
+        commands = row.get("commands_list")
+        if isinstance(commands, str):
+            try:
+                commands = json.loads(commands)
+            except Exception:
+                commands = []
+        creds = row.get("credentials_captured")
+        if isinstance(creds, str):
+            try:
+                creds = json.loads(creds)
+            except Exception:
+                creds = []
+        return _behaviour_classifier.classify_for_backfill(
+            raw_actions, commands, tools, creds
+        )
+    return None
 
 
 @router.get("/{session_id}/export")

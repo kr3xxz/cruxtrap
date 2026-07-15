@@ -1,0 +1,3 @@
+[13:25:47] ftp_connect banner=220 220 ProFTPD 1.3.5e Server ready
+[13:25:47] ftp_auth username=vagrant password=welcome success=False
+[13:25:47] ftp_auth username=anonymous password=anonymous@ success=False

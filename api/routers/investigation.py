@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import gzip
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List
 from collections import Counter, defaultdict
 
@@ -194,7 +194,7 @@ def _build_attack_story(
         "action_count": action_count,
         "has_payload_download": has_payloads,
         "has_c2_beacon": has_c2,
-        "generated_at": datetime.utcnow().isoformat(),
+        "generated_at": datetime.now(timezone.utc).isoformat(),
     }
 
 
@@ -235,6 +235,7 @@ def _infer_objectives(
         or "medusa" in tl_set
         or "ncrack" in tl_set
         or any("brute" in c for c in tl)
+        or "ftp_bruteforcer" in tl_set
     ):
         objectives.append("credential_brute_force")
     if (
@@ -251,6 +252,12 @@ def _infer_objectives(
         objectives.append("reconnaissance")
     if any("xmrig" in c for c in commands) or any("miner" in c for c in commands):
         objectives.append("cryptomining")
+    if "ftp_data_exfil" in tl_set or any("RETR" in c for c in commands):
+        objectives.append("data_exfiltration")
+    if "ftp_anonymous_scan" in tl_set or "ftp_path_traversal" in tl_set:
+        objectives.append("initial_access")
+    if "ftp_payload_upload" in tl_set or any("STOR" in c for c in commands):
+        objectives.append("payload_delivery")
     if not objectives:
         objectives.append("initial_access")
     return objectives
@@ -424,6 +431,14 @@ ACTION_TACTIC_MAP: Dict[str, str] = {
     "c2": "command_and_control",
     "payload": "execution",
     "shell": "execution",
+    "ftp_connect": "reconnaissance",
+    "ftp_disconnect": "impact",
+    "ftp_login": "credential_access",
+    "ftp_auth": "credential_access",
+    "ftp_file_get": "collection",
+    "ftp_file_put": "collection",
+    "ftp_retr": "collection",
+    "ftp_stor": "collection",
 }
 
 
@@ -450,6 +465,14 @@ ACTION_TECHNIQUE_MAP: Dict[str, str] = {
     "exfil": "T1041",
     "password": "T1003",
     "file": "T1005",
+    "ftp_connect": "T1046",
+    "ftp_disconnect": "T1485",
+    "ftp_login": "T1110",
+    "ftp_auth": "T1078",
+    "ftp_file_get": "T1048",
+    "ftp_file_put": "T1204",
+    "ftp_retr": "T1048",
+    "ftp_stor": "T1204",
 }
 
 
@@ -490,6 +513,10 @@ TECHNIQUE_NAMES: Dict[str, str] = {
     "T1610": "Deploy Container",
     "T1555": "Credentials from Password Stores",
     "T1529": "System Shutdown/Reboot",
+    "T1078.001": "Default Accounts",
+    "T1204.002": "User Execution: Malicious File",
+    "T1048": "Exfiltration Over Alternative Protocol",
+    "T1485": "Data Destruction",
 }
 
 
@@ -676,8 +703,12 @@ async def _build_dossier(ip: str, pg):
     sessions = await pg.fetch(
         """SELECT session_id, honeypot, src_ip, start_time, end_time, severity,
                   action_count, command_count, credential_count, has_payloads,
-                  tools_detected, tags,
-                  intelligence_data, deception_data, campaign_cluster_id
+                  tools_detected, tags, attack_type, attack_types, tool_name,
+                  actions_compressed, commands_list,
+                  credentials_captured, urls_accessed,
+                  files_accessed, queries_executed,
+                  intelligence_data, deception_data, campaign_cluster_id,
+                  behaviour_data
            FROM session_replays
            WHERE src_ip = $1
            ORDER BY start_time DESC
@@ -697,11 +728,11 @@ async def _build_dossier(ip: str, pg):
     )
 
     campaigns = await pg.fetch(
-        """SELECT id, name, attacker_ip, start_time, end_time, severity,
+        """SELECT id, name, attacker_ips, start_time, end_time, severity,
                   session_count, honeypots_touched, techniques_used, tools_detected,
                   objectives, confidence, timeline
            FROM campaign_clusters
-           WHERE attacker_ip = $1 OR (associated_ips::jsonb ? $1)
+           WHERE attacker_ips::jsonb ? $1
            ORDER BY start_time DESC
            LIMIT 20""",
         ip,
@@ -803,10 +834,50 @@ async def _build_dossier(ip: str, pg):
 
     timeline_entries.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
 
+    # Aggregate behavioural data across all sessions
+    all_behaviours: Counter = Counter()
+    all_phases: set = set()
+    session_risks: list = []
+    all_primary_behaviours: Counter = Counter()
+    all_mitre_phases: set = set()
+
+    for s in session_list:
+        bd = s.get("behaviour_data")
+        if isinstance(bd, str):
+            try:
+                bd = json.loads(bd)
+            except Exception:
+                bd = {}
+        if isinstance(bd, dict) and bd.get("primary_behaviour"):
+            pb = bd["primary_behaviour"]
+            all_primary_behaviours[pb.get("label", "unknown")] += 1
+            if pb.get("phase"):
+                all_phases.add(pb["phase"])
+            for sb in bd.get("secondary_behaviours", []):
+                all_behaviours[sb.get("label", "unknown")] += 1
+            for phase in bd.get("mitre_phases", []):
+                all_mitre_phases.add(phase)
+            risk = bd.get("risk", "info")
+            if risk not in session_risks:
+                session_risks.append(risk)
+
     top_commands = [
         {"command": cmd, "count": count} for cmd, count in commands_set.most_common(30)
     ]
     all_iocs_dedup = list(dict.fromkeys(all_iocs))
+
+    behaviour_profile = None
+    if all_primary_behaviours:
+        most_common_behaviour = all_primary_behaviours.most_common(1)[0]
+        behaviour_profile = {
+            "primary_behaviour": most_common_behaviour[0],
+            "behaviour_frequency": dict(all_primary_behaviours.most_common(5)),
+            "secondary_behaviours": dict(all_behaviours.most_common(10)),
+            "observed_phases": sorted(all_phases),
+            "mitre_phases": sorted(all_mitre_phases),
+            "overall_risk": max(session_risks) if session_risks else "info",
+            "total_behavioural_sessions": len(all_primary_behaviours),
+        }
 
     return {
         "ip": ip,
@@ -872,6 +943,28 @@ async def _build_dossier(ip: str, pg):
         "payloads_downloaded": all_payloads,
         "iocs_discovered": all_iocs_dedup,
         "timeline": timeline_entries,
+        "metric_definitions": {
+            "reputation_score": {
+                "description": "Weighted reputation score from 0-100 based on severity, anomaly, TOR/proxy/scanner flags, and campaign participation",
+                "range": "0 (neutral) to 100 (critical)",
+                "calculation": "Base severity weight × anomaly/flag multipliers, decayed by 0.95/day, capped at 100",
+            },
+            "confidence": {
+                "description": "ML model confidence in the predicted attack classification",
+                "range": "0.0 to 1.0",
+                "calculation": "XGBoost softmax probability for the predicted class; per-class F1 scores range from 0.65 to 0.91",
+            },
+            "anomaly_score": {
+                "description": "Isolation Forest anomaly score; higher values indicate more anomalous behavior",
+                "range": "-0.5 (normal) to 1.0 (highly anomalous)",
+                "threshold": "Scores > 0.2 are flagged as anomalous",
+            },
+            "severity": {
+                "description": "Alert severity derived from attack type, confidence, and anomaly score",
+                "levels": ["info", "low", "medium", "high", "critical"],
+            },
+        },
+        "score_history": _safe_json(profile_dict.get("score_history", [])),
         "related_sessions": [
             {
                 "session_id": s.get("session_id"),
@@ -881,10 +974,20 @@ async def _build_dossier(ip: str, pg):
                 else str(s.get("start_time", "")),
                 "severity": s.get("severity", "info"),
                 "action_count": s.get("action_count", 0),
+                "command_count": s.get("command_count", 0),
                 "has_intelligence": s.get("intelligence_data") is not None,
+                "behaviour_primary": (
+                    _safe_json(s.get("behaviour_data", {})).get("primary_behaviour", {}).get("label")
+                    if s.get("behaviour_data") else None
+                ),
+                "behaviour_risk": (
+                    _safe_json(s.get("behaviour_data", {})).get("risk")
+                    if s.get("behaviour_data") else None
+                ),
             }
             for s in session_list
         ],
+        "behaviour_profile": behaviour_profile,
         "related_attackers": [
             {
                 "ip": c.get("source_ip")
@@ -1069,7 +1172,7 @@ async def get_attacker_graph(ip: str, pg=Depends(get_pg)):
     campaigns = await pg.fetch(
         """SELECT id, name, severity, session_count, techniques_used, tools_detected
            FROM campaign_clusters
-           WHERE attacker_ip = $1
+           WHERE attacker_ips::jsonb ? $1
            LIMIT 10""",
         ip,
     )

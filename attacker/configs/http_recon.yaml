@@ -1,0 +1,5 @@
+# HTTP reconnaissance campaign configuration
+
+http:
+  min_paths: 15
+  max_paths: 30

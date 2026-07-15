@@ -1,0 +1,17 @@
+# Full multi-stage attack configuration
+
+order: [recon, ssh, ftp, http, collection]
+speed: medium
+retries: 3
+
+ssh:
+  min_commands: 5
+  max_commands: 12
+
+ftp:
+  min_operations: 6
+  max_operations: 10
+
+http:
+  min_paths: 15
+  max_paths: 30

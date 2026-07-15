@@ -6,7 +6,7 @@
     <br />
     <strong>CI/CD • NFTables Hardening • Automated Deployment • Security Hardening • Database Backups</strong>
     <br />
-    8-protocol honeypot farm • ML-powered attack classification • Real-time WAF
+    3-protocol honeypot farm (SSH + HTTP + FTP) • ML-powered attack classification • Real-time WAF
     <br />
     Auto-blocking • P2P Federation • STIX intelligence feeds • SOC Investigation Platform
   </p>
@@ -40,15 +40,10 @@
 ```
   Internet / Attacker
        │
-       ├──► WAF (:8081) ──► HTTP
-       ├──► SSH  (:2222)
-       ├──► HTTP (:8080)
-       ├──► FTP  (:2121)
-       ├──► MySQL(:3307)
-       ├──► Redis(:6380)
-       ├──► Telnet(:2323)
-       ├──► RDP  (:3389)
-       └──► SMB  (:1445)
+        ├──► WAF  (:8081) ──► HTTP
+        ├──► SSH  (:2222)
+        ├──► FTP  (:2121)
+        └──► HTTP (:8080)
               │
               ▼
        ┌─────────────┐
@@ -85,7 +80,7 @@
 
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
-| **Deception** | 8 custom honeypots + WAF | Full protocol emulation, credential capture, rate limiting |
+| **Deception** | 3 custom honeypots + WAF | Full protocol emulation (SSH, HTTP, FTP), credential capture, rate limiting |
 | **Event Bus** | Redis 7 Streams | Durable event pipeline with consumer groups |
 | **Pipeline** | 27 async Python processors | Enrich, correlate, score, block, fingerprint, forecast, federate |
 | **ML Engine** | Random Forest + XGBoost + Isolation Forest + SHAP | 10-class attack classification, anomaly detection, explainability |
@@ -96,16 +91,13 @@
 
 ### Honeypot Matrix
 
-| Honeypot | Emulates | Port | Protocol | Lines | Notable Features |
-|----------|----------|------|----------|-------|-----------------|
-| **SSH** | OpenSSH 8.9p1 Ubuntu | 2222 | SSH-2.0 | Config-driven | 755-file fs, auth logs, bash histories |
-| **HTTP** | WordPress 6.x | 8080 | HTTP/1.1 | 500+ | 20+ routes, brute-force lockdown, WP-JSON |
-| **FTP** | ProFTPD 1.3.5e | 2121 | FTP | 1004 | 50+ commands, MLSD/MLST, TLS simulation |
-| **MySQL** | MySQL 5.7.38 | 3307 | Wire protocol | 1592 | Prepared stmts, 200+ status vars, auth challenge |
-| **Redis** | Redis 7.2.4 | 6380 | RESP | 1321 | 152 fake keys, 30+ commands, SLOWLOG |
-| **Telnet** | Cisco IOS-like | 2323 | RFC 854 | 1769 | 90+ commands, 4 privilege levels |
-| **RDP** | Windows Server 2022 | 3389 | RDP 8.0 | 2589 | TLS + CredSSP/NLA, 15 capability sets |
-| **SMB** | Windows 10/Server 2022 | 1445 | SMB 3.1.1 | 1846 | 6 shares, named pipes, RAP |
+| Honeypot | Emulates | Port | Protocol | Notable Features |
+|----------|----------|------|----------|-----------------|
+| **SSH** | OpenSSH 8.9p1 Ubuntu | 2222 | SSH-2.0 | 755-file fs, auth logs, bash histories |
+| **HTTP** | WordPress 6.x | 8080 | HTTP/1.1 | 20+ routes, brute-force lockdown, WP-JSON |
+| **FTP** | ProFTPD 1.3.5e | 2121 | FTP | 30+ decoy files, credential capture, path-traversal detection |
+
+> **Architecture Ready**: The pipeline supports a generic event schema and session model that can process data from additional honeypot types (MySQL, Telnet, Redis, etc.) when protocol adapters are implemented.
 
 ---
 
@@ -138,7 +130,7 @@ POSTGRES_PASSWORD=changeme_pr0ducti0n
 make up
 ```
 
-This builds and starts all 18 services. First build takes 5-10 minutes.
+This builds and starts all services. First build takes 5-10 minutes.
 
 ### 4. Seed Training Data
 
@@ -168,7 +160,9 @@ curl "http://localhost:8081/?id=1'%20OR%20'1'='1"
 ssh -p 2222 root@localhost
 
 # Test FTP
-ftp localhost 2121  # user: ftpuser / pass: ftpuser
+ftp -p 2121 anonymous@localhost
+
+# (Future: test MySQL, Telnet, or Redis honeypots)
 ```
 
 ---
@@ -202,7 +196,7 @@ make clean       # Remove all containers + volumes
 |------|-------------|
 | **Live Attack Feed** | Real-time event stream with severity colors, search, filters, auto-scroll |
 | **Stats Cards** | Animated counters for total attacks, unique IPs, top attack type, active honeypots |
-| **Geo Map** | Leaflet heatmap with protocol filters, per-country density grid |
+
 | **Attack Timeline** | Stacked bar chart (Recharts) with 24h attack type breakdown |
 | **Top Attackers** | Ranked IP table with TOR badges, country flags, Block action button |
 
@@ -272,7 +266,7 @@ make clean       # Remove all containers + volumes
 | `DELETE` | `/api/sessions/:id` | Delete a session |
 | `GET` | `/api/sessions/:id/export` | Export as JSONL or CSV |
 | `GET` | `/api/campaigns` | Cross-honeypot campaigns |
-| `GET` | `/api/geo/heatmap` | Heatmap intensity points |
+
 
 ### Security
 
@@ -368,7 +362,7 @@ make clean       # Remove all containers + volumes
 ### Frontend
 - **React 18** + TypeScript + Vite
 - **Recharts** — timeline, forecast charts
-- **Leaflet** — geographic heatmap
+
 - **Framer Motion** — smooth animations
 
 ### ML
@@ -378,7 +372,7 @@ make clean       # Remove all containers + volumes
 - **SHAP** — model explainability
 
 ### DevOps
-- **Docker Compose** — 18 services, production overlay
+- **Docker Compose** — 7 core + 2 optional monitoring services, production overlay
 - **Prometheus + Grafana** — monitoring stack
 - **Nginx** — dashboard serving, reverse proxy
 - **GitHub Actions** — CI with lint + test + build
@@ -459,9 +453,10 @@ cd dashboard && npx vitest run --coverage
 │   │   └── types/          # TypeScript interfaces
 │   └── Dockerfile
 ├── deception/              # Deception engine (11 files, ~7000 lines)
-├── honeypots/              # 8 custom honeypots
-│   ├── http/ ftp/ mysql/ redis/ telnet/ rdp/ smb/ smtp/
-│   └── ssh/                # Cowrie config + fake filesystem
+├── honeypots/              # Protocol adapters (3 implemented, framework ready for more)
+│   ├── ftp/                 # FTP honeypot (pyftpdlib)
+│   ├── http/                # HTTP/WordPress honeypot
+│   └── ssh/                # Cowrie SSH honeypot + fake filesystem
 ├── pipeline/               # 27 async stream processors
 ├── ml/                     # RF + XGBoost + IF + SHAP training
 ├── waf/                    # Reverse proxy WAF (13 rules)
@@ -471,14 +466,14 @@ cd dashboard && npx vitest run --coverage
 ├── grafana/                # Pre-built dashboards
 ├── docs/                   # Architecture diagram (PlantUML)
 ├── tests/                  # 100+ backend tests
-├── docker-compose.yml      # 18 services
+├── docker-compose.yml      # All services + optional monitoring profile
 └── Makefile                # Developer commands
 ```
 ---
 
 ## Project Status
 
-**Production-ready.** CRUXTRAP is a fully operational deception platform running **18 services** across 8 honeypot protocols, a 27-processor async pipeline, ML-driven classification (XGBoost + Random Forest + Isolation Forest), real-time WAF, P2P federation, and a full SOC investigation dashboard with 35+ React components.
+**Production-ready.** CRUXTRAP is a fully operational deception platform running **3 honeypot protocols** (SSH + HTTP + FTP) with a framework ready for additional adapters. It includes a 27-processor async pipeline, ML-driven classification (XGBoost + Random Forest + Isolation Forest), real-time WAF, P2P federation, and a full SOC investigation dashboard with 35+ React components.
 
 The project is actively maintained and used for security research, detection engineering, and purple-team exercises.
 

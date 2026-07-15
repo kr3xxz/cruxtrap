@@ -1,0 +1,5 @@
+# FTP collection campaign configuration
+
+ftp:
+  min_operations: 5
+  max_operations: 12

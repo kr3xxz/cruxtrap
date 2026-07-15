@@ -49,23 +49,14 @@ package "Deception Layer" #1a2a1a {
 
   rectangle "SSH :2222\nCowrie / OpenSSH 8.9p1\n755-file fs" as SSH
   rectangle "HTTP :8080\nWordPress 6.x / Flask\n20+ routes" as HTTP
-  rectangle "FTP :2121\nProFTPD 1.3.5e\n50+ commands" as FTP
-  rectangle "MySQL :3307\nWire 5.7.38\nPrepared stmts" as MYSQL
-  rectangle "Redis :6380\nRESP v7.2.4\n30+ commands" as REDIS_HP
-  rectangle "Telnet :2323\nCisco IOS-like\n90+ commands" as TELNET
-  rectangle "RDP :3389\nWin Server 2022\nTLS+CredSSP" as RDP
-  rectangle "SMB :1445\nSMB 3.1.1\n6 shares" as SMB
+  rectangle "FTP :2121\nProFTPD 1.3.5e / pyftpdlib\n30+ decoy files" as FTP
+  ' Future adapters: MySQL(3307), Redis(6380), Telnet(2323), RDP(3389), SMB(1445)
 }
 
 INTERNET --> WAF : HTTP traffic
 INTERNET --> SSH : SSH-2.0
 INTERNET --> HTTP : HTTP/1.1
 INTERNET --> FTP : FTP
-INTERNET --> MYSQL : MySQL wire
-INTERNET --> REDIS_HP : RESP
-INTERNET --> TELNET : Telnet/RFC 854
-INTERNET --> RDP : RDP 8.0
-INTERNET --> SMB : SMB2/3
 
 WAF --> HTTP : proxied requests
 
@@ -76,12 +67,6 @@ queue "Redis 7\nStreams + Cache\n:6379" as REDIS
 
 SSH --> REDIS : honeypot:events
 HTTP --> REDIS : honeypot:events
-FTP --> REDIS : honeypot:events
-MYSQL --> REDIS : honeypot:events
-REDIS_HP --> REDIS : honeypot:events
-TELNET --> REDIS : honeypot:events
-RDP --> REDIS : honeypot:events
-SMB --> REDIS : honeypot:events
 WAF --> REDIS : waf:events
 
 '══════════════════════════════════════════════════════════════
@@ -93,7 +78,7 @@ package "Pipeline — Stream Processors" as PIPELINE #1a1a3a {
   rectangle "Correlator\nCross-honeypot campaigns\nTimeline builder" as CORR
   rectangle "Scorer\nReputation scoring" as SCORE
   rectangle "Blocker\niptables / nftables" as BLOCK
-  rectangle "Fingerprinter\nHTTP / SSH / MySQL / Redis\nSQLi / XSS / LFI" as FINGER
+  rectangle "Fingerprinter\nGeneric protocol analysis\nSQLi / XSS / LFI" as FINGER
   rectangle "MITRE Mapper\nATT&CK technique mapping" as MITRE
   rectangle "Alert Dispatcher\nSlack / Discord / Email" as ALERT
   rectangle "Forecaster\nARIMA + simple fallback" as FORECAST
@@ -188,7 +173,7 @@ XGB --> SHAP
 '  LAYER 7: API
 '══════════════════════════════════════════════════════════════
 package "FastAPI :8000\n(21 routers, 95+ endpoints)" as API #1a2a3a {
-  rectangle "Dashboard\nsummary/timeline/geo" as R_DASH
+  rectangle "Dashboard\nsummary/timeline" as R_DASH
   rectangle "Attacks\nlist/detail" as R_ATTACKS
   rectangle "Sessions\nCRUD + export" as R_SESSIONS
   rectangle "Attackers\nlist/profile/block" as R_ATCKRS
@@ -201,7 +186,7 @@ package "FastAPI :8000\n(21 routers, 95+ endpoints)" as API #1a2a3a {
   rectangle "Threat Intel\nSTIX / MITRE" as R_INTEL
   rectangle "Canary" as R_CANARY
   rectangle "ML\npredict/model-info" as R_ML
-  rectangle "Geo\nheatmap" as R_GEO
+  
   rectangle "Enterprise\nplaybooks/cruxdr/deception" as R_ENT
   rectangle "Investigation\ndossier/story/evidence" as R_INVEST
   rectangle "IOC Explorer\nsearch/export" as R_IOC

@@ -1,7 +1,7 @@
 """STIX 2.1 bundle generator for threat intelligence sharing."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Dict, Any
 
 from stix2 import Bundle, Indicator, ObservedData, Identity, AttackPattern, Relationship
@@ -25,7 +25,7 @@ def create_stix_bundle(events: List[Dict[str, Any]]) -> Bundle:
         ip = event.get("src_ip", "")
         event_type = event.get("event_type", "unknown")
         honeypot = event.get("honeypot", "unknown")
-        timestamp = event.get("timestamp", datetime.utcnow().isoformat())
+        timestamp = event.get("timestamp", datetime.now(timezone.utc).isoformat())
 
         # Create indicator for IP
         if ip and ip not in seen_ips:
@@ -118,7 +118,7 @@ def events_to_stix_bundle(events: List[Dict]) -> dict:
         ip = event.get("src_ip", "")
         event_type = event.get("event_type", "unknown")
         honeypot = event.get("honeypot", "unknown")
-        timestamp = event.get("timestamp", datetime.utcnow().isoformat())
+        timestamp = event.get("timestamp", datetime.now(timezone.utc).isoformat())
 
         if ip and ip not in seen_ips:
             seen_ips.add(ip)

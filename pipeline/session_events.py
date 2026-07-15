@@ -8,7 +8,7 @@ Stream naming: honeypot:session:{honeypot}:{session_id}
 
 from enum import Enum
 from typing import Optional
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 import uuid
 import logging
@@ -57,7 +57,7 @@ class Direction(str, Enum):
 
 
 def make_session_id(honeypot: str, src_ip: str, src_port: int) -> str:
-    raw = f"{honeypot}:{src_ip}:{src_port}:{datetime.utcnow().timestamp()}"
+    raw = f"{honeypot}:{src_ip}:{src_port}:{datetime.now(timezone.utc).timestamp()}"
     return str(uuid.uuid5(uuid.NAMESPACE_DNS, raw))
 
 
@@ -82,7 +82,7 @@ def make_session_event(
         "src_ip": src_ip,
         "src_port": str(src_port or 0),
         "action_seq": str(action_seq),
-        "action_ts": datetime.utcnow().isoformat(),
+        "action_ts": datetime.now(timezone.utc).isoformat(),
         "action_type": action_type.value,
         "direction": direction.value,
         "data": json.dumps(data),

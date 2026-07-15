@@ -1,0 +1,21 @@
+[13:25:52] http_root user_agent=python-requests/2.32.3 status=200
+[13:25:53] http_root user_agent=Mozilla/5.0 (Linux; Android 14; Pixel 8  status=200
+[13:25:53] http_root user_agent=curl/8.7 status=200
+[13:25:55] http_path path=/cmd.php status=404 size=973
+[13:25:55] http_path path=/login status=404 size=973
+[13:25:56] http_path path=/includes/ status=404 size=973
+[13:25:57] http_path path=/test.php status=404 size=973
+[13:25:58] http_path path=/wp-admin/ status=200 size=3618
+[13:25:59] http_path path=/class.php status=404 size=973
+[13:26:00] http_path path=/shell.php status=404 size=973
+[13:26:01] http_path path=/config.php.old status=404 size=973
+[13:26:03] http_path path=/modules/ status=404 size=973
+[13:26:03] http_path path=/info.php status=404 size=973
+[13:26:04] http_path path=/upload.php status=404 size=973
+[13:26:06] http_path path=/logs/ status=404 size=973
+[13:26:07] http_path path=/.htaccess status=404 size=973
+[13:26:07] http_path path=/phpinfo.php status=404 size=973
+[13:26:09] http_path path=/cgi-bin/ status=404 size=973
+[13:26:09] http_path path=/ status=200 size=2236
+[13:26:10] http_path path=/pma/ status=404 size=973
+[13:26:12] http_path path=/templates_c/ status=404 size=973

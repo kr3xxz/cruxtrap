@@ -256,7 +256,7 @@ class CruXDRBridge:
             return
         async with self._pg.acquire() as conn:
             rows = await conn.fetch(
-                """SELECT id, name, attacker_ip, start_time, end_time,
+                """SELECT id, name, primary_ip AS attacker_ip, start_time, end_time,
                           session_count, honeypots_touched, techniques_used,
                           tools_detected, confidence, severity, objectives
                    FROM campaign_clusters

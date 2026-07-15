@@ -3,7 +3,7 @@
 import os
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 
 logger = logging.getLogger("blocklist.exporter")
@@ -15,11 +15,11 @@ os.makedirs(BLOCKLIST_DIR, exist_ok=True)
 class BlocklistExporter:
     def __init__(self, ips: List[str] = None):
         self.ips = ips or []
-        self.export_time = datetime.utcnow()
+        self.export_time = datetime.now(timezone.utc)
 
     def set_ips(self, ips: List[str]):
         self.ips = ips
-        self.export_time = datetime.utcnow()
+        self.export_time = datetime.now(timezone.utc)
 
     def export_iptables(self, filepath: Optional[str] = None) -> str:
         lines = [

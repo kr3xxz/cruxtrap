@@ -1,16 +1,18 @@
-"""Cross-honeypot attacker correlation -> campaign objects."""
+"""Cross-honeypot attacker correlation -> campaign objects + behavioral similarity."""
 
 import os
 import json
 import uuid
 import logging
 import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 from collections import defaultdict
 
 import redis.asyncio as aioredis
 import asyncpg
+
+from intelligence.correlation.similarity import SessionSimilarityEngine
 
 logger = logging.getLogger("pipeline.correlator")
 
@@ -69,6 +71,8 @@ class AttackerCorrelator:
         self._pg: Optional[asyncpg.Connection] = None
         self._active_campaigns: Dict[str, dict] = {}
         self._ip_event_cache: Dict[str, List[dict]] = defaultdict(list)
+        self._similarity_engine: SessionSimilarityEngine = SessionSimilarityEngine()
+        self._merged_campaigns: Dict[str, str] = {}  # campaign_id -> merged_into_id
 
     async def connect(self):
         self._redis = aioredis.Redis(
@@ -169,10 +173,14 @@ class AttackerCorrelator:
                     event[k] = event[k].lower() == "true"
             for k in ("src_port", "abuse_confidence", "confidence", "anomaly_score"):
                 if k in event and isinstance(event[k], str):
-                    try:
-                        event[k] = float(event[k]) if "." in event[k] else int(event[k])
-                    except (ValueError, TypeError):
-                        pass
+                    stripped = event[k].strip()
+                    if not stripped:
+                        event[k] = None
+                    else:
+                        try:
+                            event[k] = float(event[k]) if "." in event[k] else int(event[k])
+                        except (ValueError, TypeError):
+                            event[k] = None
 
             ip = event.get("src_ip", "")
             if not ip:
@@ -183,11 +191,11 @@ class AttackerCorrelator:
                 ts = (
                     datetime.fromisoformat(timestamp_str)
                     if timestamp_str
-                    else datetime.utcnow()
+                    else datetime.now(timezone.utc)
                 )
-                timestamp = ts.replace(tzinfo=None) if ts.tzinfo is not None else ts
+                timestamp = ts if ts.tzinfo is not None else ts.replace(tzinfo=timezone.utc)
             except ValueError:
-                timestamp = datetime.utcnow()
+                timestamp = datetime.now(timezone.utc)
             event["timestamp"] = timestamp
 
             honeypot = event.get("honeypot", "unknown")
@@ -257,6 +265,19 @@ class AttackerCorrelator:
 
                 event["campaign_id"] = campaign_id
                 event["severity"] = campaign["severity"]
+
+            # Check if this IP's behavior matches another campaign (cross-IP correlation)
+            event_session = {
+                "session_id": ip,
+                "src_ip": ip,
+                "commands": [event.get("raw", "")],
+                "tools_detected": campaign.get("tools_detected", []),
+                "techniques_used": campaign.get("techniques_used", []),
+                "attack_type": attack_type,
+                "honeypot": honeypot,
+                "timestamp": timestamp.isoformat(),
+            }
+            await self._check_behavioral_similarity(event_session, campaign_id)
 
             await self._store_event(event)
 
@@ -391,7 +412,7 @@ class AttackerCorrelator:
     async def _insert_campaign_db(self, campaign: dict):
         if not self._pg:
             return
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         await self._pg.execute(
             """INSERT INTO attacker_campaigns
                (id, attacker_ip, start_time, end_time, honeypots_touched,
@@ -453,7 +474,7 @@ class AttackerCorrelator:
             return
         try:
             event_id = event.get("id") or event.get("event_id") or str(uuid.uuid4())
-            now = datetime.utcnow()
+            now = datetime.now(timezone.utc)
             await self._pg.execute(
                 """INSERT INTO attack_events
                    (id, timestamp, honeypot, event_type, src_ip, src_port,
@@ -483,7 +504,7 @@ class AttackerCorrelator:
                 event.get("honeypot", "unknown"),
                 event.get("event_type", "unknown"),
                 event.get("src_ip", "0.0.0.0"),
-                event.get("src_port"),
+                 event.get("src_port") or None,
                 event.get("raw"),
                 json.dumps(event.get("data", {})),
                 event.get("country"),
@@ -510,12 +531,65 @@ class AttackerCorrelator:
         except Exception as e:
             logger.error(f"DB store event failed: {e}")
 
+    async def _check_behavioral_similarity(self, session: dict, campaign_id: str):
+        """Compare this session against active campaigns from different IPs."""
+        try:
+            for cid, other_campaign in list(self._active_campaigns.items()):
+                if cid == campaign_id:
+                    continue
+                if cid in self._merged_campaigns:
+                    continue
+                if other_campaign["attacker_ip"] == session.get("src_ip"):
+                    continue
+
+                other_session = {
+                    "session_id": other_campaign["attacker_ip"],
+                    "src_ip": other_campaign["attacker_ip"],
+                    "commands": [],
+                    "tools_detected": other_campaign.get("tools_detected", []),
+                    "techniques_used": other_campaign.get("techniques_used", []),
+                    "timeline": other_campaign.get("timeline", []),
+                    "start_time": other_campaign["start_time"].isoformat()
+                    if hasattr(other_campaign["start_time"], "isoformat")
+                    else str(other_campaign["start_time"]),
+                }
+
+                total_sim, scores, _, _ = self._similarity_engine.compute_similarity(
+                    session, other_session
+                )
+
+                if total_sim >= SIMILARITY_THRESHOLD:
+                    logger.info(
+                        "Behavioral similarity merge: %s <-> %s (score=%.2f, campaign %s -> %s)",
+                        session.get("src_ip"),
+                        other_campaign["attacker_ip"],
+                        total_sim,
+                        campaign_id,
+                        cid,
+                    )
+                    # Merge: mark source campaign as merged into target
+                    self._merged_campaigns[campaign_id] = cid
+                    other_campaign["honeypots_touched"].extend(
+                        h for h in session.get("honeypot", "").split(",")
+                        if h and h not in other_campaign["honeypots_touched"]
+                    )
+                    other_campaign["event_count"] += 1
+                    other_campaign["severity_score"] = self._calculate_severity(
+                        other_campaign
+                    )
+                    other_campaign["severity"] = self._score_to_severity(
+                        other_campaign["severity_score"]
+                    )
+                    await self._update_campaign_db(other_campaign)
+        except Exception as e:
+            logger.debug(f"Behavioral similarity check failed: {e}")
+
     async def cleanup_old_campaigns(self):
         """Periodically archive inactive campaigns and clean IP cache."""
         while True:
             await asyncio.sleep(3600)
             try:
-                now = datetime.utcnow()
+                now = datetime.now(timezone.utc)
                 stale = [
                     cid
                     for cid, c in self._active_campaigns.items()

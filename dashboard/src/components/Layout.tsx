@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { DashboardSummary } from '../types';
+import { useTimeRange, TimeRangePreset } from '../context/TimeRangeContext';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -13,7 +14,6 @@ interface LayoutProps {
 const tabIcons: Record<string, string> = {
   overview: '📊',
   feed: '⚡',
-  map: '🌍',
   campaigns: '🎯',
   mitre: '🛡️',
   ml: '🧠',
@@ -21,24 +21,28 @@ const tabIcons: Record<string, string> = {
   attackers: '👤',
   sessions: '🎬',
   dossier: '📋',
-  replay: '📼',
 };
 
 const tabGroups = [
-  { label: 'Monitor', tabs: ['overview', 'feed', 'map'] },
+  { label: 'Monitor', tabs: ['overview', 'feed'] },
   { label: 'Analysis', tabs: ['campaigns', 'mitre', 'ml', 'intel', 'attackers'] },
   { label: 'Investigation', tabs: ['sessions', 'dossier', 'replay'] },
 ];
+
+const timePresets: TimeRangePreset[] = ['1h', '6h', '24h', '7d'];
 
 function getTabLabel(tabs: { id: string; label: string }[], id: string): string {
   return tabs.find((t) => t.id === id)?.label || id;
 }
 
 export default function Layout({ children, tabs, activeTab, onTabChange, summary }: LayoutProps) {
+  const { range, setPreset } = useTimeRange();
   const [collapsed, setCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [clock, setClock] = useState(new Date());
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [timeOpen, setTimeOpen] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => setClock(new Date()), 1000);
@@ -51,18 +55,21 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
         e.preventDefault();
         setSearchOpen(true);
       }
-      if (e.key === 'Escape') setSearchOpen(false);
+      if (e.key === 'Escape') { setSearchOpen(false); setAlertsOpen(false); setTimeOpen(false); }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  const handleTabClick = useCallback((tabId: string) => {
+    onTabChange(tabId);
+  }, [onTabChange]);
+
   const filteredTabs = searchQuery
     ? tabs.filter((t) => t.label.toLowerCase().includes(searchQuery.toLowerCase()))
     : [];
 
-  const isActiveGroup = (groupTabs: string[]) =>
-    groupTabs.includes(activeTab);
+  const isActiveGroup = (groupTabs: string[]) => groupTabs.includes(activeTab);
 
   return (
     <div className="min-h-screen flex">
@@ -71,10 +78,8 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
         animate={{ width: collapsed ? 64 : 240 }}
         className="sidebar-transition bg-[rgb(5,5,12)] border-r border-[rgba(0,245,255,0.06)] flex flex-col z-50 fixed left-0 top-0 h-screen overflow-hidden"
       >
-        {/* Animated top accent line */}
         <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />
 
-        {/* Logo */}
         <div className="flex items-center gap-3 px-4 h-16 border-b border-[rgba(0,245,255,0.06)] shrink-0 relative">
           <motion.div
             animate={{ rotate: [0, -10, 10, 0], scale: [1, 1.05, 1] }}
@@ -103,7 +108,6 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
           </AnimatePresence>
         </div>
 
-        {/* Search */}
         <div className="px-3 py-3 shrink-0">
           <button
             onClick={() => setSearchOpen(true)}
@@ -119,7 +123,6 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
           </button>
         </div>
 
-        {/* Navigation */}
         <nav className="flex-1 overflow-y-auto custom-scrollbar px-3 pb-4">
           {tabGroups.map((group) => (
             <div key={group.label} className="mb-3">
@@ -142,7 +145,8 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
                 return (
                   <button
                     key={tab.id}
-                    onClick={() => onTabChange(tab.id)}
+                    data-tab={tab.id}
+                    onClick={() => handleTabClick(tab.id)}
                     className={`sidebar-item w-full mb-0.5 ${isActive ? 'active' : ''}`}
                     title={collapsed ? tab.label : undefined}
                   >
@@ -173,7 +177,6 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
           ))}
         </nav>
 
-        {/* Bottom stats */}
         <div className="border-t border-[rgba(0,245,255,0.06)] px-3 py-3 shrink-0 relative">
           <div className="absolute top-0 left-4 right-4 h-px bg-gradient-to-r from-transparent via-cyan-400/20 to-transparent" />
           <button
@@ -192,16 +195,16 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
               <div className="flex items-center justify-between text-[10px] text-gray-500 font-mono">
                 <span className="tracking-wider">ATTACKS</span>
                 <span className="text-cyan-300 font-semibold" style={{ textShadow: '0 0 8px rgba(0,245,255,0.3)' }}>
-                  {summary.total_attacks.toLocaleString()}
+                  {(summary.total_attacks ?? 0).toLocaleString()}
                 </span>
               </div>
               <div className="flex items-center justify-between text-[10px] text-gray-500 mt-1.5 font-mono">
                 <span className="tracking-wider">IPs</span>
-                <span className="text-purple-300 font-semibold">{summary.unique_ips.toLocaleString()}</span>
+                <span className="text-purple-300 font-semibold">{(summary.unique_ips ?? 0).toLocaleString()}</span>
               </div>
               <div className="flex items-center justify-between text-[10px] text-gray-500 mt-1.5 font-mono">
                 <span className="tracking-wider">1H VOL</span>
-                <span className="text-pink-300 font-semibold">{summary.attacks_last_hour}</span>
+                <span className="text-pink-300 font-semibold">{summary.attacks_last_hour ?? 0}</span>
               </div>
             </motion.div>
           )}
@@ -209,11 +212,7 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
       </motion.aside>
 
       {/* ── Main Content ── */}
-      <div
-        className="flex-1 transition-all duration-300"
-        style={{ marginLeft: collapsed ? 64 : 240 }}
-      >
-        {/* Top bar */}
+      <div className="flex-1 transition-all duration-300" style={{ marginLeft: collapsed ? 64 : 240 }}>
         <header className="bg-[rgb(5,5,12)]/80 backdrop-blur-xl border-b border-[rgba(0,245,255,0.06)] px-6 h-16 flex items-center justify-between sticky top-0 z-40">
           <div className="flex items-center gap-3">
             <h1 className="text-lg font-bold gradient-text-neon font-cyber tracking-wider">
@@ -224,6 +223,40 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
             </span>
           </div>
           <div className="flex items-center gap-2">
+            {/* Global Time Range Selector */}
+            <div className="relative">
+              <button
+                onClick={() => setTimeOpen(!timeOpen)}
+                className={`btn-ghost text-[10px] font-mono px-2 py-1 rounded-md border ${timeOpen ? 'border-cyan-500/30 text-cyan-300' : 'border-[rgba(0,245,255,0.08)] text-gray-500'} hover:text-cyan-300`}
+              >
+                ⏱ {range.label.toUpperCase()}
+              </button>
+              <AnimatePresence>
+                {timeOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    className="absolute right-0 top-full mt-2 bg-[rgb(10,10,20)] border border-[rgba(0,245,255,0.1)] rounded-xl shadow-2xl shadow-cyan-500/5 p-2 z-50 min-w-[160px]"
+                  >
+                    {timePresets.map((p) => (
+                      <button
+                        key={p}
+                        onClick={() => { setPreset(p); setTimeOpen(false); }}
+                        className={`w-full text-left px-3 py-2 rounded-lg text-[11px] font-mono transition-all ${
+                          range.preset === p
+                            ? 'text-cyan-300 bg-cyan-500/10'
+                            : 'text-gray-500 hover:text-gray-300 hover:bg-white/[0.03]'
+                        }`}
+                      >
+                        {p === '1h' ? 'LAST HOUR' : p === '6h' ? 'LAST 6 HOURS' : p === '24h' ? 'LAST 24 HOURS' : 'LAST 7 DAYS'}
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
             <button
               onClick={() => setSearchOpen(true)}
               className="btn-icon text-sm hover:text-cyan-300"
@@ -250,7 +283,7 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
                   }
                 }}
                 className="text-[10px] px-2 py-1 rounded-md bg-red-500/10 border border-red-500/30 text-red-300 hover:bg-red-500/20 hover:shadow-[0_0_10px_rgba(255,0,60,0.2)] transition-all font-mono"
-                title="Delete all attack events, campaigns, sessions, and resets canary tokens"
+                title="Delete all attack events, campaigns, sessions"
               >
                 ✕ CLEAR
               </button>
@@ -264,7 +297,6 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
           </div>
         </header>
 
-        {/* Page content */}
         <main className="p-6 max-w-7xl mx-auto relative">
           <AnimatePresence mode="wait">
             <motion.div
@@ -279,7 +311,6 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
           </AnimatePresence>
         </main>
 
-        {/* Footer */}
         <footer className="border-t border-[rgba(0,245,255,0.06)] px-6 py-3 bg-[rgb(5,5,12)]/50 backdrop-blur-sm">
           <div className="max-w-7xl mx-auto flex items-center justify-between text-[10px] text-gray-600">
             <div className="flex items-center gap-2">
@@ -333,7 +364,7 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
                   <button
                     key={tab.id}
                     onClick={() => {
-                      onTabChange(tab.id);
+                      handleTabClick(tab.id);
                       setSearchOpen(false);
                       setSearchQuery('');
                     }}
@@ -347,9 +378,7 @@ export default function Layout({ children, tabs, activeTab, onTabChange, summary
                   </button>
                 ))}
                 {(searchQuery ? filteredTabs : tabs).length === 0 && (
-                  <div className="text-center py-8 text-gray-500 text-sm font-mono">
-                    NO_RESULTS: "{searchQuery}"
-                  </div>
+                  <div className="text-center py-8 text-gray-500 text-sm font-mono">NO_RESULTS: "{searchQuery}"</div>
                 )}
               </div>
             </motion.div>

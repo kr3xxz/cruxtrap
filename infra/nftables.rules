@@ -17,7 +17,7 @@ table inet cruxtrap {
         tcp dport 2222 accept
 
         # Honeypot ports (DNATed to containers)
-        tcp dport {22, 23, 25, 80, 443, 502, 445, 3306, 3389, 6379, 8080, 9200, 2375} accept
+        tcp dport {21, 22, 23, 25, 80, 443, 502, 445, 3306, 3389, 6379, 8080, 9200, 2375} accept
 
         # Allow ICMP
         icmp type {echo-request, echo-reply, destination-unreachable, time-exceeded} accept
@@ -54,6 +54,7 @@ table ip cruxtrap_nat {
         type nat hook prerouting priority 0; policy accept;
 
         # Forward standard ports to container ports
+        # ── IMPLEMENTED ──
         # SSH: host:2222 -> container:2222
         tcp dport 22 dnat to 127.0.0.1:2222
         # HTTP: host:80 -> container:8080
@@ -62,23 +63,24 @@ table ip cruxtrap_nat {
         tcp dport 443 dnat to 127.0.0.1:8080
         # FTP: host:21 -> container:2121
         tcp dport 21 dnat to 127.0.0.1:2121
-        # SMTP: host:25 -> container:25
-        tcp dport 25 dnat to 127.0.0.1:25
+        # ── FUTURE ADAPTERS (containers not yet deployed) ──
+        # SMTP: host:25 -> container:25 (not a honeypot, alert delivery)
+        # tcp dport 25 dnat to 127.0.0.1:25
         # Modbus: host:502 -> container:502
-        tcp dport 502 dnat to 127.0.0.1:502
+        # tcp dport 502 dnat to 127.0.0.1:502
         # SMB: host:445 -> container:1445
-        tcp dport 445 dnat to 127.0.0.1:1445
+        # tcp dport 445 dnat to 127.0.0.1:1445
         # MySQL: host:3306 -> container:3307
-        tcp dport 3306 dnat to 127.0.0.1:3307
+        # tcp dport 3306 dnat to 127.0.0.1:3307
         # RDP: host:3389 -> container:3389
-        tcp dport 3389 dnat to 127.0.0.1:3389
+        # tcp dport 3389 dnat to 127.0.0.1:3389
         # Redis: host:6379 -> container:6380
-        tcp dport 6379 dnat to 127.0.0.1:6380
+        # tcp dport 6379 dnat to 127.0.0.1:6380
         # ES: host:9200 -> container:9200
-        tcp dport 9200 dnat to 127.0.0.1:9200
+        # tcp dport 9200 dnat to 127.0.0.1:9200
         # Docker API: host:2375 -> container:2375
-        tcp dport 2375 dnat to 127.0.0.1:2375
+        # tcp dport 2375 dnat to 127.0.0.1:2375
         # Telnet: host:23 -> container:2323
-        tcp dport 23 dnat to 127.0.0.1:2323
+        # tcp dport 23 dnat to 127.0.0.1:2323
     }
 }

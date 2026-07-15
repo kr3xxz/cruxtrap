@@ -44,41 +44,90 @@ export interface TimelinePoint {
   attack_type: string;
 }
 
-export interface HeatmapPoint {
-  latitude: number;
-  longitude: number;
-  intensity: number;
-  attack_types?: string[];
-  severities?: string[];
-  country?: string;
-  city?: string;
+
+
+export interface ChangeFeedEntry {
+  timestamp: string;
+  event: string;
+  type: string;
+  icon: string;
 }
 
-export interface GeoDetailPoint {
-  latitude: number;
-  longitude: number;
-  intensity: number;
+export interface TimelineEntry {
+  timestamp: string;
+  event_id: string;
+  honeypot: string;
+  event_type: string;
   attack_type: string;
   severity: string;
-  country?: string;
-  city?: string;
-  count: number;
+  tools: string[];
+  techniques: string[];
 }
 
 export interface Campaign {
   id: string;
+  name: string;
   attacker_ip: string;
+  attacker_ips: string[];
   start_time: string;
   end_time: string;
-  honeypots_touched: string[];
+  duration_hours: number;
   event_count: number;
+  honeypots_touched: string[];
   techniques_used: string[];
+  tools_detected: string[];
+  phases: string[];
+  ttp_evolution: Array<Record<string, unknown>>;
+  objectives: string[];
   severity_score: number;
   severity: string;
-  timeline: Array<{ timestamp: string; event_id: string; honeypot: string; event_type: string; attack_type?: string }>;
-  is_active: boolean;
-  attack_types?: string[];
-  tools_detected?: string[];
+  coherence: number;
+  radius: number;
+  session_ids: string[];
+  timeline: TimelineEntry[];
+  status: string;
+  multi_ip_linked: boolean;
+  behaviour_summary: Record<string, unknown> | null;
+  investigation_id: string;
+  last_activity: string;
+  created_at: string;
+  updated_at: string;
+  summary: string;
+  objective: string;
+  behavior_score: number;
+  risk_score: number;
+  change_feed: ChangeFeedEntry[];
+  command_count: number;
+  credential_count: number;
+  file_count: number;
+  payload_count: number;
+  mitre_techniques: string[];
+  investigation_status: string;
+  last_activity_age: string;
+  created_at_age: string;
+  age_seconds: number;
+}
+
+export interface CampaignListResponse {
+  items: Campaign[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface CampaignStats {
+  total: number;
+  new_count: number;
+  active_count: number;
+  updated_count: number;
+  archived_count: number;
+  critical_count: number;
+  high_count: number;
+  avg_risk: number;
+  avg_behavior: number;
+  total_commands: number;
+  total_credentials: number;
+  total_files: number;
 }
 
 export interface TopAttacker {
@@ -104,14 +153,158 @@ export interface MLPrediction {
   anomaly_score: number;
   is_anomaly: boolean;
   model_used: string;
+  probability_distribution?: PerClassProb[];
+  features?: Record<string, number>;
+}
+
+export interface PerClassProb {
+  class_name: string;
+  probability: number;
+}
+
+export interface FeatureContribution {
+  feature: string;
+  value: number;
+  impact: number;
+  category: string;
+}
+
+export interface TimelineEvent {
+  timestamp: string;
+  event_type: string;
+  honeypot: string;
+  description: string;
+  severity: string;
+}
+
+export interface AnalystRecommendation {
+  priority: string;
+  title: string;
+  description: string;
+  action: string;
+}
+
+export interface EvidenceItem {
+  evidence: string;
+  condition: string;
+  contributes_to: string;
+  metric: string;
+  value: number;
+}
+
+export interface BehaviorStageHistory {
+  stage: string;
+  confidence: number;
+  timestamp: string;
+  transition: string;
+  event_count: number;
+}
+
+export interface BehaviorAttackerProfile {
+  attacker_type: string;
+  automation_confidence: number;
+  skill_level: string;
+  likely_tool: string;
+  estimated_objectives: string[];
+  behavior_consistency: number;
+  command_diversity: number;
+}
+
+export interface BehaviorStageProb {
+  stage: string;
+  probability: number;
+}
+
+export interface PredictionEvolutionEntry {
+  stage: string;
+  confidence: number;
+  risk_score: number;
+  timestamp: string;
+  event_count: number;
+}
+
+export interface PredictionDetail {
+  id: string;
+  timestamp: string;
+  src_ip: string;
+  dst_ip: string;
+  honeypot: string;
+  event_type: string;
+  attack_type: string;
+  confidence: number;
+  severity: string;
+  anomaly_score: number;
+  is_anomaly: boolean;
+  model_used: string;
+  probability_distribution: PerClassProb[];
+  feature_contributions: FeatureContribution[];
+  mitre_tactics: string[];
+  mitre_techniques: string[];
+  attack_stage: string;
+  campaign_id: string;
+  session_id: string;
+  investigation_id: string;
+  event_ids: string[];
+  timeline_position: number;
+  analyst_recommendation: AnalystRecommendation | null;
+  timeline: TimelineEvent[];
+  explanation_plain: string;
+  // Integrity validation
+  orphaned?: boolean;
+  missing_references?: string[];
+
+  // Behavior Evolution fields
+  behavior_stage?: string;
+  behavior_stage_confidence?: number;
+  risk_score?: number;
+  evidence_chain?: EvidenceItem[];
+  stage_history?: BehaviorStageHistory[];
+  prediction_evolution?: PredictionEvolutionEntry[];
+  attacker_profile?: BehaviorAttackerProfile | null;
+  predicted_next_stage?: string;
+  behavior_probability_distribution?: BehaviorStageProb[];
 }
 
 export interface ModelInfo {
+  model_name: string;
+  model_version: string;
+  training_date: string;
+  training_dataset: string;
+  training_samples: number;
+  validation_samples: number;
+  features_used: number;
+  inference_time_ms: number;
   accuracy: number;
-  per_class_metrics: Record<string, { precision: number; recall: number; f1: number }>;
-  feature_importance: Array<{ name: string; importance: number }>;
+  precision: number;
+  recall: number;
+  f1_score: number;
+  roc_auc: number;
+  calibration_score: number;
+  model_status: string;
+  last_retrained: string;
+  per_class_metrics: Record<string, { precision: number; recall: number; f1: number; support: number }>;
+  feature_importance: Array<{ name?: string; feature?: string; importance?: number; mean_abs_shap?: number }>;
   classes: string[];
   loaded: boolean;
+  model_type: string;
+  anomaly_ratio: number;
+}
+
+export interface ModelHealth {
+  prediction_count_24h: number;
+  avg_confidence: number;
+  confidence_distribution: Record<string, number>;
+  class_distribution: Record<string, number>;
+  avg_inference_latency_ms: number;
+  prediction_volume_per_hour: number;
+  model_drift_detected: boolean;
+  data_drift_detected: boolean;
+  drift_score: number;
+  last_drift_check: string;
+  ood_detected: boolean;
+  ood_samples_24h: number;
+  calibration_confidence: Array<{ confidence_bin: number; accuracy: number; count: number }>;
+  recent_retraining: Array<Record<string, string>>;
 }
 
 export interface MITREEntry {
@@ -119,6 +312,42 @@ export interface MITREEntry {
   technique_name: string;
   tactic: string;
   count: number;
+}
+
+export interface SHAPFeatureImpact {
+  feature: string;
+  value: number;
+  impact: number;
+}
+
+export interface SHAPGlobalImportance {
+  feature: string;
+  mean_abs_shap: number;
+}
+
+export interface SHAPExplanation {
+  event_id: string;
+  attack_type: string;
+  confidence: number;
+  anomaly_score: number;
+  is_anomaly: boolean;
+  model_used: string;
+  shap_values: SHAPFeatureImpact[];
+}
+
+export interface STIXObject {
+  type: string;
+  id: string;
+  name?: string;
+  value?: string;
+  description?: string;
+  pattern?: string;
+  valid_from?: string;
+  confidence?: number;
+  severity?: string;
+  labels?: string[];
+  created?: string;
+  modified?: string;
 }
 
 export interface WSMessage {
@@ -215,6 +444,12 @@ export interface AttackerProfile {
   confidence: number;
   tags: string[];
   sessions: string[];
+  total_events?: number;
+  unique_attack_types?: number;
+  campaign_participation?: number;
+  days_active?: number;
+  severity_multiplier?: number;
+  score_history?: Array<{ score: number; timestamp: string; event_type: string; delta: number }>;
 }
 
 export interface RiskScore {
@@ -250,6 +485,72 @@ export interface CampaignMembership {
   confidence: number;
   objectives?: string[];
   techniques_used?: string[];
+}
+
+// Investigation Graph types
+export interface GraphNode {
+  id: string;
+  type: string;
+  label: string;
+  metadata: Record<string, unknown>;
+  severity: string;
+  timestamp?: string;
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  relationship: string;
+  metadata: Record<string, unknown>;
+  confidence: number;
+  label: string;
+}
+
+export interface EntityLink {
+  entity_type: string;
+  entity_id: string;
+  label: string;
+  api_url: string;
+  action: string;
+}
+
+export interface GraphResponse {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  total_nodes: number;
+  total_edges: number;
+  root_entity?: EntityLink;
+}
+
+export interface SearchResult {
+  entity_type: string;
+  entity_id: string;
+  label: string;
+  description: string;
+  severity: string;
+  timestamp?: string;
+  matched_field: string;
+  matched_value: string;
+  links: EntityLink[];
+}
+
+export interface SearchResponse {
+  results: SearchResult[];
+  total: number;
+  query: string;
+}
+
+export interface UnifiedTimelineItem {
+  timestamp: string;
+  event_type: string;
+  entity_type: string;
+  entity_id: string;
+  label: string;
+  description: string;
+  severity: string;
+  source: string;
+  data: Record<string, unknown>;
+  links: EntityLink[];
 }
 
 export interface AttackerDossier {

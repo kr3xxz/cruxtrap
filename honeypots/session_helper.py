@@ -2,6 +2,9 @@
 
 Self-contained — no external dependencies. Each honeypot Dockerfile
 must COPY this file alongside the honeypot script so the import works.
+
+Telemetry origin is assigned at the earliest possible point.
+Downstream components must propagate origin unchanged.
 """
 
 import os
@@ -9,7 +12,7 @@ import json
 import uuid
 import logging
 from enum import Enum
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 import redis.asyncio as aioredis
@@ -19,6 +22,20 @@ logger = logging.getLogger(__name__)
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
 REDIS_PORT = int(os.environ.get("REDIS_PORT", 6379))
 SESSION_STREAM_PREFIX = "honeypot:session"
+SESSION_ACTIONS_STREAM = "honeypot:session:actions"
+
+
+class TelemetryOrigin(str, Enum):
+    """Immutable origin — assigned once at telemetry generation."""
+    ATTACKER = "attacker"
+    HEALTHCHECK = "healthcheck"
+    SIMULATION = "simulation"
+    DEMO = "demo"
+    REPLAY = "replay"
+    INTEGRATION_TEST = "integration_test"
+    INTERNAL = "internal"
+    ANALYST = "analyst"
+    SYSTEM = "system"
 
 
 class ActionType(str, Enum):
@@ -33,9 +50,7 @@ class ActionType(str, Enum):
     FILE_UPLOAD = "file_upload"
     FILE_DOWNLOAD = "file_download"
     FILE_ACCESS = "file_access"
-    FILE_OPEN = "file_open"
     QUERY = "query"
-    USE_DATABASE = "use_database"
     REQUEST = "request"
     RESPONSE = "response"
     PROBE = "probe"
@@ -45,57 +60,11 @@ class ActionType(str, Enum):
     NEGOTIATION = "negotiation"
     ENUMERATION = "enumeration"
     CREDENTIAL_CAPTURE = "credential_capture"
-    CONFIRM_ACTIVE = "confirm_active"
     C2_BEACON = "c2_beacon"
     DATA_EXFIL = "data_exfil"
     TUNNELING = "tunneling"
     RECON = "recon"
-    MESSAGE = "message"
     ERROR = "error"
-    SMB_NEGOTIATE = "smb_negotiate"
-    SMB_SESSION_SETUP = "smb_session_setup"
-    SMB_TREE_CONNECT = "smb_tree_connect"
-    SMB_CREATE = "smb_create"
-    SMB_CLOSE = "smb_close"
-    SMB_READ = "smb_read"
-    SMB_WRITE = "smb_write"
-    SMB_IOCTL = "smb_ioctl"
-    SMB_LOGOFF = "smb_logoff"
-    FTP_AUTH = "ftp_auth"
-    FTP_RETR = "ftp_retr"
-    FTP_STOR = "ftp_stor"
-    MYSQL_CONNECT = "mysql_connect"
-    MYSQL_LOGIN = "mysql_login"
-    MYSQL_QUERY = "mysql_query"
-    REDIS_CONNECT = "redis_connect"
-    REDIS_COMMAND = "redis_command"
-    RDP_CONNECT = "rdp_connect"
-    RDP_NEGOTIATE = "rdp_negotiate"
-    RDP_NTLM = "rdp_ntlm"
-    RDP_MCS = "rdp_mcs"
-    RDP_KEYSTROKE = "rdp_keystroke"
-    RDP_CONFIRM_ACTIVE = "rdp_confirm_active"
-    SMB_CONNECT = "smb_connect"
-    SMB_LOGIN = "smb_login"
-    SMB_DISCONNECT = "smb_disconnect"
-    HTTP_REQUEST = "http_request"
-    SHELL_COMMAND = "shell_command"
-    ENABLE_PASSWORD = "enable_password"
-    SMB_FILE_READ = "smb_file_read"
-    SMB_FILE_WRITE = "smb_file_write"
-    SMB_FILE_DELETE = "smb_file_delete"
-    MYSQL_USE_DB = "mysql_use_db"
-    FTP_CONNECT = "ftp_connect"
-    FTP_LOGIN = "ftp_login"
-    FTP_FILE_GET = "ftp_file_get"
-    FTP_FILE_PUT = "ftp_file_put"
-    FTP_DISCONNECT = "ftp_disconnect"
-    TELNET_CONNECT = "telnet_connect"
-    TELNET_LOGIN = "telnet_login"
-    TELNET_COMMAND = "telnet_command"
-    TELNET_CREDENTIAL = "telnet_credential"
-    TELNET_DISCONNECT = "telnet_disconnect"
-    CONFIG_ACCESS = "config_access"
 
 
 class Direction(str, Enum):
@@ -104,8 +73,35 @@ class Direction(str, Enum):
     INTERNAL = "internal"
 
 
+# Origins that produce sessions (should be tracked by session recorder)
+ORIGIN_PRODUCES_SESSION = frozenset({
+    TelemetryOrigin.ATTACKER.value,
+    TelemetryOrigin.HEALTHCHECK.value,
+    TelemetryOrigin.DEMO.value,
+    TelemetryOrigin.SIMULATION.value,
+    TelemetryOrigin.REPLAY.value,
+})
+
+# Origins that represent real external attackers
+ORIGIN_IS_ATTACKER = frozenset({
+    TelemetryOrigin.ATTACKER.value,
+})
+
+# Origins that are internal/infrastructure (excluded from campaigns, alerts)
+ORIGIN_IS_INTERNAL = frozenset({
+    TelemetryOrigin.HEALTHCHECK.value,
+    TelemetryOrigin.DEMO.value,
+    TelemetryOrigin.SIMULATION.value,
+    TelemetryOrigin.REPLAY.value,
+    TelemetryOrigin.INTEGRATION_TEST.value,
+    TelemetryOrigin.INTERNAL.value,
+    TelemetryOrigin.ANALYST.value,
+    TelemetryOrigin.SYSTEM.value,
+})
+
+
 def make_session_id(honeypot: str, src_ip: str, src_port: int) -> str:
-    raw = f"{honeypot}:{src_ip}:{src_port}:{datetime.utcnow().timestamp()}"
+    raw = f"{honeypot}:{src_ip}:{src_port}:{datetime.now(timezone.utc).timestamp()}"
     return str(uuid.uuid5(uuid.NAMESPACE_DNS, raw))
 
 
@@ -123,6 +119,7 @@ def make_session_event(
     raw: str,
     direction: Direction = Direction.INBOUND,
     src_port: Optional[int] = None,
+    origin: str = TelemetryOrigin.ATTACKER.value,
 ) -> dict:
     return {
         "session_id": session_id,
@@ -136,12 +133,12 @@ def make_session_event(
         "data": json.dumps(data),
         "raw": raw,
         "direction": direction.value if isinstance(direction, Direction) else direction,
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "origin": origin,
     }
 
 
 def serialize_event(event: dict) -> dict:
-    """Convert session event dict to Redis stream-friendly flat dict."""
     result = {}
     for k, v in event.items():
         if isinstance(v, (dict, list)):
@@ -159,12 +156,20 @@ class SessionEmitter:
     """Emits per-action session events to a Redis stream.
 
     Each honeypot creates one emitter per attacker connection.
+    Origin is set here and must propagate unchanged through the pipeline.
     """
 
-    def __init__(self, honeypot: str, src_ip: str, src_port: int = 0):
+    def __init__(
+        self,
+        honeypot: str,
+        src_ip: str,
+        src_port: int = 0,
+        origin: str = TelemetryOrigin.ATTACKER.value,
+    ):
         self.honeypot = honeypot
         self.src_ip = src_ip
         self.src_port = src_port
+        self.origin = origin
         self._redis: Optional[aioredis.Redis] = None
         self.session_id = make_session_id(honeypot, src_ip, src_port)
         self._stream_key = session_stream_key(honeypot, self.session_id)
@@ -202,11 +207,12 @@ class SessionEmitter:
             raw=raw,
             direction=direction,
             src_port=self.src_port,
+            origin=self.origin,
         )
+        serialized = serialize_event(event)
         try:
-            await self._redis.xadd(
-                self._stream_key, serialize_event(event), maxlen=10000
-            )
+            await self._redis.xadd(self._stream_key, serialized, maxlen=10000)
+            await self._redis.xadd(SESSION_ACTIONS_STREAM, serialized, maxlen=100000)
         except Exception as e:
             logger.warning(f"Session emit failed: {e}")
 
@@ -215,10 +221,11 @@ class SessionEmitter:
             ActionType.CONNECTION, extra_data, f"Connection from {self.src_ip}"
         )
 
-    async def emit_disconnection(self, reason: str = ""):
+    async def emit_disconnection(self, reason: str = "", **extra_data):
+        data = {"reason": reason, **extra_data}
         await self.emit(
             ActionType.DISCONNECTION,
-            {"reason": reason},
+            data,
             f"Disconnection: {reason}",
             direction=Direction.OUTBOUND,
         )
@@ -311,12 +318,7 @@ class SessionEmitter:
     ):
         await self.emit(
             ActionType.CREDENTIAL_CAPTURE,
-            {
-                "service": service,
-                "username": username,
-                "password": password,
-                **extra_data,
-            },
+            {"service": service, "username": username, "password": password, **extra_data},
             f"Credential capture: {service} -> {username}:{password}",
         )
 
@@ -370,5 +372,4 @@ class SessionEmitter:
             self._redis = None
 
     def reset_redis(self):
-        """Force Redis reconnection on next emit. Sync-safe helper."""
         self._redis = None

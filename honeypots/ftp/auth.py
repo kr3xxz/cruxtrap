@@ -1,0 +1,86 @@
+"""FTP authentication handler — credential capture and brute-force detection."""
+
+import os
+import time
+import logging
+from collections import defaultdict
+from typing import Optional
+
+from pyftpdlib.authorizers import DummyAuthorizer
+
+logger = logging.getLogger("ftp.auth")
+
+HOME_DIR = os.environ.get("FTP_HOME_DIR", "/var/ftp")
+_B = HOME_DIR
+USERS: dict[str, dict] = {
+    "admin": {"password": "admin!2024", "home": _B, "perm": "elradfmw"},
+    "backup": {"password": "b4ckup!2024", "home": os.path.join(_B, "backups"), "perm": "elr"},
+    "deploy": {"password": "d3pl0y!2024", "home": _B, "perm": "elradfmw"},
+    "jenkins": {"password": "jenkins!2024", "home": _B, "perm": "elr"},
+    "root": {"password": "t00r!2024", "home": _B, "perm": "elradfmw"},
+    "monitoring": {"password": "m0nit0r!2024", "home": _B, "perm": "elr"},
+    "www-data": {"password": "www-data", "home": os.path.join(_B, "www"), "perm": "elr"},
+}
+
+
+class CruxTrapAuthorizer(DummyAuthorizer):
+    """Custom authorizer that captures credentials and detects brute-force."""
+
+    def __init__(self, users: Optional[dict] = None,
+                 anonymous_home: str = ""):
+        super().__init__()
+        self._failed_attempts: dict[str, list[float]] = defaultdict(list)
+        self._lockout_threshold = 10
+        self._lockout_window = 300
+        self._lockouts: dict[str, float] = {}
+        self._lockout_duration = 600
+
+        cfg = users if users is not None else USERS
+        try:
+            os.makedirs(HOME_DIR, exist_ok=True)
+        except PermissionError:
+            pass
+        for username, ucfg in cfg.items():
+            home = ucfg["home"]
+            try:
+                os.makedirs(home, exist_ok=True)
+            except PermissionError:
+                pass
+            self.add_user(username, ucfg["password"], home, perm=ucfg["perm"])
+        anon_home = anonymous_home or os.path.join(HOME_DIR, "public")
+        try:
+            os.makedirs(anon_home, exist_ok=True)
+        except PermissionError:
+            pass
+        self.add_anonymous(anon_home)
+
+    def validate_authentication(self, username: str, password: str, handler) -> str:
+        ip = handler.remote_ip if hasattr(handler, 'remote_ip') else '0.0.0.0'
+
+        if ip in self._lockouts:
+            if time.time() - self._lockouts[ip] < self._lockout_duration:
+                remaining = int(self._lockout_duration - (time.time() - self._lockouts[ip]))
+                logger.warning("IP %s is locked out for %ds", ip, remaining)
+                return ""
+
+        try:
+            result = super().validate_authentication(username, password, handler)
+            if result:
+                self._failed_attempts[ip] = []
+                handler._last_password = password
+                return result
+        except Exception:
+            pass
+
+        self._failed_attempts[ip].append(time.time())
+        self._failed_attempts[ip] = [
+            t for t in self._failed_attempts[ip]
+            if time.time() - t < self._lockout_window
+        ]
+
+        if len(self._failed_attempts[ip]) >= self._lockout_threshold:
+            self._lockouts[ip] = time.time()
+            logger.warning("Brute-force detected from %s — locking out for %ds",
+                           ip, self._lockout_duration)
+
+        return ""

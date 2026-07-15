@@ -242,26 +242,44 @@ class CorrelationGraph:
         """Store campaign data to PostgreSQL."""
         if not self.pg_pool:
             return
+        campaign_id = campaign_info["campaign_id"]
+        event_ids = json.dumps(
+            [s["session_id"] for s in campaign_info.get("linked_sessions", [])]
+        )
+        ips = json.dumps([campaign_info.get("ip")])
+        honeypots = json.dumps(campaign_info.get("honeypots_involved", []))
+        now = datetime.now(timezone.utc)
+        linked = json.dumps(campaign_info.get("linked_sessions", []))
+        score = max(
+            s["score"]
+            for s in campaign_info.get("linked_sessions", [{"score": 0}])
+        )
+
         async with self.pg_pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO attacker_campaigns (campaign_id, session_ids, ips, honeypots, first_seen, last_seen, score, linked_sessions)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-                ON CONFLICT (campaign_id) DO UPDATE SET
-                    session_ids = $2, ips = $3, honeypots = $4,
-                    last_seen = $6, score = $7, linked_sessions = $8
+                INSERT INTO attacker_campaigns (id, attacker_ip, start_time, end_time,
+                   honeypots_touched, event_count, severity_score, severity, event_ids,
+                   techniques_used, mitre_techniques, timeline, is_active,
+                   attack_types, tools_detected)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                ON CONFLICT (id) DO UPDATE SET
+                    end_time = $4, event_count = $6, severity_score = $7,
+                    event_ids = $9, timeline = $12, updated_at = NOW()
             """,
-                campaign_info["campaign_id"],
-                json.dumps(
-                    [s["session_id"] for s in campaign_info.get("linked_sessions", [])]
-                ),
-                json.dumps([campaign_info.get("ip")]),
-                json.dumps(campaign_info.get("honeypots_involved", [])),
-                datetime.now(timezone.utc),
-                datetime.now(timezone.utc),
-                max(
-                    s["score"]
-                    for s in campaign_info.get("linked_sessions", [{"score": 0}])
-                ),
-                json.dumps(campaign_info.get("linked_sessions", [])),
+                campaign_id,
+                campaign_info.get("ip"),
+                now,
+                now,
+                honeypots,
+                len(campaign_info.get("linked_sessions", [])),
+                score,
+                "medium",
+                event_ids,
+                "[]",
+                "[]",
+                linked,
+                True,
+                "[]",
+                "[]",
             )

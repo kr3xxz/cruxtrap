@@ -3,6 +3,7 @@ per honeypot type from raw event data. Runs in the enricher pipeline to set
 attack_type, tool_name, confidence, and MITRE ATT&CK fields on every event."""
 
 import re
+import json
 import logging
 
 logger = logging.getLogger("pipeline.fingerprinter")
@@ -100,6 +101,62 @@ HTTP_XSS_PATTERNS = [
     re.compile(r"(<img)|(<svg)|(<iframe)|(<body)|(<input)", re.I),
     re.compile(r"(javascript:)|(data:)|(vbscript:)", re.I),
 ]
+
+HTTP_JWT_PATTERNS = [
+    re.compile(r"^eyJ[a-zA-Z0-9_-]+\.eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+$", re.I),
+    re.compile(r"Bearer\s+eyJ", re.I),
+]
+
+HTTP_SSRF_PATTERNS = [
+    re.compile(r"(file://|gopher://|dict://|ftp://)", re.I),
+    re.compile(r"(169\.254\.169\.254|metadata\.google\.internal|metadata\.amazonaws)", re.I),
+    re.compile(r"(localhost|127\.0\.0\.1|0\.0\.0\.0)(:|%3a)\d{1,5}", re.I),
+]
+
+HTTP_API_ABUSE_PATTERNS = [
+    re.compile(r"/(graphql|query|gql)", re.I),
+    re.compile(r" introspection|__schema|__type", re.I),
+    re.compile(r"Content-Type:\s*application/graphql", re.I),
+    re.compile(r"/(api/v\d|v\d/api|rest/v\d).*(\*|all|bulk|mass)", re.I),
+    re.compile(r"/(swagger|openapi|api-docs|api/doc|docs/)", re.I),
+]
+
+HTTP_PATH_TRAVERSAL_ENHANCED = [
+    re.compile(r"(\.\.%252f|\.\.%c0%ae|\.\.%252e%252e)", re.I),
+    re.compile(r"(%00|null|null|None)", re.I),
+]
+
+HTTP_LFI_PATTERNS = [
+    re.compile(r"(\.\./)|(\.\.\\)|(\.\.%2f)|(\.\.%5c)", re.I),
+    re.compile(r"(/etc/passwd)|(/windows/win\.ini)|(/boot\.ini)", re.I),
+    re.compile(r"(file://)|(php://)|(expect://)", re.I),
+    re.compile(r"(/proc/self|/proc/1/environ|/proc/net/fib)", re.I),
+]
+
+HTTP_BODY_ATTACK_PATTERNS = {
+    "sql_injection": [
+        re.compile(r"(union.*select)|(select.*from)|(insert.*into)|(drop.*table)", re.I),
+        re.compile(r"(admin'?--)|('?or'?\s*'?\d'\s*'?='?\"?)", re.I),
+        re.compile(r"(waitfor|delay|pg_sleep|sleep\(|benchmark)", re.I),
+    ],
+    "xss": [
+        re.compile(r"(<script|</script)", re.I),
+        re.compile(r"(onload=|onerror=|onclick=|onmouse)", re.I),
+    ],
+    "command_injection": [
+        re.compile(r"(;\s*(cat|curl|wget|id|whoami|uname|nmap|nc)\s)", re.I),
+        re.compile(r"(\|\s*(cat|curl|wget|bash|sh)\s)", re.I),
+        re.compile(r"(`.*(cat|curl|wget|id).*`)", re.I),
+        re.compile(r"(\$\(.*(cat|curl|wget|id).*\))", re.I),
+    ],
+    "ssrf": [
+        re.compile(r"(url|uri|dest|target|file|path)\s*[=:]\s*(http|https|ftp|gopher)", re.I),
+    ],
+    "xxe": [
+        re.compile(r"<!ENTITY|<\!DOCTYPE|<!ELEMENT", re.I),
+        re.compile(r"(ENTITY\s+SYSTEM)", re.I),
+    ],
+}
 
 HTTP_LFI_PATTERNS = [
     re.compile(r"(\.\./)|(\.\.\\)|(\.\.%2f)|(\.\.%5c)", re.I),
@@ -292,13 +349,23 @@ TELNET_IOT_PATTERNS = [
 
 FTP_ATTACK_PATTERNS = [
     (re.compile(r"(\.\./)|(\.\.\\)", re.I), "path_traversal", "directory_traversal"),
-    (re.compile(r"admin|root|test|anonymous", re.I), "brute_force", "brute_force"),
+    (re.compile(r"admin|root|test", re.I), "brute_force", "brute_force"),
+    (re.compile(r"^anonymous$", re.I), "anonymous_login", "credential_access"),
     (
         re.compile(r"RETR\s+/etc|RETR\s+/var|RETR\s+/windows", re.I),
         "path_traversal",
         "data_exfiltration",
     ),
     (re.compile(r"PORT\s+0,0,0,0|PORT\s+127,0,0,1", re.I), "ftp_scan", "port_scan"),
+    (re.compile(r"RETR\s+.*passwd|RETR\s+.*shadow|RETR\s+.*credential", re.I), "credential_access", "credential_access"),
+    (re.compile(r"RETR\s+.*\.sql|RETR\s+.*\.dump|RETR\s+.*\.backup", re.I), "data_exfil", "data_exfiltration"),
+    (re.compile(r"RETR\s+.*\.xlsx|RETR\s+.*\.xls|RETR\s+.*\.csv|RETR\s+.*payroll", re.I), "data_exfil", "data_exfiltration"),
+    (re.compile(r"STOR\s+.*\.exe|STOR\s+.*\.dll|STOR\s+.*\.bat|STOR\s+.*\.ps1", re.I), "payload_delivery", "payload_delivery"),
+    (re.compile(r"STOR\s+.*\.php|STOR\s+.*\.asp|STOR\s+.*\.jsp|STOR\s+.*\.pl", re.I), "web_shell_upload", "payload_delivery"),
+    (re.compile(r"RETR\s+.*\.pem|RETR\s+.*\.key|RETR\s+.*cert|RETR\s+.*\.p12", re.I), "credential_access", "credential_access"),
+    (re.compile(r"CWD\s+\.\.|CWD\s+/|CWD\s+\.\./\.\.", re.I), "path_traversal", "directory_traversal"),
+    (re.compile(r"USER\s+anonymous|USER\s+ftp|USER\s+guest", re.I), "anonymous_login", "credential_access"),
+    (re.compile(r"ACCT\s+|SMNT\s+|ALLO\s+", re.I), "ftp_scan", "port_scan"),
 ]
 
 # ─── SMB Attack Signatures ──────────────────────────────────────────
@@ -334,8 +401,6 @@ def _extract_data(event: dict) -> dict:
         return data
     if isinstance(data, str):
         try:
-            import json
-
             return json.loads(data)
         except (json.JSONDecodeError, TypeError):
             pass
@@ -425,10 +490,23 @@ def fingerprint_event(event: dict) -> dict:
     return result
 
 
+def _get_body(data: dict, raw: str = "") -> str:
+    body = data.get("body", data.get("payload", ""))
+    if not body and raw:
+        # Extract body after headers (split on double newline)
+        parts = raw.split("\\n\\n", 1)
+        if len(parts) > 1:
+            body = parts[1]
+    return body or ""
+
+
 def _fingerprint_http(event: dict, data: dict, raw: str) -> dict:
     ua = _get_ua(data, raw)
     path = _get_path(data, event)
     query = _get_query(data)
+    body = _get_body(data, raw)
+    combined = f"{query} {path}"
+    combined_all = f"{query} {path} {body}"
 
     best_tool = None
     best_attack = None
@@ -462,7 +540,6 @@ def _fingerprint_http(event: dict, data: dict, raw: str) -> dict:
 
     # Check SQL injection in query/path
     if best_confidence < 0.9:
-        combined = f"{query} {path}"
         for sqli_re in HTTP_SQLI_PATTERNS:
             if sqli_re.search(combined):
                 if best_confidence < 0.95:
@@ -475,11 +552,11 @@ def _fingerprint_http(event: dict, data: dict, raw: str) -> dict:
                 break
 
     # Check XSS
-    if best_confidence < 0.85 and query:
+    if best_confidence < 0.85:
         for xss_re in HTTP_XSS_PATTERNS:
-            if xss_re.search(query):
+            if xss_re.search(combined) or xss_re.search(body):
                 best_tool = best_tool or "generic_scanner"
-                best_attack = "sql_injection"
+                best_attack = "xss"
                 best_confidence = max(best_confidence, 0.8)
                 best_mitre_id = "T1059.007"
                 best_mitre_name = "Cross-Site Scripting"
@@ -489,13 +566,83 @@ def _fingerprint_http(event: dict, data: dict, raw: str) -> dict:
     # Check LFI
     if best_confidence < 0.85:
         for lfi_re in HTTP_LFI_PATTERNS:
-            if lfi_re.search(path) or lfi_re.search(query):
+            if lfi_re.search(combined):
                 best_tool = best_tool or "nikto"
                 best_attack = "directory_traversal"
                 best_confidence = max(best_confidence, 0.85)
                 best_mitre_id = "T1005"
                 best_mitre_name = "Local File Inclusion"
                 best_mitre_tactic = "collection"
+                break
+
+    # Check SSRF
+    if best_confidence < 0.85:
+        for ssrf_re in HTTP_SSRF_PATTERNS:
+            if ssrf_re.search(combined) or ssrf_re.search(body):
+                best_tool = best_tool or "nikto"
+                best_attack = "vulnerability_scan"
+                best_confidence = max(best_confidence, 0.8)
+                best_mitre_id = "T1190"
+                best_mitre_name = "Server-Side Request Forgery"
+                best_mitre_tactic = "initial_access"
+                break
+
+    # Check GraphQL introspection / API abuse
+    if best_confidence < 0.85:
+        for api_re in HTTP_API_ABUSE_PATTERNS:
+            if api_re.search(path) or api_re.search(body):
+                best_tool = best_tool or "nikto"
+                best_attack = "vulnerability_scan"
+                best_confidence = max(best_confidence, 0.75)
+                break
+
+    # Check JWT token exposure
+    if best_confidence < 0.5:
+        for jwt_re in HTTP_JWT_PATTERNS:
+            if jwt_re.search(path) or jwt_re.search(query) or jwt_re.search(body):
+                best_tool = best_tool or "generic_scanner"
+                best_attack = "information_disclosure"
+                best_confidence = max(best_confidence, 0.6)
+                best_mitre_id = "T1213"
+                best_mitre_name = "Credential Disclosure"
+                best_mitre_tactic = "credential_access"
+                break
+
+    # Enhanced path traversal (encoded variants)
+    if best_confidence < 0.8:
+        for traversal_re in HTTP_PATH_TRAVERSAL_ENHANCED:
+            if traversal_re.search(path) or traversal_re.search(query):
+                best_tool = best_tool or "dirbuster"
+                best_attack = "directory_traversal"
+                best_confidence = max(best_confidence, 0.8)
+                best_mitre_id = "T1005"
+                best_mitre_name = "Directory Traversal (encoded)"
+                best_mitre_tactic = "collection"
+                break
+
+    # Body-based attack detection
+    if best_confidence < 0.9 and body:
+        for body_attack_type, body_patterns in HTTP_BODY_ATTACK_PATTERNS.items():
+            for body_re in body_patterns:
+                if body_re.search(body):
+                    best_tool = best_tool or "metasploit"
+                    best_attack = body_attack_type
+                    best_confidence = max(best_confidence, 0.85)
+                    break
+            # If we found a match, stop checking other body categories
+            # if best_attack == body_attack_type:  # simpler: just take first
+            #     break
+
+    # Check command injection across all fields
+    if best_confidence < 0.85:
+        for ci_re in HTTP_BODY_ATTACK_PATTERNS["command_injection"]:
+            if ci_re.search(combined_all):
+                best_tool = best_tool or "metasploit"
+                best_attack = "code_execution"
+                best_confidence = max(best_confidence, 0.85)
+                best_mitre_id = "T1203"
+                best_mitre_name = "Command Injection"
+                best_mitre_tactic = "execution"
                 break
 
     # Check for generic scanning (many random paths)
@@ -666,21 +813,101 @@ def _fingerprint_telnet(event: dict, data: dict, raw: str) -> dict:
     }
 
 
+FTP_MITRE_MAP = {
+    "directory_traversal": ("T1190", "Exploit Public-Facing Application", "initial_access"),
+    "data_exfiltration": ("T1048", "Exfiltration Over Alternative Protocol", "exfiltration"),
+    "brute_force": ("T1110", "Brute Force", "credential_access"),
+    "credential_access": ("T1003", "OS Credential Dumping", "credential_access"),
+    "port_scan": ("T1046", "Network Service Discovery", "discovery"),
+    "payload_delivery": ("T1204.002", "User Execution: Malicious File", "execution"),
+    "anonymous_login": ("T1078.001", "Default Accounts", "defense_evasion"),
+}
+
+FTP_CLIENT_SIGNATURES = [
+    (re.compile(r"FileZilla", re.I), "filezilla", "normal_traffic"),
+    (re.compile(r"WinSCP|winscp", re.I), "winscp", "normal_traffic"),
+    (re.compile(r"FlashFXP", re.I), "flashfxp", "normal_traffic"),
+    (re.compile(r"CuteFTP", re.I), "cuteftp", "normal_traffic"),
+    (re.compile(r"SmartFTP", re.I), "smartftp", "normal_traffic"),
+    (re.compile(r"Transmit", re.I), "transmit", "normal_traffic"),
+    (re.compile(r"Cyberduck", re.I), "cyberduck", "normal_traffic"),
+    (re.compile(r"WS_FTP", re.I), "ws_ftp", "normal_traffic"),
+    (re.compile(r"TotalCommander|totalcmd", re.I), "total_commander", "normal_traffic"),
+    (re.compile(r"lftp|LFTP", re.I), "lftp", "normal_traffic"),
+    (re.compile(r"ncftp|NcFTP", re.I), "ncftp", "normal_traffic"),
+    (re.compile(r"curl.*ftp", re.I), "curl", "normal_traffic"),
+    (re.compile(r"wget.*ftp", re.I), "wget", "normal_traffic"),
+    (re.compile(r"python.*ftplib|ftplib", re.I), "python_ftplib", "normal_traffic"),
+]
+
+
 def _fingerprint_ftp(event: dict, data: dict, raw: str) -> dict:
     command = _get_command(event)
     combined = f"{command} {raw}"
 
     for pattern, tool_name, attack_type in FTP_ATTACK_PATTERNS:
         if isinstance(combined, str) and pattern.search(combined):
+            mid, mname, mtac = FTP_MITRE_MAP.get(attack_type, (None, None, None))
             return {
                 "attack_type": attack_type,
                 "tool_name": tool_name,
-                "confidence": 0.8,
-                "mitre_technique_id": "T1190"
-                if attack_type == "directory_traversal"
-                else None,
-                "mitre_technique_name": None,
-                "mitre_tactic": None,
+                "confidence": 0.85,
+                "mitre_technique_id": mid,
+                "mitre_technique_name": mname,
+                "mitre_tactic": mtac,
+            }
+
+    event_type = event.get("event_type", "")
+    if event_type == "login_success":
+        return {
+            "attack_type": "brute_force",
+            "tool_name": None,
+            "confidence": 0.3,
+            "mitre_technique_id": "T1110",
+            "mitre_technique_name": "Brute Force",
+            "mitre_tactic": "credential_access",
+        }
+
+    if event_type == "login_failure":
+        return {
+            "attack_type": "brute_force",
+            "tool_name": None,
+            "confidence": 0.5,
+            "mitre_technique_id": "T1110",
+            "mitre_technique_name": "Brute Force",
+            "mitre_tactic": "credential_access",
+        }
+
+    if event_type == "file_upload":
+        return {
+            "attack_type": "payload_delivery",
+            "tool_name": None,
+            "confidence": 0.5,
+            "mitre_technique_id": "T1204.002",
+            "mitre_technique_name": "User Execution: Malicious File",
+            "mitre_tactic": "execution",
+        }
+
+    if event_type == "sensitive_file_download":
+        return {
+            "attack_type": "data_exfiltration",
+            "tool_name": None,
+            "confidence": 0.6,
+            "mitre_technique_id": "T1048",
+            "mitre_technique_name": "Exfiltration Over Alternative Protocol",
+            "mitre_tactic": "exfiltration",
+        }
+
+    if event_type == "attack_detected":
+        at = data.get("attack_type", "")
+        if at == "data_exfiltration":
+            return {
+                "attack_type": "data_exfiltration",
+                "tool_name": None,
+                "confidence": 0.9,
+                "mitre_technique_id": "T1048",
+                "mitre_technique_name": "Exfiltration Over Alternative Protocol",
+                "mitre_tactic": "exfiltration",
             }
 
     return {
@@ -727,6 +954,7 @@ def _fingerprint_generic(event: dict, data: dict, raw: str) -> dict:
     if event_type in (
         "login_attempt",
         "login_failed",
+        "login_failure",
         "cowrie.login.failed",
         "cowrie.login.success",
     ):
@@ -734,6 +962,16 @@ def _fingerprint_generic(event: dict, data: dict, raw: str) -> dict:
             "attack_type": "brute_force",
             "tool_name": None,
             "confidence": 0.5,
+            "mitre_technique_id": "T1110",
+            "mitre_technique_name": "Brute Force",
+            "mitre_tactic": "credential_access",
+        }
+
+    if event_type in ("login_success",):
+        return {
+            "attack_type": "brute_force",
+            "tool_name": None,
+            "confidence": 0.3,
             "mitre_technique_id": "T1110",
             "mitre_technique_name": "Brute Force",
             "mitre_tactic": "credential_access",
@@ -747,6 +985,16 @@ def _fingerprint_generic(event: dict, data: dict, raw: str) -> dict:
             "mitre_technique_id": "T1046",
             "mitre_technique_name": "Network Service Discovery",
             "mitre_tactic": "discovery",
+        }
+
+    if event_type in ("file_upload", "sensitive_file_download"):
+        return {
+            "attack_type": "data_exfiltration",
+            "tool_name": None,
+            "confidence": 0.5,
+            "mitre_technique_id": "T1048",
+            "mitre_technique_name": "Exfiltration Over Alternative Protocol",
+            "mitre_tactic": "exfiltration",
         }
 
     return {

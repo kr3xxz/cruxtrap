@@ -2,13 +2,13 @@
 
 import logging
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from api.dependencies import get_db_connection
+from api.dependencies import get_pg
 
 logger = logging.getLogger("api.blocked_ips")
 router = APIRouter(prefix="/api/blocked-ips", tags=["blocked-ips"])
@@ -44,18 +44,18 @@ class BlockResult(BaseModel):
 @router.get("")
 async def list_blocked(
     active_only: bool = Query(True, alias="active_only"),
-    conn=Depends(get_db_connection),
+    pg=Depends(get_pg),
 ):
-    if conn is None:
+    if pg is None:
         raise HTTPException(503, "Database unavailable")
     if active_only:
-        rows = await conn.fetch(
+        rows = await pg.fetch(
             "SELECT id, ip, reason, source, confidence, attack_type, "
             "blocked_at, expires_at, is_active "
             "FROM blocked_ips WHERE is_active = true ORDER BY blocked_at DESC"
         )
     else:
-        rows = await conn.fetch(
+        rows = await pg.fetch(
             "SELECT id, ip, reason, source, confidence, attack_type, "
             "blocked_at, expires_at, is_active "
             "FROM blocked_ips ORDER BY blocked_at DESC"
@@ -66,21 +66,21 @@ async def list_blocked(
 @router.post("")
 async def block_ip(
     req: BlockIPRequest,
-    conn=Depends(get_db_connection),
+    pg=Depends(get_pg),
 ):
-    if conn is None:
+    if pg is None:
         raise HTTPException(503, "Database unavailable")
-    existing = await conn.fetchrow(
+    existing = await pg.fetchrow(
         "SELECT id FROM blocked_ips WHERE ip = $1 AND is_active = true", req.ip
     )
     if existing:
         raise HTTPException(409, "IP already blocked")
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     expires_at = now + timedelta(hours=req.expires_hours) if req.expires_hours else None
     record_id = str(uuid.uuid4())
-    await conn.execute(
+    await pg.execute(
         "INSERT INTO blocked_ips (id, ip, reason, source, confidence, attack_type, "
-        "blocked_at, expires_at, is_active) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,true)",
+        "blocked_at, expires_at, is_active, event_ids) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,true,'[]')",
         record_id,
         req.ip,
         req.reason,
@@ -96,11 +96,11 @@ async def block_ip(
 @router.delete("/{ip}")
 async def unblock_ip(
     ip: str,
-    conn=Depends(get_db_connection),
+    pg=Depends(get_pg),
 ):
-    if conn is None:
+    if pg is None:
         raise HTTPException(503, "Database unavailable")
-    result = await conn.execute(
+    result = await pg.execute(
         "UPDATE blocked_ips SET is_active = false, unblocked_at = NOW() "
         "WHERE ip = $1 AND is_active = true",
         ip,
@@ -113,11 +113,11 @@ async def unblock_ip(
 @router.get("/check/{ip}")
 async def check_blocked(
     ip: str,
-    conn=Depends(get_db_connection),
+    pg=Depends(get_pg),
 ):
-    if conn is None:
+    if pg is None:
         raise HTTPException(503, "Database unavailable")
-    row = await conn.fetchrow(
+    row = await pg.fetchrow(
         "SELECT id FROM blocked_ips WHERE ip = $1 AND is_active = true", ip
     )
     return {"blocked": row is not None}

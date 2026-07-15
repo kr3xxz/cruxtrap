@@ -5,7 +5,7 @@ import json
 import logging
 import math
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 from dataclasses import dataclass, field
 
@@ -477,7 +477,7 @@ class ReIdentificationScorer:
     def update_history(self, session_id: str, signature: Dict[str, Any]) -> None:
         self._feature_history[session_id].append(
             {
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
                 "signature": signature,
             }
         )
@@ -620,8 +620,8 @@ class GraphRelationshipMapper:
                 node_id=ip,
                 node_type="ip",
                 label=f"IP:{ip}",
-                first_seen=datetime.utcnow().isoformat(),
-                last_seen=datetime.utcnow().isoformat(),
+                first_seen=datetime.now(timezone.utc).isoformat(),
+                last_seen=datetime.now(timezone.utc).isoformat(),
                 session_count=1,
                 ip_count=1,
                 metadata={
@@ -638,8 +638,8 @@ class GraphRelationshipMapper:
                 node_id=domain,
                 node_type="domain" if not domain.startswith("ip:") else "ip_alias",
                 label=domain,
-                first_seen=datetime.utcnow().isoformat(),
-                last_seen=datetime.utcnow().isoformat(),
+                first_seen=datetime.now(timezone.utc).isoformat(),
+                last_seen=datetime.now(timezone.utc).isoformat(),
                 session_count=0,
                 ip_count=len(ips),
             )
@@ -654,8 +654,8 @@ class GraphRelationshipMapper:
                         relationship_type="resolves_to",
                         weight=round(weight, 2),
                         evidence=[f"DNS resolution: {ip} -> {domain}"],
-                        first_seen=datetime.utcnow().isoformat(),
-                        last_seen=datetime.utcnow().isoformat(),
+                        first_seen=datetime.now(timezone.utc).isoformat(),
+                        last_seen=datetime.now(timezone.utc).isoformat(),
                     )
                 )
 
@@ -697,8 +697,8 @@ class GraphRelationshipMapper:
                             relationship_type="shared_infrastructure",
                             weight=round(min(1.0, weight), 2),
                             evidence=evidence,
-                            first_seen=datetime.utcnow().isoformat(),
-                            last_seen=datetime.utcnow().isoformat(),
+                            first_seen=datetime.now(timezone.utc).isoformat(),
+                            last_seen=datetime.now(timezone.utc).isoformat(),
                         )
                     )
 

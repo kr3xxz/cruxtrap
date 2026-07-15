@@ -3,7 +3,7 @@
 import random
 import uuid
 import hashlib
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any
 
 import pandas as pd
@@ -118,7 +118,7 @@ def _random_ip() -> str:
 
 
 def _random_ts(base: datetime = None) -> str:
-    base = base or datetime.utcnow()
+    base = base or datetime.now(timezone.utc)
     offset = random.gauss(0, 3600)
     return (base + timedelta(seconds=offset)).isoformat()
 

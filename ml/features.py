@@ -2,7 +2,7 @@
 
 import math
 from typing import List, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 
 import numpy as np
 import pandas as pd
@@ -18,7 +18,7 @@ def extract_features(
     # ─── Time-based features ───────────────────────────────────────
     timestamp = event.get("timestamp", "")
     try:
-        dt = datetime.fromisoformat(timestamp) if timestamp else datetime.utcnow()
+        dt = datetime.fromisoformat(timestamp) if timestamp else datetime.now(timezone.utc)
         features["hour_of_day"] = dt.hour
         features["day_of_week"] = dt.weekday()
         features["is_weekend"] = 1.0 if dt.weekday() >= 5 else 0.0
@@ -212,7 +212,7 @@ def _extract_history_features(
         return features
 
     ip = event.get("src_ip", "")
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     window_60s = [
         h
         for h in history
@@ -263,6 +263,68 @@ def _extract_history_features(
     return features
 
 
+def extract_session_features(session_state: Dict[str, Any]) -> Dict[str, float]:
+    """Extract session-level features from accumulated behavior state.
+
+    These features capture the full session context rather than single events.
+    Designed to work with XGBoost when session history is available.
+    """
+    features = {}
+
+    # Session volume
+    features["session_event_count"] = float(session_state.get("event_count", 0))
+    features["session_command_count"] = float(session_state.get("command_count", 0))
+    features["session_connection_count"] = float(session_state.get("connection_count", 0))
+    features["session_failed_login_count"] = float(session_state.get("failed_login_count", 0))
+    features["session_duration_seconds"] = float(session_state.get("session_duration", 0))
+
+    # Activity rates
+    event_count = features["session_event_count"]
+    duration = max(features["session_duration_seconds"], 1.0)
+    features["session_event_rate"] = round(event_count / duration, 4)
+    features["session_command_rate"] = round(features["session_command_count"] / duration, 4)
+
+    # Diversity metrics
+    features["session_command_diversity"] = float(len(session_state.get("unique_commands", [])))
+    features["session_file_access_count"] = float(len(session_state.get("files_accessed", [])))
+    features["session_directory_count"] = float(len(session_state.get("directories_visited", [])))
+    features["session_credential_count"] = float(len(session_state.get("credentials_used", [])))
+
+    # Boolean flags
+    features["session_successful_login"] = 1.0 if session_state.get("successful_login") else 0.0
+    features["session_c2_tool_downloaded"] = 1.0 if session_state.get("c2_tool_downloaded") else 0.0
+    features["session_c2_beacon_observed"] = 1.0 if session_state.get("c2_beacon_observed") else 0.0
+    features["session_malware_execution"] = 1.0 if session_state.get("malware_execution") else 0.0
+
+    # Payload operations
+    features["session_payload_downloads"] = float(session_state.get("payload_downloads", 0))
+    features["session_payload_uploads"] = float(session_state.get("payload_uploads", 0))
+
+    # Attempts
+    features["session_persistence_attempts"] = float(session_state.get("persistence_attempts", 0))
+    features["session_privesc_attempts"] = float(session_state.get("privesc_attempts", 0))
+
+    # Behavioral scores
+    features["session_automation_score"] = float(session_state.get("automation_score", 1.0))
+    features["session_entropy_score"] = float(session_state.get("entropy_score", 0.0))
+    features["session_risk_score"] = float(session_state.get("risk_score", 0.0))
+
+    # C2 evidence
+    features["session_c2_event_count"] = float(session_state.get("c2_event_count", 0))
+    features["session_c2_interval_consistency"] = float(session_state.get("c2_interval_consistency", 0.0))
+    features["session_c2_intervals_mean"] = (
+        float(np.mean(session_state["c2_intervals"]))
+        if session_state.get("c2_intervals") and len(session_state["c2_intervals"]) > 1
+        else 0.0
+    )
+
+    # MITRE coverage
+    features["session_mitre_tactics"] = float(len(session_state.get("mitre_tactics_observed", [])))
+    features["session_mitre_techniques"] = float(len(session_state.get("mitre_techniques_observed", [])))
+
+    return features
+
+
 def _calc_entropy(text: str) -> float:
     if not text:
         return 0.0
@@ -275,6 +337,101 @@ def _looks_like_base64(text: str) -> bool:
         return False
     b64_chars = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=")
     return sum(1 for c in text if c in b64_chars) / len(text) > 0.85
+
+
+FEATURE_CATEGORIES = {
+    "hour_of_day": "time",
+    "day_of_week": "time",
+    "is_weekend": "time",
+    "is_night": "time",
+    "src_port": "connection",
+    "has_src_port": "connection",
+    "honeypot_ssh": "honeypot",
+    "honeypot_http": "honeypot",
+    "honeypot_ftp": "honeypot",
+    "honeypot_mysql": "honeypot",
+    "honeypot_telnet": "honeypot",
+    "honeypot_rdp": "honeypot",
+    "honeypot_smb": "honeypot",
+    "honeypot_redis": "honeypot",
+    "event_type_connection": "event_type",
+    "event_type_login": "event_type",
+    "event_type_login_attempt": "event_type",
+    "event_type_command": "event_type",
+    "event_type_probe": "event_type",
+    "event_type_credential_capture": "event_type",
+    "event_type_sql_injection_attempt": "event_type",
+    "event_type_canary_access": "event_type",
+    "event_type_ntlm_capture": "event_type",
+    "event_type_file_access": "event_type",
+    "event_type_path_scan": "event_type",
+    "username_length": "credential",
+    "password_length": "credential",
+    "username_entropy": "credential",
+    "password_entropy": "credential",
+    "username_has_digits": "credential",
+    "password_has_digits": "credential",
+    "username_has_special": "credential",
+    "password_has_special": "credential",
+    "username_has_upper": "credential",
+    "password_has_upper": "credential",
+    "username_is_admin": "credential",
+    "username_is_common": "credential",
+    "sql_keyword_count": "payload",
+    "path_depth": "payload",
+    "path_length": "payload",
+    "path_has_extension": "payload",
+    "path_has_double_dot": "payload",
+    "user_agent_length": "payload",
+    "has_common_browser": "payload",
+    "query_param_count": "payload",
+    "method_get": "payload",
+    "method_post": "payload",
+    "command_length": "payload",
+    "command_entropy": "payload",
+    "has_dangerous_command": "payload",
+    "raw_length": "raw",
+    "raw_entropy": "raw",
+    "raw_has_http": "raw",
+    "raw_has_base64": "raw",
+    "events_last_60s": "historical",
+    "unique_ips_last_60s": "historical",
+    "avg_interval_seconds": "historical",
+    "std_interval_seconds": "historical",
+    "connection_frequency": "historical",
+    "attack_rate_per_min": "historical",
+    "honeypots_touched": "historical",
+    "multi_honeypot_attacker": "historical",
+
+    # Session-level features
+    "session_event_count": "session",
+    "session_command_count": "session",
+    "session_connection_count": "session",
+    "session_failed_login_count": "session",
+    "session_duration_seconds": "session",
+    "session_event_rate": "session",
+    "session_command_rate": "session",
+    "session_command_diversity": "session",
+    "session_file_access_count": "session",
+    "session_directory_count": "session",
+    "session_credential_count": "session",
+    "session_successful_login": "session",
+    "session_c2_tool_downloaded": "session",
+    "session_c2_beacon_observed": "session",
+    "session_malware_execution": "session",
+    "session_payload_downloads": "session",
+    "session_payload_uploads": "session",
+    "session_persistence_attempts": "session",
+    "session_privesc_attempts": "session",
+    "session_automation_score": "session",
+    "session_entropy_score": "session",
+    "session_risk_score": "session",
+    "session_c2_event_count": "session",
+    "session_c2_interval_consistency": "session",
+    "session_c2_intervals_mean": "session",
+    "session_mitre_tactics": "session",
+    "session_mitre_techniques": "session",
+}
 
 
 def extract_features_batch(

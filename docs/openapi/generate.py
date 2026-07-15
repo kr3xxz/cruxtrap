@@ -72,9 +72,6 @@ def _generate_fallback_schema() -> dict:
             "GET /api/payloads/stats": "Payload statistics",
             "GET /api/payloads/iocs": "Extracted IOCs",
         },
-        "geo": {
-            "GET /api/geo/heatmap": "Geo heatmap data",
-        },
         "waf": {
             "GET /api/waf/stats": "WAF statistics",
             "GET /api/waf/blocked": "WAF blocked requests",

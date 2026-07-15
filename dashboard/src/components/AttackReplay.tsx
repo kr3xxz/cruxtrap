@@ -5,24 +5,27 @@ import type { AttackEvent } from '../types';
 
 export default function AttackReplay() {
   const [selectedEvent, setSelectedEvent] = useState<AttackEvent | null>(null);
-  const [telnetEvents, setTelnetEvents] = useState<AttackEvent[]>([]);
+  const [events, setEvents] = useState<AttackEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [filterHoneypot, setFilterHoneypot] = useState('');
 
   useEffect(() => {
     let cancelled = false;
-    async function fetchTelnetEvents() {
+    async function fetchEvents() {
       try {
-        const data = await api.getAttacks({ honeypot: 'telnet', page_size: '50' });
-        if (!cancelled) setTelnetEvents(data.items.filter((e) => e.data?.command));
+        const params: Record<string, string> = { page_size: '50' };
+        if (filterHoneypot) params.honeypot = filterHoneypot;
+        const data = await api.getAttacks(params);
+        if (!cancelled) setEvents(data.items.filter((e) => e.data?.command));
       } catch (err) {
-        console.error('Failed to fetch telnet events:', err);
+        console.error('Failed to fetch session events:', err);
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
-    fetchTelnetEvents();
+    fetchEvents();
     return () => { cancelled = true; };
-  }, []);
+  }, [filterHoneypot]);
 
   return (
     <motion.div
@@ -33,14 +36,26 @@ export default function AttackReplay() {
       <h2 className="text-lg font-semibold mb-4 text-white">Session Replay</h2>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-1">
-          <h3 className="text-sm font-medium text-gray-300 mb-2">Session List</h3>
-          {telnetEvents.length === 0 ? (
+          <div className="flex items-center gap-2 mb-2">
+            <h3 className="text-sm font-medium text-gray-300">Session List</h3>
+            <select
+              value={filterHoneypot}
+              onChange={(e) => setFilterHoneypot(e.target.value)}
+              className="ml-auto text-[10px] bg-white/[0.04] border border-white/10 rounded px-1.5 py-0.5 text-gray-400"
+            >
+              <option value="">All</option>
+              <option value="ssh">SSH</option>
+              <option value="http">HTTP</option>
+              <option value="ftp">FTP</option>
+            </select>
+          </div>
+          {events.length === 0 ? (
             <div className="text-center py-8 text-gray-500">
-              <p>No telnet sessions to replay</p>
+              <p>No sessions to replay</p>
             </div>
           ) : (
             <div className="space-y-1 max-h-[500px] overflow-y-auto custom-scrollbar">
-              {telnetEvents.slice(0, 50).map((e) => (
+              {events.slice(0, 50).map((e) => (
                 <motion.button
                   key={e.id}
                   initial={{ opacity: 0, x: -10 }}

@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import logging
 from collections import defaultdict, Counter
-from datetime import datetime
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Set
 
@@ -84,7 +84,7 @@ class DBSCANClusterer:
                     radius=0.0,
                     density=1,
                     coherence=1.0,
-                    created_at=datetime.utcnow().isoformat(),
+                    created_at=datetime.now(timezone.utc).isoformat(),
                 )
             ]
 
@@ -146,7 +146,7 @@ class DBSCANClusterer:
                     radius=round(radius, 4),
                     density=density,
                     coherence=round(coherence, 4),
-                    created_at=datetime.utcnow().isoformat(),
+                    created_at=datetime.now(timezone.utc).isoformat(),
                     metadata={
                         "size": len(session_ids),
                         "noise_count": noise_count,
@@ -168,7 +168,7 @@ class DBSCANClusterer:
                     radius=0.0,
                     density=noise_count,
                     coherence=0.0,
-                    created_at=datetime.utcnow().isoformat(),
+                    created_at=datetime.now(timezone.utc).isoformat(),
                     metadata={"noise": True, "count": noise_count},
                 )
             )

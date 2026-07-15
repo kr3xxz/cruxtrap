@@ -144,6 +144,24 @@ ATTACK_MAP = {
         "tactic": "Initial Access",
         "description": "WordPress admin-ajax.php probe.",
     },
+    "payload_delivery": {
+        "technique_id": "T1204.002",
+        "technique_name": "User Execution: Malicious File",
+        "tactic": "Execution",
+        "description": "Malicious file upload or payload delivery.",
+    },
+    "credential_access": {
+        "technique_id": "T1003",
+        "technique_name": "OS Credential Dumping",
+        "tactic": "Credential Access",
+        "description": "Credential dumping or password file access.",
+    },
+    "anonymous_login": {
+        "technique_id": "T1078.001",
+        "technique_name": "Default Accounts",
+        "tactic": "Defense Evasion",
+        "description": "Login using default or guest accounts.",
+    },
 }
 
 HONEYPOT_TECHNIQUE_MAP = {
@@ -161,11 +179,16 @@ TACTICS_MATRIX = {
     "Initial Access": [
         "T1190",  # Exploit Public-Facing Application
     ],
-    "Execution": [],
+    "Execution": [
+        "T1204.002",  # User Execution: Malicious File
+    ],
     "Persistence": [],
     "Privilege Escalation": [],
-    "Defense Evasion": [],
+    "Defense Evasion": [
+        "T1078.001",  # Default Accounts
+    ],
     "Credential Access": [
+        "T1003",  # OS Credential Dumping
         "T1110",  # Brute Force
         "T1110.001",  # Password Guessing
         "T1110.004",  # Credential Stuffing

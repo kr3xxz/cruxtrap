@@ -1,10 +1,10 @@
-"""Attacker reputation scoring pipeline."""
+"""Attacker reputation scoring pipeline — writes to attacker_profiles."""
 
 import os
 import json
 import asyncio
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 
 import asyncpg
 import redis.asyncio as aioredis
@@ -53,17 +53,32 @@ class AttackerScorer:
                 await asyncio.sleep(3)
 
     async def _score_event(self, event: dict):
+        deserialized = {}
+        for k, v in event.items():
+            try:
+                deserialized[k] = json.loads(v)
+            except (json.JSONDecodeError, TypeError):
+                deserialized[k] = v
+        event = deserialized
         ip = event.get("src_ip", "")
         if not ip:
             return
 
-        severity = event.get("severity", "info")
-        attack_type = event.get("attack_type", "unknown")
+        severity = str(event.get("severity", "info"))
+        attack_type = str(event.get("attack_type", "unknown"))
         is_anomaly = event.get("is_anomaly", False)
         anomaly_score = float(event.get("anomaly_score", 0))
-        is_tor = event.get("is_tor", False)
-        is_proxy = event.get("is_proxy", False)
-        is_scanner = event.get("is_scanner", False)
+
+        def _to_bool(v) -> bool:
+            if isinstance(v, bool):
+                return v
+            if isinstance(v, str):
+                return v.lower() in ("true", "1", "yes")
+            return bool(v)
+
+        is_tor = _to_bool(event.get("is_tor", False))
+        is_proxy = _to_bool(event.get("is_proxy", False))
+        is_scanner = _to_bool(event.get("is_scanner", False))
         campaign_id = event.get("campaign_id")
 
         base_score = SEVERITY_WEIGHTS.get(severity, 1)
@@ -79,12 +94,12 @@ class AttackerScorer:
 
         async with self.pg_pool.acquire() as conn:
             existing = await conn.fetchrow(
-                "SELECT * FROM attacker_reputation WHERE ip = $1", ip
+                "SELECT * FROM attacker_profiles WHERE ip = $1", ip
             )
 
             if existing:
-                old_score = float(existing["score"])
-                days_active = float(existing["days_active"])
+                old_score = float(existing["reputation_score"] or 0)
+                days_active = float(existing["days_active"] or 0)
                 decay = DECAY_PER_DAY**days_active if days_active > 0 else 1.0
                 decayed_score = old_score * decay
 
@@ -103,7 +118,7 @@ class AttackerScorer:
                 history.append(
                     {
                         "score": new_score,
-                        "timestamp": datetime.utcnow().isoformat(),
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
                         "event_type": attack_type,
                         "delta": base_score,
                     }
@@ -113,10 +128,13 @@ class AttackerScorer:
                 level = self._calculate_level(new_score)
 
                 await conn.execute(
-                    """UPDATE attacker_reputation SET score = $1, level = $2, total_events = $3,
-                       campaign_participation = $4, is_tor = $5, is_proxy = $6, is_scanner = $7,
-                       unique_attack_types = $8, last_event_at = NOW(), score_history = $9,
-                       severity_multiplier = $10, anomaly_multiplier = $11, updated_at = NOW()
+                    """UPDATE attacker_profiles SET
+                       reputation_score = $1, reputation_level = $2,
+                       total_events = $3, campaign_participation = $4,
+                       is_tor = $5, is_proxy = $6, is_scanner = $7,
+                       unique_attack_types = $8, last_seen = NOW(),
+                       score_history = $9, severity_multiplier = $10,
+                       days_active = $11
                        WHERE ip = $12""",
                     new_score,
                     level,
@@ -129,14 +147,16 @@ class AttackerScorer:
                         unique_types,
                         len(
                             set(
-                                json.loads(existing.get("attack_types", "[]"))
+                                json.loads(existing.get("techniques_used", "[]"))
+                                if isinstance(existing.get("techniques_used"), str)
+                                else existing.get("techniques_used", [])
                                 + [attack_type]
                             )
                         ),
                     ),
                     json.dumps(history),
                     new_score / 100,
-                    anomaly_score,
+                    days_active,
                     ip,
                 )
             else:
@@ -146,7 +166,7 @@ class AttackerScorer:
                     [
                         {
                             "score": new_score,
-                            "timestamp": datetime.utcnow().isoformat(),
+                            "timestamp": datetime.now(timezone.utc).isoformat(),
                             "event_type": attack_type,
                             "delta": base_score,
                         }
@@ -154,14 +174,18 @@ class AttackerScorer:
                 )
 
                 await conn.execute(
-                    """INSERT INTO attacker_reputation
-                       (ip, score, level, total_events, unique_attack_types, campaign_participation,
-                        is_tor, is_proxy, is_scanner, days_active, severity_multiplier,
-                        anomaly_multiplier, last_event_at, score_history, updated_at)
-                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), $13, NOW())""",
+                    """INSERT INTO attacker_profiles
+                       (ip, first_seen, last_seen, total_events, unique_attack_types,
+                        campaign_participation, is_tor, is_proxy, is_scanner,
+                        days_active, severity_multiplier, reputation_score,
+                        reputation_level, score_history,
+                        unique_honeypots, countries, tools_detected,
+                        techniques_used, tags, sessions)
+                       VALUES ($1, NOW(), NOW(), $2, $3, $4, $5, $6, $7,
+                               $8, $9, $10, $11, $12,
+                               '[]'::jsonb, '[]'::jsonb, '[]'::jsonb,
+                               '[]'::jsonb, '[]'::jsonb, '[]'::jsonb)""",
                     ip,
-                    new_score,
-                    level,
                     1,
                     1,
                     1 if campaign_id else 0,
@@ -170,7 +194,8 @@ class AttackerScorer:
                     is_scanner,
                     0.0,
                     new_score / 100,
-                    anomaly_score,
+                    new_score,
+                    level,
                     history,
                 )
 
@@ -192,7 +217,7 @@ class AttackerScorer:
                 "ip": ip,
                 "score": str(score),
                 "level": level,
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
             },
             maxlen=10000,
         )

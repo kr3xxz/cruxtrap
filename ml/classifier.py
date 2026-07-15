@@ -3,6 +3,8 @@
 import os
 import json
 import logging
+import time
+from collections import defaultdict
 from typing import Dict, Any, Optional, List
 
 import numpy as np
@@ -11,11 +13,14 @@ from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import LabelEncoder
 import xgboost as xgb
 
-from ml.features import extract_features
+from ml.features import extract_features, FEATURE_CATEGORIES
 
 logger = logging.getLogger("ml.classifier")
 
 MODEL_DIR = os.path.join(os.path.dirname(__file__), "models")
+
+RECENT_PREDICTIONS: List[Dict[str, Any]] = []
+MAX_PREDICTIONS = 500
 
 
 class MLClassifier:
@@ -30,6 +35,7 @@ class MLClassifier:
         self.model_info: Dict[str, Any] = {}
         self.explainer = None
         self._loaded = False
+        self._inference_times: List[float] = []
 
     def load_models(self):
         if self._loaded:
@@ -77,6 +83,7 @@ class MLClassifier:
             return self._fallback_prediction(event)
 
         try:
+            t0 = time.perf_counter()
             features = extract_features(event, history)
             feature_vector = self._prepare_feature_vector(features)
 
@@ -94,13 +101,51 @@ class MLClassifier:
             anomaly_score = float(self.iso_forest.score_samples(feature_2d)[0])
             is_anomaly = bool(self.iso_forest.predict(feature_2d)[0] == -1)
 
-            return {
+            t1 = time.perf_counter()
+            self._inference_times.append((t1 - t0) * 1000)
+            if len(self._inference_times) > 100:
+                self._inference_times.pop(0)
+
+            classes = self.label_encoder.classes_.tolist()
+            prob_dist = [
+                {"class_name": str(classes[i]), "probability": round(float(xgb_proba[i]), 4)}
+                for i in range(len(classes))
+            ]
+
+            result = {
                 "attack_type": str(attack_type),
                 "confidence": round(confidence, 4),
                 "anomaly_score": round(float(anomaly_score), 4),
                 "is_anomaly": is_anomaly,
                 "model_used": "xgboost",
+                "probability_distribution": prob_dist,
+                "features": features,
             }
+
+            global RECENT_PREDICTIONS
+            ts = event.get("timestamp", "")
+            if hasattr(ts, "isoformat"):
+                ts = ts.isoformat()
+            RECENT_PREDICTIONS.append({
+                "id": event.get("id", ""),
+                "timestamp": ts,
+                "src_ip": event.get("src_ip", ""),
+                "dst_ip": event.get("dst_ip", ""),
+                "honeypot": event.get("honeypot", ""),
+                "event_type": event.get("event_type", ""),
+                "attack_type": str(attack_type),
+                "confidence": round(confidence, 4),
+                "severity": "critical" if confidence > 0.9 else "high" if confidence > 0.7 else "medium" if confidence > 0.4 else "low",
+                "anomaly_score": float(anomaly_score),
+                "is_anomaly": is_anomaly,
+                "model_used": "xgboost",
+                "campaign_id": event.get("campaign_id", ""),
+                "session_id": event.get("session_id", ""),
+            })
+            if len(RECENT_PREDICTIONS) > MAX_PREDICTIONS:
+                RECENT_PREDICTIONS = RECENT_PREDICTIONS[-MAX_PREDICTIONS:]
+
+            return result
 
         except Exception as e:
             logger.error(f"ML prediction failed: {e}")

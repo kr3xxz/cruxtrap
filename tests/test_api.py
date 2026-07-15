@@ -75,15 +75,6 @@ class TestDashboard:
         assert resp.status_code in (200, 503)
 
     @pytest.mark.asyncio
-    async def test_geo_distribution(self, client):
-        async with client as ac:
-            resp = await ac.get("/api/dashboard/geo")
-        assert resp.status_code in (200, 503)
-        if resp.status_code == 200:
-            data = resp.json()
-            assert isinstance(data, list)
-
-    @pytest.mark.asyncio
     async def test_honeypot_status(self, client):
         async with client as ac:
             resp = await ac.get("/api/dashboard/honeypots")
@@ -91,7 +82,8 @@ class TestDashboard:
         if resp.status_code == 200:
             data = resp.json()
             assert len(data) >= 4
-            assert data[0]["name"] in ("ssh", "http")
+            assert all(isinstance(h["name"], str) for h in data)
+            assert all(h["status"] in ("active", "idle", "unknown") for h in data)
 
     @pytest.mark.asyncio
     async def test_top_attackers(self, client):
@@ -419,23 +411,6 @@ class TestPayloads:
         assert resp.status_code in (200, 503)
 
 
-# ─── Geo ──────────────────────────────────────────────────
-
-
-class TestGeo:
-    @pytest.mark.asyncio
-    async def test_heatmap(self, client):
-        async with client as ac:
-            resp = await ac.get("/api/geo/heatmap")
-        assert resp.status_code in (200, 503)
-
-    @pytest.mark.asyncio
-    async def test_geo_points(self, client):
-        async with client as ac:
-            resp = await ac.get("/api/geo/points")
-        assert resp.status_code in (200, 503)
-
-
 # ─── WAF ──────────────────────────────────────────────────
 
 
@@ -586,7 +561,10 @@ class TestCorrelation:
         assert resp.status_code in (200, 503)
         if resp.status_code == 200:
             data = resp.json()
-            assert isinstance(data, list)
+            assert isinstance(data, dict)
+            assert "items" in data
+            assert isinstance(data["items"], list)
+            assert "total" in data
 
     @pytest.mark.asyncio
     async def test_get_campaign_not_found(self, client):

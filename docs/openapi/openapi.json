@@ -852,28 +852,6 @@
         ]
       }
     },
-    "/api/geo/heatmap": {
-      "get": {
-        "summary": "Geo heatmap data",
-        "description": "Geo heatmap data",
-        "tags": [
-          "geo"
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response"
-          },
-          "503": {
-            "description": "Service unavailable (DB/ML not connected)"
-          }
-        },
-        "security": [
-          {
-            "APIKeyHeader": []
-          }
-        ]
-      }
-    },
     "/api/waf/stats": {
       "get": {
         "summary": "WAF statistics",

@@ -1,10 +1,10 @@
 """Attack events API routes."""
 
 import json
-from typing import Optional
+from typing import Optional, List
 from fastapi import APIRouter, Depends, Query, HTTPException
 from api.dependencies import get_pg
-from api.schemas import AttackEventResponse, AttackEventListResponse
+from api.schemas import AttackEventResponse, AttackEventListResponse, EntityLink
 
 router = APIRouter(prefix="/api/attacks", tags=["attacks"])
 
@@ -17,8 +17,11 @@ async def list_attacks(
     honeypot: Optional[str] = None,
     ip: Optional[str] = None,
     severity: Optional[str] = None,
+    mitre_technique_id: Optional[str] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
+    sort_by: str = Query("timestamp", pattern="^(timestamp|severity|attack_type|honeypot)$"),
+    sort_order: str = Query("desc", pattern="^(asc|desc)$"),
     pg=Depends(get_pg),
 ):
     if pg is None:
@@ -46,6 +49,10 @@ async def list_attacks(
         idx += 1
         conditions.append(f"severity = ${idx}")
         params.append(severity)
+    if mitre_technique_id:
+        idx += 1
+        conditions.append(f"mitre_technique_id = ${idx}")
+        params.append(mitre_technique_id)
     if start_date:
         idx += 1
         conditions.append(f"timestamp >= ${idx}")
@@ -58,6 +65,10 @@ async def list_attacks(
     where = " AND ".join(conditions)
     offset = (page - 1) * page_size
 
+    order_dir = "DESC" if sort_order == "desc" else "ASC"
+    allowed_sort = {"timestamp": "timestamp", "severity": "severity", "attack_type": "attack_type", "honeypot": "honeypot"}
+    sort_col = allowed_sort.get(sort_by, "timestamp")
+
     count_row = await pg.fetchrow(
         f"SELECT COUNT(*) FROM attack_events WHERE {where}", *params
     )
@@ -66,7 +77,7 @@ async def list_attacks(
     rows = await pg.fetch(
         f"""SELECT * FROM attack_events
             WHERE {where}
-            ORDER BY timestamp DESC
+            ORDER BY {sort_col} {order_dir}
             LIMIT ${idx + 1} OFFSET ${idx + 2}""",
         *params,
         page_size,
@@ -92,9 +103,31 @@ async def get_attack(event_id: str, pg=Depends(get_pg)):
 def _row_to_event(row) -> AttackEventResponse:
     data = dict(row)
     for field in ("data",):
-        if field in data and isinstance(data[field], str):
-            try:
-                data[field] = json.loads(data[field])
-            except (json.JSONDecodeError, TypeError):
-                pass
+        if field in data:
+            val = data[field]
+            if val is None or isinstance(val, (dict, list)):
+                continue
+            if isinstance(val, str):
+                stripped = val.strip()
+                try:
+                    parsed = json.loads(stripped) if stripped else {}
+                except (json.JSONDecodeError, TypeError):
+                    parsed = {}
+                if not isinstance(parsed, dict):
+                    parsed = {}
+                data[field] = parsed
+            else:
+                data[field] = {}
+    # Build investigation graph links
+    links: List[EntityLink] = []
+    ip = data.get("src_ip", "")
+    if ip:
+        links.append(EntityLink(entity_type="attacker", entity_id=ip, label=ip, api_url=f"/api/attackers/{ip}", action="view"))
+    cid = data.get("campaign_id", "")
+    if cid:
+        links.append(EntityLink(entity_type="campaign", entity_id=cid, label=cid[:12], api_url=f"/api/campaigns/{cid}", action="view"))
+    eid = data.get("id", "")
+    if eid:
+        links.append(EntityLink(entity_type="event", entity_id=eid, label=f"Graph", api_url=f"/api/graph/event/{eid}", action="investigate"))
+    data["_links"] = links
     return AttackEventResponse(**data)

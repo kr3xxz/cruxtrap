@@ -1,7 +1,7 @@
 """Tests for cross-honeypot correlator."""
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 
 class TestCorrelatorLogic:
@@ -12,7 +12,7 @@ class TestCorrelatorLogic:
         c = AttackerCorrelator()
 
         campaign = await c._find_or_create_campaign(
-            "10.0.0.1", datetime.utcnow(), "ssh", "brute_force"
+            "10.0.0.1", datetime.now(timezone.utc), "ssh", "brute_force"
         )
         assert campaign is not None
         assert campaign["attacker_ip"] == "10.0.0.1"
@@ -24,7 +24,7 @@ class TestCorrelatorLogic:
 
         c = AttackerCorrelator()
 
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         await c._find_or_create_campaign("1.2.3.4", now, "ssh", "login_attempt")
         c2 = await c._find_or_create_campaign(
             "1.2.3.4", now + timedelta(minutes=5), "http", "probe"

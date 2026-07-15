@@ -19,7 +19,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
-from api.dependencies import deps, get_pg
+from api.dependencies import deps, get_pg, get_redis
 from api.websocket import manager
 from api.auth import api_key_middleware, verify_api_key
 from api.errors import global_exception_handler, http_exception_handler, ErrorCode
@@ -27,22 +27,16 @@ from api.routers import (
     attacks,
     blocked_ips,
     dashboard,
+    graph,
     ml,
     threat_intel,
     correlation,
     attackers_reputation,
-    geo,
     sessions,
     attackers,
     investigation,
     health,
     forecast,
-    federation,
-    payloads,
-    waf,
-    canary,
-    enterprise,
-    intelligence,
 )
 from logging_config import configure_logging, get_logger
 
@@ -131,19 +125,14 @@ app.include_router(ml.router)
 app.include_router(threat_intel.router)
 app.include_router(correlation.router)
 app.include_router(attackers_reputation.router)
-app.include_router(geo.router)
 app.include_router(sessions.router)
 app.include_router(attackers.router)
 app.include_router(blocked_ips.router)
 app.include_router(investigation.router)
+app.include_router(graph.router)
 app.include_router(health.router)
 app.include_router(forecast.router)
-app.include_router(federation.router)
-app.include_router(payloads.router)
-app.include_router(waf.router)
-app.include_router(canary.router)
-app.include_router(enterprise.router)
-app.include_router(intelligence.router)
+
 
 
 @app.websocket("/ws")
@@ -170,7 +159,7 @@ async def metrics():
 
 
 @app.post("/api/clear-data")
-async def clear_all_data(pg=Depends(get_pg), _=Depends(verify_api_key)):
+async def clear_all_data(pg=Depends(get_pg), redis=Depends(get_redis), _=Depends(verify_api_key)):
     if pg is None:
         raise HTTPException(
             503, {"error": "Database unavailable", "code": ErrorCode.DB_UNAVAILABLE}
@@ -189,6 +178,14 @@ async def clear_all_data(pg=Depends(get_pg), _=Depends(verify_api_key)):
             cleared.append(table)
         except Exception as e:
             logger.warning(f"Could not clear {table}: {e}")
+    if redis:
+        try:
+            keys = await redis.keys("dossier:*")
+            if keys:
+                await redis.delete(*keys)
+            cleared.append("redis_dossier_cache")
+        except Exception as e:
+            logger.warning(f"Could not clear Redis cache: {e}")
     logger.info(f"Cleared data: {', '.join(cleared)}")
     return {"status": "ok", "cleared": cleared}
 

@@ -65,9 +65,11 @@ class BaselineClassifier:
         ):
             return "credential_stuffing"
 
-        # Botnet beacon (regular intervals, night activity)
-        std_interval = features.get("std_interval_seconds", -1)
-        if std_interval >= 0 and std_interval < 5 and features.get("is_night", 0) > 0:
+        # Botnet beacon (requires strong evidence: regular intervals + night + low diversity + many events)
+        has_std = features.get("std_interval_seconds", -1)
+        is_night = features.get("is_night", 0)
+        event_count = features.get("events_last_60s", 0)
+        if has_std >= 0 and has_std < 2 and is_night > 0 and event_count > 20:
             return "botnet_beacon"
 
         # Admin username targeting
