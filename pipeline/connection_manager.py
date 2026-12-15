@@ -20,11 +20,23 @@ import redis.asyncio as aioredis
 
 logger = logging.getLogger("pipeline.connection_manager")
 
-PG_DSN = os.environ.get(
-    "PG_DSN",
-    f"postgresql://{os.environ.get('POSTGRES_USER', 'cruxtrap')}:{os.environ.get('POSTGRES_PASSWORD', 'changeme')}@"
-    f"{os.environ.get('POSTGRES_HOST', 'postgres')}:{os.environ.get('POSTGRES_PORT', '5432')}/"
-    f"{os.environ.get('POSTGRES_DB', 'cruxtrap')}",
+# Passed as keyword arguments rather than a DSN string, so passwords containing
+# URL characters (@ / # ? :) work. PG_DSN, if set, still takes precedence.
+PG_DSN = os.environ.get("PG_DSN")
+PG_PARAMS = {
+    "user": os.environ.get("POSTGRES_USER", "cruxtrap"),
+    "password": os.environ.get("POSTGRES_PASSWORD", "changeme"),
+    "host": os.environ.get("POSTGRES_HOST", "postgres"),
+    "port": int(os.environ.get("POSTGRES_PORT", "5432")),
+    "database": os.environ.get("POSTGRES_DB", "cruxtrap"),
+}
+PG_TARGET = f"{PG_PARAMS['host']}:{PG_PARAMS['port']}/{PG_PARAMS['database']}"  # for logs: no password
+
+# Errors that mean "the connection is gone", as opposed to "this event is bad".
+CONNECTION_ERRORS = (
+    ConnectionError, OSError, asyncio.TimeoutError,
+    asyncpg.exceptions.PostgresConnectionError, asyncpg.exceptions.InterfaceError,
+    asyncpg.exceptions.CannotConnectNowError, asyncpg.exceptions.AdminShutdownError,
 )
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
 REDIS_PORT = int(os.environ.get("REDIS_PORT", 6379))
@@ -94,7 +106,7 @@ class ConnectionManager:
             self._pg_connection = await self._create_pg_connection()
         try:
             await self._pg_connection.execute("SELECT 1")
-        except (ConnectionError, OSError, asyncpg.exceptions.PostgresError):
+        except (*CONNECTION_ERRORS, asyncpg.exceptions.PostgresError):
             logger.warning("PostgreSQL connection lost, reconnecting...")
             await self._reconnect_pg()
         return self._pg_connection
@@ -104,6 +116,7 @@ class ConnectionManager:
             try:
                 pool = await asyncpg.create_pool(
                     PG_DSN,
+                    **({} if PG_DSN else PG_PARAMS),
                     min_size=min_size,
                     max_size=max_size,
                     command_timeout=30,
@@ -111,21 +124,21 @@ class ConnectionManager:
                 )
                 logger.info("Connected to PostgreSQL pool")
                 return pool
-            except (ConnectionError, OSError, asyncio.TimeoutError) as e:
+            except CONNECTION_ERRORS as e:
                 logger.warning("PostgreSQL pool connection failed, retrying in %ss: %s", delay, e)
                 await asyncio.sleep(delay)
-        raise ConnectionError(f"Cannot connect to PostgreSQL at {PG_DSN}")
+        raise ConnectionError(f"Cannot connect to PostgreSQL at {PG_TARGET}")
 
     async def _create_pg_connection(self) -> asyncpg.Connection:
         for delay in _PG_RECONNECT_DELAYS:
             try:
-                conn = await asyncpg.connect(PG_DSN, timeout=10)
-                logger.info("Connected to PostgreSQL (direct)")
+                conn = await asyncpg.connect(PG_DSN, **({} if PG_DSN else PG_PARAMS), timeout=10)
+                logger.info("Connected to PostgreSQL at %s", PG_TARGET)
                 return conn
-            except (ConnectionError, OSError, asyncio.TimeoutError) as e:
+            except CONNECTION_ERRORS as e:
                 logger.warning("PostgreSQL connection failed, retrying in %ss: %s", delay, e)
                 await asyncio.sleep(delay)
-        raise ConnectionError(f"Cannot connect to PostgreSQL at {PG_DSN}")
+        raise ConnectionError(f"Cannot connect to PostgreSQL at {PG_TARGET}")
 
     async def _reconnect_pg(self):
         try:
@@ -134,6 +147,15 @@ class ConnectionManager:
         except Exception:
             pass
         self._pg_connection = await self._create_pg_connection()
+
+    async def reset(self):
+        """Drop the PostgreSQL connection so the next get_pg_connection() makes a new one."""
+        conn, self._pg_connection = self._pg_connection, None
+        if conn is not None:
+            try:
+                await asyncio.wait_for(conn.close(), timeout=5)
+            except Exception:
+                conn.terminate()
 
     # ── Shutdown ───────────────────────────────────────────────────────────
 

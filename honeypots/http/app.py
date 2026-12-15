@@ -3,17 +3,25 @@
 import json
 import os
 import hashlib
+import threading
 import time
 import re
 from datetime import datetime, timezone
 from collections import defaultdict
 
-from flask import Flask, request, render_template_string, make_response, redirect
-from session_helper import SessionEmitter, Direction, TelemetryOrigin
+from flask import Flask, g, request, render_template_string, make_response, redirect
+from markupsafe import escape
+import redis
+
+from session_helper import (EVENTS_STREAM, SESSION_ACTIONS_STREAM, SESSION_STREAM_TTL, ActionType, Direction,
+                            make_session_event, make_session_id, origin_for_ip,
+                            serialize_event, session_stream_key)
 
 app = Flask(__name__)
-
-_http_emitters: dict[str, SessionEmitter] = {}
+# Nothing on a WordPress login page needs more; also bounds regex work below.
+app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
+# Attack detection only looks at this much of a request (keeps regexes fast).
+MAX_SCAN_CHARS = 4096
 
 _VALID_HTTP_CREDENTIALS = {
     "admin": "admin!2024",
@@ -49,16 +57,6 @@ _SCRIPT_FINGERPRINT = (
 _WP_GENERATOR = f'<meta name="generator" content="WordPress {WP_VERSION}" />'
 
 
-def get_emitter(ip: str) -> SessionEmitter:
-    if ip not in _http_emitters:
-        origin = TelemetryOrigin.HEALTHCHECK if ip in ("127.0.0.1", "::1", "localhost") else TelemetryOrigin.ATTACKER
-        _http_emitters[ip] = SessionEmitter(
-            "http", ip, int(request.environ.get("REMOTE_PORT", 0)),
-            origin=origin.value if hasattr(origin, 'value') else origin
-        )
-    return _http_emitters[ip]
-
-
 def wp_headers(content_type="text/html; charset=UTF-8"):
     now_http = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S GMT")
     return {
@@ -85,52 +83,91 @@ def make_wp_response(body, status=200, content_type="text/html; charset=UTF-8"):
     return resp
 
 
-_redis_pool = None
-_session_event_loop = None
+# HTTP has no connections to speak of, so requests from one IP are grouped into
+# a "visit": a new session starts after VISIT_IDLE_SECONDS without a request.
+VISIT_IDLE_SECONDS = int(os.environ.get("HTTP_VISIT_IDLE_SECONDS", "1800"))
+MAX_TRACKED_VISITS = 50000
+MAX_HEADER_VALUE = 512
+
+# Event types that are attacks by themselves (tagged as hostile in the pipeline).
+HOSTILE_EVENTS = frozenset({
+    "sql_injection_attempt", "directory_traversal", "xss_attempt", "lfi_attempt",
+    "canary_access", "bruteforce",
+})
+
+_redis = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True,
+                     socket_connect_timeout=2, socket_timeout=2)
+_visits: dict[str, list] = {}  # ip -> [session_id, last_seen, action_seq]
+_visits_lock = threading.Lock()
+
+
+def _visit(ip: str) -> tuple[str, int, bool]:
+    """Return (session_id, action_seq, is_new) for a request from `ip`."""
+    now = time.time()
+    with _visits_lock:
+        visit = _visits.get(ip)
+        is_new = visit is None or now - visit[1] > VISIT_IDLE_SECONDS
+        if is_new:
+            if len(_visits) >= MAX_TRACKED_VISITS:
+                stale = [k for k, v in _visits.items() if now - v[1] > VISIT_IDLE_SECONDS]
+                for k in stale or list(_visits)[: MAX_TRACKED_VISITS // 10]:
+                    del _visits[k]
+            visit = [make_session_id("http", ip, int(request.environ.get("REMOTE_PORT", 0) or 0)), now, 0]
+            _visits[ip] = visit
+        visit[1] = now
+        visit[2] += 1
+        return visit[0], visit[2], is_new
+
+
+def _xadd_session_event(session_id, seq, ip, port, action_type, data, raw):
+    event = serialize_event(make_session_event(
+        session_id=session_id, honeypot="http", src_ip=ip, action_seq=seq,
+        action_type=action_type, data=data, raw=raw, direction=Direction.INBOUND,
+        src_port=port, origin=origin_for_ip(ip),
+    ))
+    pipe = _redis.pipeline(transaction=False)
+    pipe.xadd(session_stream_key("http", session_id), event, maxlen=10000, approximate=True)
+    pipe.expire(session_stream_key("http", session_id), SESSION_STREAM_TTL)
+    pipe.xadd(SESSION_ACTIONS_STREAM, event, maxlen=100000, approximate=True)
+    pipe.xadd(EVENTS_STREAM, {**event, "event_type": event["action_type"], "protocol": "http"},
+              maxlen=100000, approximate=True)
+    pipe.execute()
 
 
 def publish_event(event: dict) -> None:
-    import redis.asyncio as aioredis
-    import asyncio
+    """Record one request as an action of the visitor's current HTTP session.
 
-    global _redis_pool, _session_event_loop
-
+    Uses the synchronous Redis client: waitress serves requests from a thread
+    pool, and the client's connection pool is thread-safe.
+    """
+    g.published = True
     try:
-        if _redis_pool is None:
-            _redis_pool = aioredis.Redis(
-                host=REDIS_HOST, port=REDIS_PORT, decode_responses=True
-            )
-        stream_event = {
-            k: json.dumps(v) if isinstance(v, (dict, list)) else str(v)
-            for k, v in event.items()
-        }
+        ip = event.get("src_ip", "0.0.0.0")
+        port = int(event.get("src_port") or 0)
+        data = dict(event.get("data", {}))
+        data["headers"] = {k: str(v)[:MAX_HEADER_VALUE] for k, v in data.get("headers", {}).items()}
+        http_event = event.get("event_type", "probe")
+        data["http_event"] = http_event
+        data.setdefault("command", f"{data.get('method', 'GET')} {_request_target()}")
+        if http_event in HOSTILE_EVENTS or data.get("attack"):
+            data["is_malicious"] = True
+            data.setdefault("pattern", data.get("attack") or http_event)
 
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        loop.run_until_complete(_redis_pool.xadd("honeypot:events", stream_event, maxlen=100000))
-        loop.close()
-
-        try:
-            ip = event.get("src_ip", "0.0.0.0")
-            emitter = get_emitter(ip)
-            emitter.reset_redis()
-
-            if _session_event_loop is None or _session_event_loop.is_closed():
-                _session_event_loop = asyncio.new_event_loop()
-                asyncio.set_event_loop(_session_event_loop)
-            _session_event_loop.run_until_complete(
-                emitter.emit_request(
-                    method=event.get("data", {}).get("method", "GET"),
-                    path=event.get("data", {}).get("path", "/"),
-                    headers=event.get("data", {}).get("headers", {}),
-                    body=event.get("data", {}).get("body", ""),
-                    direction=Direction.INBOUND,
-                )
-            )
-        except Exception as sess_err:
-            app.logger.warning(f"Session emit failed: {sess_err}")
+        action_type = event.get("action_type", ActionType.REQUEST)
+        session_id, seq, is_new = _visit(ip)
+        if is_new:
+            _xadd_session_event(session_id, seq, ip, port, ActionType.CONNECTION,
+                                {"user_agent": data.get("user_agent", "")}, f"Visit from {ip}")
+            session_id, seq, _ = _visit(ip)
+        _xadd_session_event(session_id, seq, ip, port, action_type, data, event.get("raw", ""))
     except Exception as e:
-        app.logger.error(f"Redis publish failed: {e}")
+        app.logger.error("Redis publish failed: %s", e)
+
+
+def _request_target() -> str:
+    """Path plus query string, as the client sent it."""
+    target = request.full_path
+    return target[:-1] if target.endswith("?") else target
 
 
 def make_event(ip, event_type, path, method="GET", extra_data=None):
@@ -158,12 +195,12 @@ def make_event(ip, event_type, path, method="GET", extra_data=None):
 _SQLI_PATTERNS = [r"'", r"\bOR\b", r"1=1", r" UNION ", r"SELECT ", r"DROP ",
                    r"--", r"#", r"/\*", r"\*/", r"\bSLEEP\b", r"\bBENCHMARK\b",
                    r"\bLOAD_FILE\b", r"\bINTO\s+OUTFILE\b", r"\bINTO\s+DUMPFILE\b",
-                   r"\bxp_cmdshell\b", r"\bEXEC\b.*\(", r"\bWAITFOR\s+DELAY\b"]
+                   r"\bxp_cmdshell\b", r"\bEXEC\b[^(]{0,64}\(", r"\bWAITFOR\s+DELAY\b"]
 
 
 def check_sqli_in_params(query_params):
-    for key, val in query_params.items():
-        combined = f"{key}={val}"
+    for key, val in list(query_params.items())[:50]:
+        combined = f"{key}={val}"[:MAX_SCAN_CHARS]
         upper = combined.upper()
         for pat in _SQLI_PATTERNS:
             if re.search(pat, upper):
@@ -185,8 +222,9 @@ def check_path_traversal(path):
 
 
 def check_xss_in_params(body_text):
-    xss_pats = [r"<script[^>]*>", r"onerror\s*=", r"onload\s*=",
-                r"javascript\s*:", r"<img[^>]+onerror", r"<svg[^>]+onload",
+    body_text = body_text[:MAX_SCAN_CHARS]
+    xss_pats = [r"<script[^>]{0,256}>", r"onerror\s*=", r"onload\s*=",
+                r"javascript\s*:", r"<img[^>]{0,256}onerror", r"<svg[^>]{0,256}onload",
                 r"alert\s*\(", r"prompt\s*\(", r"confirm\s*\("]
     for pat in xss_pats:
         if re.search(pat, body_text, re.I):
@@ -195,7 +233,7 @@ def check_xss_in_params(body_text):
 
 
 def check_lfi(path, query):
-    combined = f"{path} {query}"
+    combined = f"{path} {query}"[:MAX_SCAN_CHARS]
     lfi_pats = [r"\.\./", r"\.\.\\", r"file://", r"php://",
                 r"\./\./", r"/proc/", r"/etc/passwd", r"/etc/shadow",
                 r"base64_decode", r"zlib:", r"data://"]
@@ -205,18 +243,29 @@ def check_lfi(path, query):
     return False
 
 
+# The tarpit sleeps inside a waitress worker thread, so keep it short: a long
+# sleep would let one brute-forcer tie up every thread.
+MAX_TARPIT_SECONDS = 2
+
+
 def check_bruteforce(ip):
     now = time.time()
-    _failed_logins[ip] = [t for t in _failed_logins[ip] if now - t < _lockout_window]
-    attempts = len(_failed_logins[ip])
+    recent = [t for t in _failed_logins.get(ip, ()) if now - t < _lockout_window]
+    if recent:
+        _failed_logins[ip] = recent
+    else:
+        _failed_logins.pop(ip, None)
+    attempts = len(recent)
     if attempts >= _lockout_threshold:
-        delay = min(2 ** (attempts - _lockout_threshold + 1), 30)
+        delay = min(2 ** (attempts - _lockout_threshold + 1), MAX_TARPIT_SECONDS)
         time.sleep(delay)
         return True
     return False
 
 
 def record_failed_login(ip):
+    if len(_failed_logins) > 50000 and ip not in _failed_logins:
+        _failed_logins.clear()  # crude bound against address-spraying clients
     _failed_logins[ip].append(time.time())
 
 
@@ -340,8 +389,11 @@ if(typeof wpCookies !== 'undefined'){{wpCookies.set('wordpress_test_cookie', 'WP
 def index():
     ip = request.remote_addr or "0.0.0.0"
     s = request.args.get("s", "")
+    if request.args.get("feed"):
+        return rss_feed()
     if s:
         probe_event(ip, f"/?s={s}", "GET")
+        s = escape(s)  # the decoy must not be XSS-able itself
         body = f"""<!DOCTYPE html>
 <html lang="en-US">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width">
@@ -415,18 +467,19 @@ def wp_login():
         password = request.form.get("pwd", "")
         body_text = f"{username} {password}"
 
-        event = make_event(
-            ip, "credential_capture", path, "POST",
-            {"username": username, "password": password},
-        )
-        if check_xss_in_params(body_text):
-            event["event_type"] = "xss_attempt"
-        elif any(re.search(p, body_text, re.I) for p in _SQLI_PATTERNS):
-            event["event_type"] = "sql_injection_attempt"
-        publish_event(event)
-
         expected = _VALID_HTTP_CREDENTIALS.get(username)
         auth_ok = expected is not None and password == expected
+
+        event = make_event(
+            ip, "credential_capture", path, "POST",
+            {"username": username, "password": password, "success": auth_ok},
+        )
+        event["action_type"] = ActionType.LOGIN_SUCCESS if auth_ok else ActionType.LOGIN_FAILURE
+        if check_xss_in_params(body_text):
+            event["data"]["attack"] = "xss_attempt"
+        elif any(re.search(p, body_text[:MAX_SCAN_CHARS], re.I) for p in _SQLI_PATTERNS):
+            event["data"]["attack"] = "sql_injection_attempt"
+        publish_event(event)
 
         if auth_ok:
             resp = make_wp_response(
@@ -449,7 +502,7 @@ def wp_login():
 
         record_failed_login(ip)
         check_bruteforce(ip)
-        time.sleep(0.5 + (len(_failed_logins.get(ip, [])) * 0.05))
+        time.sleep(min(0.5 + len(_failed_logins.get(ip, ())) * 0.05, 1.5))
 
         resp = make_wp_response(
             render_template_string(
@@ -484,7 +537,7 @@ def wp_admin():
         resp.set_cookie("wordpress_test_cookie", "WP+Cookie+check",
                         max_age=3600, path="/", httponly=True)
         return resp
-    username = cookie.split("|")[0] if "|" in cookie else "admin"
+    username = escape(cookie.split("|")[0] if "|" in cookie else "admin")
     body = f"""<!DOCTYPE html>
 <html lang="en-US">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width">
@@ -756,7 +809,6 @@ def sitemap():
 
 @app.route("/index.php/feed/", methods=["GET"])
 @app.route("/feed/", methods=["GET"])
-@app.route("/?feed=rss2", methods=["GET"])
 def rss_feed():
     ip = request.remote_addr or "0.0.0.0"
     probe_event(ip, "/feed/", "GET")
@@ -1004,9 +1056,15 @@ def fake_git_config():
 # --- Legacy routes preserved ---
 
 
-@app.route("/xmlrpc.php", methods=["POST"])
+@app.route("/xmlrpc.php", methods=["GET", "POST"])
 def xmlrpc():
     ip = request.remote_addr or "0.0.0.0"
+    if request.method == "GET":
+        # Scanners GET xmlrpc.php to fingerprint WordPress; answer like WordPress does.
+        publish_event(make_event(ip, "xmlrpc_scan", "/xmlrpc.php", "GET"))
+        resp = make_wp_response("XML-RPC server accepts POST requests only.", 405, "text/plain; charset=UTF-8")
+        resp.headers["Allow"] = "POST"
+        return resp
     body = request.get_data(as_text=True)
     event = make_event(
         ip, "xmlrpc_scan", "/xmlrpc.php", "POST",
@@ -1028,6 +1086,12 @@ def xmlrpc():
     for k, v in wp_headers("text/xml; charset=UTF-8").items():
         resp.headers[k] = v
     return resp
+
+
+@app.errorhandler(405)
+def method_not_allowed(_err):
+    probe_event(request.remote_addr or "0.0.0.0", request.path, request.method)
+    return make_wp_response("Method Not Allowed", 405, "text/plain; charset=UTF-8")
 
 
 def _extract_xmlrpc_method(body: str) -> str:
@@ -1354,7 +1418,7 @@ def log_all_requests():
         return
 
     ip = request.remote_addr or "0.0.0.0"
-    body_text = f"{path} {json.dumps(dict(request.args))} {request.get_data(as_text=True)}"
+    body_text = f"{path} {json.dumps(dict(request.args))} {request.get_data(as_text=True)[:MAX_SCAN_CHARS]}"
     event = make_event(ip, "path_scan", path, request.method)
     if check_sqli_in_params(dict(request.args)):
         event["event_type"] = "sql_injection_attempt"
@@ -1362,12 +1426,15 @@ def log_all_requests():
         event["event_type"] = "directory_traversal"
     if check_xss_in_params(body_text):
         event["event_type"] = "xss_attempt"
-    publish_event(event)
+    g.fallback_event = event  # published in after_request unless a route logged
 
 
 @app.after_request
 def ensure_server_header(response):
     response.headers["Server"] = f"nginx/{NGINX_VERSION}"
+    fallback = g.pop("fallback_event", None)
+    if fallback is not None and not g.get("published"):
+        publish_event(fallback)
     return response
 
 

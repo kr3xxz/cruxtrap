@@ -3,6 +3,7 @@
 # (or map it to the real service port, e.g. "0.0.0.0:23:2323" for Telnet).
 
 x-honeypot: &honeypot
+  init: true  # forwards SIGTERM, so `docker compose stop` is clean and quick
   depends_on:
     redis:
       condition: service_healthy
@@ -30,6 +31,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      # Creates the tables on first start, so the dashboard works even before
+      # the pipeline has run. The pipeline re-applies it to upgrade old DBs.
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
     networks:
       - cruxtrap-net
     restart: unless-stopped
@@ -133,6 +137,7 @@ services:
 
   # ------------------------------------------------------------ backend + UI
   pipeline:
+    init: true
     build:
       context: .
       dockerfile: pipeline/Dockerfile
@@ -151,6 +156,7 @@ services:
     restart: unless-stopped
 
   api:
+    init: true
     build:
       context: .
       dockerfile: api/Dockerfile

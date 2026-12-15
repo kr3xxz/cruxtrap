@@ -13,12 +13,16 @@ import asyncpg
 
 logger = logging.getLogger("api")
 
-PG_DSN = os.environ.get(
-    "PG_DSN",
-    f"postgresql://{os.environ.get('POSTGRES_USER', 'cruxtrap')}:{os.environ.get('POSTGRES_PASSWORD', 'changeme')}@"
-    f"{os.environ.get('POSTGRES_HOST', 'postgres')}:{os.environ.get('POSTGRES_PORT', '5432')}/"
-    f"{os.environ.get('POSTGRES_DB', 'cruxtrap')}",
-)
+# Keyword arguments rather than a DSN string, so passwords with URL
+# characters (@ / # ? :) work. PG_DSN, if set, still takes precedence.
+PG_DSN = os.environ.get("PG_DSN")
+PG_PARAMS = {} if PG_DSN else {
+    "user": os.environ.get("POSTGRES_USER", "cruxtrap"),
+    "password": os.environ.get("POSTGRES_PASSWORD", "changeme"),
+    "host": os.environ.get("POSTGRES_HOST", "postgres"),
+    "port": int(os.environ.get("POSTGRES_PORT", "5432")),
+    "database": os.environ.get("POSTGRES_DB", "cruxtrap"),
+}
 
 # Every honeypot the platform runs, in the order the dashboard lists them,
 # with the port it listens on inside its container.
@@ -89,7 +93,7 @@ async def _init_connection(conn):
 async def get_pool():
     global _pool
     if _pool is None:
-        _pool = await asyncpg.create_pool(PG_DSN, min_size=2, max_size=5, init=_init_connection)
+        _pool = await asyncpg.create_pool(PG_DSN, **PG_PARAMS, min_size=2, max_size=5, init=_init_connection)
     return _pool
 
 
@@ -257,11 +261,29 @@ async def attacker_profile_page(request: Request, ip: str):
         FROM session_actions a JOIN sessions s ON s.id = a.session_id
         WHERE s.src_ip = $1 AND a.is_malicious ORDER BY a.created_at DESC LIMIT 30
     """, ip)
-    malicious = sum(s["malicious_count"] or 0 for s in sessions)
+    summary = await fetch_row("""
+        SELECT COALESCE((SELECT SUM(malicious_count) FROM sessions WHERE src_ip = $1), 0) AS malicious,
+               (SELECT COUNT(DISTINCT (a.username, a.password))
+                FROM session_actions a JOIN sessions s ON s.id = a.session_id
+                WHERE s.src_ip = $1 AND a.action_type IN ('login_success', 'login_failure')) AS credential_pairs,
+               (SELECT COUNT(*) FROM sessions WHERE src_ip = $1) AS session_count
+    """, ip)
     return templates.TemplateResponse(request, "attacker_profile.html", {
         "attacker": attacker, "sessions": sessions, "credentials": credentials,
-        "hostile": hostile, "malicious": malicious,
+        "hostile": hostile, "malicious": summary["malicious"],
+        "credential_pairs": summary["credential_pairs"], "session_count": summary["session_count"],
     })
+
+
+_TOP_CREDENTIAL_SQL = """
+    SELECT a.{col} AS value, COUNT(*) AS c
+    FROM session_actions a JOIN sessions s ON s.id = a.session_id
+    WHERE a.action_type IN ('login_success', 'login_failure') AND COALESCE(a.{col}, '') <> ''
+      AND ($1::text IS NULL OR s.protocol = $1)
+    GROUP BY 1 ORDER BY c DESC, 1 LIMIT 8
+"""
+# Built once from fixed column names, never from request data.
+TOP_CREDENTIAL_QUERIES = {col: _TOP_CREDENTIAL_SQL.format(col=col) for col in ("username", "password")}
 
 
 @app.get("/credentials", response_class=HTMLResponse)
@@ -278,15 +300,7 @@ async def credentials_page(request: Request, protocol: Optional[str] = None):
         GROUP BY s.protocol, a.username, a.password
         ORDER BY attempts DESC, last_seen DESC LIMIT 300
     """, proto)
-    top = {}
-    for field in ("username", "password"):
-        top[field] = await fetch_rows(f"""
-            SELECT a.{field} AS value, COUNT(*) AS c
-            FROM session_actions a JOIN sessions s ON s.id = a.session_id
-            WHERE a.action_type IN ('login_success', 'login_failure') AND COALESCE(a.{field}, '') <> ''
-              AND ($1::text IS NULL OR s.protocol = $1)
-            GROUP BY 1 ORDER BY c DESC, 1 LIMIT 8
-        """, proto)
+    top = {field: await fetch_rows(query, proto) for field, query in TOP_CREDENTIAL_QUERIES.items()}
     counts = await protocol_counts("""
         SELECT s.protocol, COUNT(*) AS c FROM session_actions a JOIN sessions s ON s.id = a.session_id
         WHERE a.action_type IN ('login_success', 'login_failure') GROUP BY s.protocol

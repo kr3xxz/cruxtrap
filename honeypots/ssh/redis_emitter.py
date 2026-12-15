@@ -85,8 +85,11 @@ class RedisEmitter:
         }
         try:
             stream_key = f"honeypot:session:ssh:{session_id}"
-            await self._redis.xadd(stream_key, action, maxlen=10000)
-            await self._redis.xadd("honeypot:session:actions", action, maxlen=100000)
+            pipe = self._redis.pipeline(transaction=False)
+            pipe.xadd(stream_key, action, maxlen=10000, approximate=True)
+            pipe.expire(stream_key, 24 * 3600)  # live-tail only; don't grow forever
+            pipe.xadd("honeypot:session:actions", action, maxlen=100000, approximate=True)
+            await pipe.execute()
         except Exception as e:
             logger.error("Failed to emit session action: %s", e)
 

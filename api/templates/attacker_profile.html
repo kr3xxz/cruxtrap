@@ -19,7 +19,7 @@
     <div><dt>Connections</dt><dd>{{ attacker.total_connections|num }}</dd></div>
     <div><dt>Commands</dt><dd>{{ attacker.total_commands|num }}</dd></div>
     <div><dt>Hostile actions</dt><dd class="{{ 'hostile-n' if malicious }}">{{ malicious|num }}</dd></div>
-    <div><dt>Credentials tried</dt><dd>{{ credentials|length|num }}</dd></div>
+    <div><dt>Credentials tried</dt><dd>{{ credential_pairs|num }}</dd></div>
     <div><dt>First seen</dt><dd style="font-weight:500;font-size:13px">{{ abstime(attacker.first_seen) }}</dd></div>
     <div><dt>Last seen</dt><dd style="font-weight:500;font-size:13px">{{ abstime(attacker.last_seen) }}</dd></div>
 </dl>
@@ -65,7 +65,7 @@
 </section>
 
 <section class="section card">
-    <div class="card-head"><h2>{{ icon('terminal') }} Sessions <span class="muted" style="font-weight:500">{{ sessions|length }}</span></h2></div>
+    <div class="card-head"><h2>{{ icon('terminal') }} Sessions <span class="muted" style="font-weight:500">{{ session_count|num }}{% if session_count > sessions|length %} · newest {{ sessions|length }} shown{% endif %}</span></h2></div>
     {% if sessions %}
     <div class="table-wrap">
     <table class="table">

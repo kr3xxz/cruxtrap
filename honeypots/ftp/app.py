@@ -41,7 +41,7 @@ def main():
     handler.timeout = TIMEOUT
     handler.data_timeout = 120
     handler.passive_ports = range(PASSIVE_LOW, PASSIVE_HIGH + 1)
-    handler.permit_foreign_addresses = True
+    handler.permit_foreign_addresses = False  # no FTP bounce (PORT to other hosts)
     if MASQUERADE_ADDRESS:
         handler.masquerade_address = MASQUERADE_ADDRESS
 

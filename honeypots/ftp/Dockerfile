@@ -7,8 +7,13 @@ WORKDIR /app
 COPY ftp/ .
 COPY session_helper.py .
 
-RUN mkdir -p /var/ftp /var/ftp/public /var/ftp/uploads
+RUN useradd -r -s /bin/false ftpd && \
+    mkdir -p /var/ftp /var/ftp/public /var/ftp/uploads && \
+    chown -R ftpd:ftpd /var/ftp /app
+USER ftpd
 
 EXPOSE 2121
-EXPOSE 50000-50100
+EXPOSE 50000-50009
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10s \
+    CMD python3 -c "import socket; s=socket.create_connection(('127.0.0.1', 2121), 3); s.close()"
 CMD ["python", "app.py"]

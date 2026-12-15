@@ -5,7 +5,7 @@ import time
 import logging
 from typing import Optional
 
-from pyftpdlib.handlers import FTPHandler
+from pyftpdlib.handlers import DTPHandler, FTPHandler
 
 from config import BANNER
 from filesystem import CANARY_PATHS
@@ -17,6 +17,25 @@ from commands import is_path_traversal, is_sensitive_path
 logger = logging.getLogger("ftp.handler")
 
 
+MAX_UPLOAD_BYTES = int(os.environ.get("FTP_MAX_UPLOAD_BYTES", str(20 * 1024 * 1024)))
+
+
+class CappedDTPHandler(DTPHandler):
+    """Data channel that cuts off uploads over MAX_UPLOAD_BYTES, so an
+    attacker can't fill the honeypot's disk."""
+
+    def handle_read(self):
+        super().handle_read()
+        if self.receive and self.tot_bytes_received > MAX_UPLOAD_BYTES:
+            logger.warning("Upload from %s exceeded %d bytes; aborting",
+                           self.cmd_channel.remote_ip, MAX_UPLOAD_BYTES)
+            self.close()
+
+    # pyftpdlib aliases handle_read_event = handle_read in DTPHandler, so the
+    # override only takes effect if the alias is rebound here too.
+    handle_read_event = handle_read
+
+
 class CruxTrapFTPHandler(FTPHandler):
     """Custom FTP handler with event emission and session tracking."""
 
@@ -25,7 +44,8 @@ class CruxTrapFTPHandler(FTPHandler):
     timeout = 300
     data_timeout = 120
     passive_ports = None
-    permit_foreign_addresses = True
+    permit_foreign_addresses = False  # no FTP bounce (PORT to other hosts)
+    dtp_handler = CappedDTPHandler
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -57,6 +77,8 @@ class CruxTrapFTPHandler(FTPHandler):
                 f"Session ended after {duration:.1f}s",
                 **summary,
             )
+            # pyftpdlib calls on_disconnect after close(): release here, last.
+            self._emitter.close()
             logger.info("FTP disconnect %s: %s", self.remote_ip, summary)
 
     def on_login(self, username: str):
@@ -181,11 +203,3 @@ class CruxTrapFTPHandler(FTPHandler):
                 f"Active mode requested via {cmd}",
             )
         return super().process_command(cmd, *args, **kwargs)
-
-    def close(self):
-        if self._emitter:
-            try:
-                self._emitter.close()
-            except Exception as e:
-                logger.warning("Emitter close error: %s", e)
-        super().close()

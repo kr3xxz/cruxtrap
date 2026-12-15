@@ -2,15 +2,29 @@ import os
 import json
 import logging
 import asyncio
-from datetime import datetime, timezone
+import signal
+import socket
+from datetime import datetime, timedelta, timezone
 
-from pipeline.connection_manager import get_connection_manager
+from redis.exceptions import ResponseError
+
+from pipeline.connection_manager import CONNECTION_ERRORS, get_connection_manager
 
 logger = logging.getLogger("pipeline.enricher")
 
 GEOIP_DB = os.environ.get("GEOIP_DB", "/var/lib/GeoIP/GeoLite2-City.mmdb")
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
 REDIS_PORT = int(os.environ.get("REDIS_PORT", 6379))
+
+STREAM = "honeypot:events"
+GROUP = "honeypot:consumers"
+ENRICHED_STREAM = "honeypot:events:enriched"
+# Stable per container; messages left pending by an old container are
+# reclaimed with XAUTOCLAIM once they have been idle for RECLAIM_IDLE_MS.
+CONSUMER = os.environ.get("PIPELINE_CONSUMER", f"enricher-{socket.gethostname()}")
+RECLAIM_IDLE_MS = 60_000
+RECLAIM_EVERY_SECONDS = 30
+BATCH = 50
 
 SESSION_ACTION_MAP = {
     "cowrie.session.connect": "connection",
@@ -73,39 +87,78 @@ async def ensure_pg_schema(conn):
         logger.warning("schema.sql not found")
 
 
-async def process_stream():
+async def ensure_group(redis_conn):
+    """Create the consumer group at the start of the stream, so events written
+    before the pipeline first ran are processed too."""
+    try:
+        await redis_conn.xgroup_create(STREAM, GROUP, id="0", mkstream=True)
+        logger.info("Created consumer group %s on %s", GROUP, STREAM)
+    except ResponseError as e:
+        if "BUSYGROUP" not in str(e):
+            raise
+
+
+async def process_stream(stop: asyncio.Event):
     cm = get_connection_manager()
     redis_conn = await cm.get_redis()
     pg_conn = await cm.get_pg_connection()
     geoip = GeoIP()
     await geoip.initialize()
     await ensure_pg_schema(pg_conn)
+    await ensure_group(redis_conn)
+    logger.info("Consuming %s as %s", STREAM, CONSUMER)
 
-    consumer = f"enricher-{os.getpid()}"
+    # Start with our own pending entries (delivered but never acked, e.g. the
+    # process died mid-batch), then switch to new messages.
+    read_pending = True
+    last_reclaim = 0.0
+    loop = asyncio.get_running_loop()
 
-    while True:
+    while not stop.is_set():
+        if loop.time() - last_reclaim > RECLAIM_EVERY_SECONDS:
+            last_reclaim = loop.time()
+            claimed = await reclaim_stale(redis_conn)
+            read_pending = read_pending or claimed > 0
+
         try:
             results = await redis_conn.xreadgroup(
-                "honeypot:consumers", consumer,
-                {"honeypot:events": ">"},
-                count=10, block=2000,
+                GROUP, CONSUMER, {STREAM: "0" if read_pending else ">"},
+                count=BATCH, block=None if read_pending else 2000,
             )
-        except Exception as e:
-            if "NOGROUP" in str(e):
-                try:
-                    await redis_conn.xgroup_create("honeypot:events", "honeypot:consumers", mkstream=True)
-                except Exception:
-                    pass
-            await asyncio.sleep(1)
+        except ResponseError as e:
+            if "NOGROUP" in str(e):  # Redis lost its data (no AOF) — recreate
+                await ensure_group(redis_conn)
+                continue
+            raise
+
+        messages = [m for _stream, batch in (results or []) for m in batch]
+        if read_pending and not messages:
+            read_pending = False
             continue
 
-        if not results:
-            await asyncio.sleep(0.1)
-            continue
+        for msg_id, msg_data in messages:
+            if not msg_data:  # pending entry whose message was trimmed away
+                await ack(redis_conn, msg_id)
+                continue
+            # Connection errors propagate: the message stays pending and is
+            # retried after main() reconnects. Anything else is a bad event.
+            await process_event(msg_id, msg_data, redis_conn, pg_conn, geoip)
+            if stop.is_set():
+                return
 
-        for _stream_name, messages in results:
-            for msg_id, msg_data in messages:
-                await process_event(msg_id, msg_data, redis_conn, pg_conn, geoip)
+
+async def reclaim_stale(redis_conn) -> int:
+    """Take over messages another (dead) consumer left pending for too long."""
+    try:
+        result = await redis_conn.xautoclaim(STREAM, GROUP, CONSUMER, RECLAIM_IDLE_MS,
+                                             start_id="0-0", count=500, justid=True)
+    except ResponseError as e:
+        logger.warning("XAUTOCLAIM failed: %s", e)
+        return 0
+    claimed = result[1] if result and len(result) > 1 else []
+    if claimed:
+        logger.info("Reclaimed %d stale pending events", len(claimed))
+    return len(claimed)
 
 
 # Action types (from honeypots/session_helper.py) that count as commands.
@@ -118,6 +171,29 @@ MALICIOUS_ACTIONS = frozenset({"enumeration", "exploit", "scan", "bruteforce", "
 SKIPPED_SOURCES = frozenset({"", "0.0.0.0", "127.0.0.1", "::1"})
 SKIPPED_ORIGINS = frozenset({"healthcheck", "integration_test", "internal"})
 MAX_COMMAND_LEN = 4000
+
+
+def _clean(value):
+    """PostgreSQL TEXT/JSONB reject NUL; attackers send it on purpose."""
+    if isinstance(value, str):
+        return value.replace("\x00", "\\x00")
+    if isinstance(value, dict):
+        return {_clean(k): _clean(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_clean(v) for v in value]
+    return value
+
+
+def _event_time(value, now: datetime) -> datetime:
+    """The honeypot's own timestamp, so a backlog keeps its real times."""
+    try:
+        ts = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return now
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    # Never trust a clock that is ahead of ours.
+    return now if ts > now + timedelta(minutes=5) else ts
 
 
 def _as_bool(value) -> bool:
@@ -141,6 +217,8 @@ def normalize_event(event: dict) -> dict:
             ev_data = {}
     if not isinstance(ev_data, dict):
         ev_data = {}
+    ev_data = _clean(ev_data)
+    event = _clean(event)
 
     event_type = event.get("event_type", "")
     action_type = SESSION_ACTION_MAP.get(event_type, event_type or "unknown")[:50]
@@ -177,33 +255,41 @@ def normalize_event(event: dict) -> dict:
 
 
 async def process_event(msg_id, msg_data, redis_conn, pg_conn, geoip):
-    try:
-        event = dict(msg_data)
-        ip = event.get("src_ip", "")
-        if ip in SKIPPED_SOURCES or event.get("origin", "attacker") in SKIPPED_ORIGINS:
-            await ack(redis_conn, msg_id)
-            return
+    event = dict(msg_data)
+    ip = event.get("src_ip", "")
+    if ip in SKIPPED_SOURCES or event.get("origin", "attacker") in SKIPPED_ORIGINS:
+        await ack(redis_conn, msg_id)
+        return
 
+    try:
         geo = geoip.lookup(ip)
         event["country"] = geo["country"]
         event["city"] = geo["city"]
         ev = normalize_event(event)
         event["data"] = ev["data"]
-        now = datetime.now(timezone.utc)
+        when = _event_time(event.get("timestamp"), datetime.now(timezone.utc))
 
-        new_session = False
-        if ev["session_id"]:
-            new_session = await upsert_session(pg_conn, ev, ip, geo, now)
-            await insert_action(pg_conn, ev, now)
-        await upsert_attacker(pg_conn, ip, ev, geo, new_session, now)
-
-        enriched = {k: (json.dumps(v) if isinstance(v, (dict, list)) else str(v)) for k, v in event.items()}
-        enriched["protocol"] = ev["protocol"]
-        await redis_conn.xadd("honeypot:events:enriched", enriched, maxlen=50000)
-
+        # All rows for one event commit together, or not at all.
+        async with pg_conn.transaction():
+            new_session = False
+            if ev["session_id"]:
+                new_session = await upsert_session(pg_conn, ev, ip, geo, when)
+                await insert_action(pg_conn, ev, when)
+            await upsert_attacker(pg_conn, ip, ev, geo, new_session, when)
+    except CONNECTION_ERRORS:
+        raise  # leave it pending; retried after reconnecting
     except Exception as e:
-        logger.error("process_event failed: %s", e)
+        # A malformed event must not block the stream: record and drop it.
+        logger.error("Dropping event %s: %s: %s", msg_id, type(e).__name__, e)
+        await ack(redis_conn, msg_id)
+        return
 
+    enriched = {k: (json.dumps(v) if isinstance(v, (dict, list)) else str(v)) for k, v in event.items()}
+    enriched["protocol"] = ev["protocol"]
+    try:
+        await redis_conn.xadd(ENRICHED_STREAM, enriched, maxlen=50000, approximate=True)
+    except Exception as e:
+        logger.warning("Could not publish enriched event: %s", e)
     await ack(redis_conn, msg_id)
 
 
@@ -221,7 +307,8 @@ async def upsert_attacker(pg_conn, ip, ev, geo, new_session, now):
             total_commands = attackers.total_commands + $6,
             protocols = CASE WHEN $7 = ANY(attackers.protocols) THEN attackers.protocols
                              ELSE array_append(attackers.protocols, $7) END,
-            last_seen = $8
+            first_seen = LEAST(attackers.first_seen, $8),
+            last_seen = GREATEST(attackers.last_seen, $8)
     """, ip, ev["username"], geo.get("country"), geo.get("city"),
        int(new_session), int(ev["is_command"]), ev["protocol"], now)
 
@@ -241,8 +328,10 @@ async def upsert_session(pg_conn, ev, ip, geo, now) -> bool:
             login_attempts = sessions.login_attempts + $8,
             login_success = sessions.login_success OR $9,
             malicious_count = sessions.malicious_count + $10,
-            end_time = $11,
-            duration_seconds = EXTRACT(EPOCH FROM ($11 - sessions.start_time))::INTEGER
+            start_time = LEAST(sessions.start_time, $11),
+            end_time = GREATEST(sessions.end_time, $11),
+            duration_seconds = EXTRACT(EPOCH FROM (GREATEST(sessions.end_time, $11)
+                                                   - LEAST(sessions.start_time, $11)))::INTEGER
         RETURNING (xmax = 0) AS inserted
     """, ev["session_id"], ip, ev["username"], ev["protocol"], geo.get("country"), geo.get("city"),
        int(ev["is_command"]), int(ev["is_login_attempt"]), ev["is_login_success"],
@@ -279,12 +368,28 @@ async def ack(redis_conn, msg_id):
 async def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(levelname)s: %(message)s")
     logger.info("Starting pipeline enricher")
-    while True:
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, stop.set)
+
+    cm = get_connection_manager()
+    while not stop.is_set():
         try:
-            await process_stream()
-        except Exception as e:
-            logger.error("Stream processing error: %s", e)
-            await asyncio.sleep(5)
+            await process_stream(stop)
+        except CONNECTION_ERRORS as e:
+            logger.warning("Lost a connection (%s: %s); reconnecting in 5s", type(e).__name__, e)
+            await cm.reset()
+        except Exception:
+            logger.exception("Stream processing error; restarting in 5s")
+            await cm.reset()
+        if not stop.is_set():
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=5)
+            except asyncio.TimeoutError:
+                pass
+    await cm.close()
+    logger.info("Pipeline stopped")
 
 
 if __name__ == "__main__":

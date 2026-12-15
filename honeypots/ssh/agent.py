@@ -87,7 +87,8 @@ class QLearningAgent:
         saved = self.state_manager.load_state()
         if not saved:
             return
-        self.q = {tuple(k.split('|', 1)): v for k, v in saved.get('q', {}).items()}
+        # Keys look like "download|early|FAKE": the action is the last field.
+        self.q = {tuple(k.rsplit('|', 1)): v for k, v in saved.get('q', {}).items()}
         self.action_counts.update(saved.get('action_counts', {}))
         self.epsilon = saved.get('epsilon', self.epsilon)
         self.decision_count = saved.get('decision_count', 0)

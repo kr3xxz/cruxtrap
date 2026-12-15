@@ -8,4 +8,4 @@ COPY http/templates/login.html templates/
 RUN chown -R honeypot:honeypot /app
 USER honeypot
 EXPOSE 8080
-CMD ["python", "-m", "waitress", "--port=8080", "--host=0.0.0.0", "app:app"]
+CMD ["python", "-m", "waitress", "--port=8080", "--host=0.0.0.0", "--threads=16", "app:app"]

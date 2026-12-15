@@ -23,6 +23,9 @@ REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
 REDIS_PORT = int(os.environ.get("REDIS_PORT", 6379))
 SESSION_STREAM_PREFIX = "honeypot:session"
 SESSION_ACTIONS_STREAM = "honeypot:session:actions"
+# Per-session streams are for live tailing only; expire them so Redis
+# memory doesn't grow with every session ever seen.
+SESSION_STREAM_TTL = 24 * 3600
 # Main event stream consumed by pipeline/enricher.py
 EVENTS_STREAM = "honeypot:events"
 
@@ -188,17 +191,16 @@ class SessionEmitter:
         self._action_seq = 0
 
     async def ensure_redis(self):
-        if self._redis is not None:
-            try:
-                await self._redis.ping()
-                return
-            except Exception:
-                self._redis = None
-        self._redis = aioredis.Redis(
-            host=REDIS_HOST,
-            port=REDIS_PORT,
-            decode_responses=True,
-        )
+        # redis-py reconnects by itself after a dropped connection; the
+        # timeouts stop a stalled Redis from hanging the honeypot's handlers.
+        if self._redis is None:
+            self._redis = aioredis.Redis(
+                host=REDIS_HOST,
+                port=REDIS_PORT,
+                decode_responses=True,
+                socket_timeout=2,
+                socket_connect_timeout=2,
+            )
 
     async def emit(
         self,
@@ -228,9 +230,12 @@ class SessionEmitter:
         pipeline_event["event_type"] = serialized["action_type"]
         pipeline_event["protocol"] = self.honeypot
         try:
-            await self._redis.xadd(self._stream_key, serialized, maxlen=10000)
-            await self._redis.xadd(SESSION_ACTIONS_STREAM, serialized, maxlen=100000)
-            await self._redis.xadd(EVENTS_STREAM, pipeline_event, maxlen=100000)
+            pipe = self._redis.pipeline(transaction=False)
+            pipe.xadd(self._stream_key, serialized, maxlen=10000, approximate=True)
+            pipe.expire(self._stream_key, SESSION_STREAM_TTL)
+            pipe.xadd(SESSION_ACTIONS_STREAM, serialized, maxlen=100000, approximate=True)
+            pipe.xadd(EVENTS_STREAM, pipeline_event, maxlen=100000, approximate=True)
+            await pipe.execute()
         except Exception as e:
             logger.warning(f"Session emit failed: {e}")
 

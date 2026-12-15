@@ -32,6 +32,8 @@ SSH_PORT = int(os.environ.get("SSH_PORT", "2222"))
 SSH_HOST_KEY = os.environ.get("SSH_HOST_KEY", "/data/ssh_host_key")
 STATE_DIR = os.environ.get("STATE_DIR", "/data")
 STATE_FILE = os.path.join(STATE_DIR, "rl_state.json")
+IDLE_TIMEOUT = int(os.environ.get("SSH_IDLE_TIMEOUT", "300"))
+MAX_LINE = 4096
 
 BANNER = (
     "Welcome to Ubuntu 22.04.3 LTS (GNU/Linux 6.2.0-36-generic x86_64)\n\n"
@@ -76,6 +78,8 @@ async def _read_line(stdin, stdout, echo: bool) -> Optional[str]:
             continue
         if ord(ch[0]) < 0x20 and ch not in ('\t',):
             continue
+        if len(buf) >= MAX_LINE:
+            continue  # drop input past the limit instead of growing forever
         buf.append(ch)
         if echo:
             stdout.write(ch)
@@ -153,11 +157,12 @@ class SessionRunner:
             prompt = f"{username}@{processor.hostname}:{processor.fs.pwd()}$ "
             stdout.write(prompt)
             try:
-                if has_pty:
-                    line = await _read_line(stdin, stdout, echo=True)
-                else:
-                    line_data = await stdin.readline()
-                    line = None if not line_data else line_data.rstrip('\r\n')
+                await stdout.drain()
+                # Without a PTY the client echoes locally, so read without echo.
+                line = await asyncio.wait_for(_read_line(stdin, stdout, echo=has_pty), timeout=IDLE_TIMEOUT)
+            except asyncio.TimeoutError:
+                stdout.write('\r\ntimed out waiting for input\r\n' if has_pty else '\ntimed out waiting for input\n')
+                return
             except asyncssh.ConnectionLost:
                 return
             if line is None:
@@ -308,6 +313,9 @@ async def main():
         '0.0.0.0',
         SSH_PORT,
         server_host_keys=[SSH_HOST_KEY],
+        # Attackers send binary; strict UTF-8 would drop the connection on it.
+        encoding='utf-8', errors='replace',
+        login_timeout=60,
         process_factory=lambda process: SessionRunner(agent, emitter).run(process),
     )
 

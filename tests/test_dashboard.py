@@ -60,6 +60,8 @@ async def fake_row(query, *args):
         return SESSION if args[0] == SESSION["id"] else None
     if "FROM attackers WHERE src_ip" in query:
         return ATTACKER if args[0] == ATTACKER["src_ip"] else None
+    if "credential_pairs" in query:
+        return {"malicious": 1, "credential_pairs": 2, "session_count": 4}
     return {"attackers": 3, "attackers_24h": 1, "sessions": 5, "sessions_24h": 2, "commands": 9,
             "commands_24h": 4, "malicious": 2, "hostile_sessions": 1}
 

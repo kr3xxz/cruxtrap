@@ -32,6 +32,10 @@ AUTH_MODE = os.environ.get("MYSQL_AUTH_MODE", "accept").lower()
 IDLE_TIMEOUT = int(os.environ.get("MYSQL_IDLE_TIMEOUT", "300"))
 MAX_PACKET = 1 << 20  # 1 MiB is plenty for a honeypot
 MAX_QUERY_LOG = 4096
+# Pattern matching only ever sees this much of a query, whitespace collapsed,
+# so a crafted query can't make a regex backtrack for seconds and stall the
+# single-threaded server.
+MAX_QUERY_MATCH = 8192
 SCRAMBLE_CHARS = string.ascii_letters + string.digits + "!#$%&()*+,-./:;<=>?@[]^_{|}~"
 
 # ---------------------------------------------------------------------------
@@ -135,7 +139,12 @@ SQL_PATTERNS: list[tuple[str, re.Pattern]] = [
 ]
 
 
+def normalize_sql(query: str) -> str:
+    return re.sub(r"\s+", " ", query[:MAX_QUERY_MATCH]).strip()
+
+
 def classify_sql(query: str) -> str:
+    query = normalize_sql(query)
     for name, pattern in SQL_PATTERNS:
         if pattern.search(query):
             return name
@@ -195,7 +204,7 @@ class QueryEngine:
         return self.database, ref
 
     def run(self, sql: str) -> QueryResult:
-        q = sql.strip().rstrip(";").strip()
+        q = normalize_sql(sql).rstrip(";").strip()
         low = q.lower()
         if not q:
             return QueryResult(error=(1065, "42000", "Query was empty"))

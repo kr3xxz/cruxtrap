@@ -41,3 +41,21 @@ def test_hostile_action_types_and_bad_payloads():
     assert normalize_event({"event_type": "enumeration", "session_id": "f1", "data": "{}"})["is_malicious"]
     ev = normalize_event({"event_type": "request", "data": "not json"})
     assert ev["data"] == {} and ev["command"] == "GET /" and ev["session_id"] == ""
+
+
+def test_nul_bytes_are_neutralised():
+    from pipeline.enricher import normalize_event
+    ev = normalize_event({"protocol": "mysql", "event_type": "query", "session_id": "s\x00",
+                          "data": json.dumps({"query": "select 1\x00; drop", "nested": {"k\x00": ["a\x00"]}})})
+    assert "\x00" not in json.dumps(ev) and ev["command"] == "select 1\\x00; drop"
+
+
+def test_event_time_uses_honeypot_timestamp():
+    from datetime import datetime, timedelta, timezone
+
+    from pipeline.enricher import _event_time
+    now = datetime.now(timezone.utc)
+    earlier = now - timedelta(hours=3)
+    assert _event_time(earlier.isoformat(), now) == earlier
+    assert _event_time("garbage", now) == now
+    assert _event_time((now + timedelta(days=1)).isoformat(), now) == now  # clock ahead: ignore

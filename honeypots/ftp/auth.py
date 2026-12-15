@@ -57,6 +57,7 @@ class CruxTrapAuthorizer(DummyAuthorizer):
     def validate_authentication(self, username: str, password: str, handler) -> None:
         """pyftpdlib contract: return on success, raise AuthenticationFailed on failure."""
         ip = handler.remote_ip if hasattr(handler, 'remote_ip') else '0.0.0.0'
+        self._prune()
 
         if ip in self._lockouts:
             if time.time() - self._lockouts[ip] < self._lockout_duration:
@@ -69,7 +70,7 @@ class CruxTrapAuthorizer(DummyAuthorizer):
         except AuthenticationFailed:
             pass
         else:
-            self._failed_attempts[ip] = []
+            self._failed_attempts.pop(ip, None)
             handler._last_password = password
             return
 
@@ -85,3 +86,14 @@ class CruxTrapAuthorizer(DummyAuthorizer):
                            ip, self._lockout_duration)
 
         raise AuthenticationFailed("Login incorrect.")
+
+    def _prune(self):
+        """Forget expired lockouts and stale failure lists (both keyed by IP)."""
+        if len(self._lockouts) + len(self._failed_attempts) < 1000:
+            return
+        now = time.time()
+        for ip in [ip for ip, t in self._lockouts.items() if now - t >= self._lockout_duration]:
+            del self._lockouts[ip]
+        for ip in [ip for ip, ts in self._failed_attempts.items()
+                   if not ts or now - ts[-1] >= self._lockout_window]:
+            del self._failed_attempts[ip]
