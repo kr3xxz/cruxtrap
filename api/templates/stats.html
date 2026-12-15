@@ -2,7 +2,7 @@
 {% from "_macros.html" import icon, badge, reltime, n, ip, sid, empty %}
 {% block title %}Overview{% endblock %}
 {% block content %}
-<div class="page-head">
+<div class="page-head hero">
     <div>
         <h1 class="page-title">Overview</h1>
         <p class="page-sub">Live activity across all six honeypots.</p>
@@ -15,22 +15,22 @@
 <section class="grid grid-kpi" aria-label="Key figures">
     <div class="card kpi">
         <div class="kpi-top"><span>Attackers</span><span class="kpi-icon">{{ icon('users') }}</span></div>
-        <div class="kpi-value" data-stat="total_attackers">{{ t.attackers|num }}</div>
+        <div class="kpi-value" data-count data-stat="total_attackers">{{ t.attackers|num }}</div>
         <div class="kpi-foot"><b data-stat="attackers_24h">{{ t.attackers_24h|num }}</b> active in the last 24h</div>
     </div>
     <div class="card kpi is-accent">
         <div class="kpi-top"><span>Sessions</span><span class="kpi-icon">{{ icon('activity') }}</span></div>
-        <div class="kpi-value" data-stat="total_sessions">{{ t.sessions|num }}</div>
+        <div class="kpi-value" data-count data-stat="total_sessions">{{ t.sessions|num }}</div>
         <div class="kpi-foot"><b data-stat="sessions_24h">{{ t.sessions_24h|num }}</b> in the last 24h</div>
     </div>
     <div class="card kpi">
         <div class="kpi-top"><span>Commands &amp; queries</span><span class="kpi-icon">{{ icon('terminal') }}</span></div>
-        <div class="kpi-value" data-stat="total_commands">{{ t.commands|num }}</div>
+        <div class="kpi-value" data-count data-stat="total_commands">{{ t.commands|num }}</div>
         <div class="kpi-foot"><b data-stat="commands_24h">{{ t.commands_24h|num }}</b> in the last 24h</div>
     </div>
     <div class="card kpi is-danger">
         <div class="kpi-top"><span>Malicious actions</span><span class="kpi-icon">{{ icon('alert') }}</span></div>
-        <div class="kpi-value" data-stat="total_malicious">{{ t.malicious|num }}</div>
+        <div class="kpi-value" data-count data-stat="total_malicious">{{ t.malicious|num }}</div>
         <div class="kpi-foot">across <b data-stat="hostile_sessions">{{ t.hostile_sessions|num }}</b> hostile sessions</div>
     </div>
 </section>
@@ -40,13 +40,13 @@
     <div class="grid grid-protocols">
         {% for p in protocols %}
         {% set info = PROTOCOL_INFO.get(p.protocol, {}) %}
-        <a class="card proto-card {{ p.protocol }}{{ ' is-idle' if not p.sessions }}" href="/sessions?protocol={{ p.protocol }}" aria-label="{{ p.protocol|upper }}: {{ p.sessions }} sessions">
+        <a class="card proto-card spotlight {{ p.protocol }}{{ ' is-idle' if not p.sessions }}{{ ' is-live' if p.last_seen is recent }}" style="--i:{{ loop.index0 }}" href="/sessions?protocol={{ p.protocol }}" aria-label="{{ p.protocol|upper }}: {{ p.sessions }} sessions">
             <div class="proto-card-head">
-                <span class="proto-name"><span class="proto-dot"></span>{{ p.protocol|upper }}</span>
+                <span class="proto-name"><span class="proto-dot"></span>{{ p.protocol|upper }}{% if p.last_seen is recent %}<span class="live-tag">live</span>{% endif %}</span>
                 {% if info.port %}<span class="proto-port">:{{ info.port }}</span>{% endif %}
             </div>
             <div>
-                <div class="proto-big">{{ p.sessions|num }}<small>sessions</small></div>
+                <div class="proto-big"><span data-count>{{ p.sessions|num }}</span><small>sessions</small></div>
                 <div class="muted" style="font-size:12px;margin-top:4px">{{ info.label }}</div>
             </div>
             <div class="proto-stats">
@@ -69,7 +69,7 @@
         <div class="card-body chart">
             <div class="bars" role="img" aria-label="Bar chart of sessions per hour over the last 24 hours">
                 {% for b in activity %}
-                <div class="bar{{ ' is-empty' if not b.sessions }}" tabindex="-1" style="--v:{{ b.sessions or 0 }};--max:{{ activity_max }};--h:{{ b.hostile or 0 }}">
+                <div class="bar{{ ' is-empty' if not b.sessions }}" tabindex="-1" style="--n:{{ loop.index0 }};--v:{{ b.sessions or 0 }};--max:{{ activity_max }};--h:{{ b.hostile or 0 }}">
                     <div class="bar-fill" style="{{ '' if b.sessions else '--v:0' }}">{% if b.hostile %}<i></i>{% endif %}</div>
                     <span class="tip">{{ b.hour.strftime('%H:00') }} · {{ b.sessions }} session{{ '' if b.sessions == 1 else 's' }}{% if b.hostile %}, {{ b.hostile }} hostile{% endif %}</span>
                 </div>
@@ -88,7 +88,7 @@
                 {% for c in countries %}
                 <div class="hrow">
                     <div class="hrow-top"><span>{{ c.country }}</span><span>{{ c.attackers|num }}</span></div>
-                    <div class="track"><i style="--v:{{ c.attackers }};--max:{{ countries_max }}"></i></div>
+                    <div class="track"><i style="--v:{{ c.attackers }};--max:{{ countries_max }};--n:{{ loop.index0 }}"></i></div>
                 </div>
                 {% endfor %}
             </div>
@@ -122,11 +122,10 @@
         {% else %}{{ empty('terminal', 'No sessions yet', 'Connect to any honeypot port to see activity here.') }}{% endif %}
     </div>
     <div class="card">
-        <div class="card-head"><h2>{{ icon('alert') }} Hostile activity</h2></div>
-        {% if hostile_feed %}
-        <div class="feed">
+        <div class="card-head"><h2>{{ icon('alert') }} Hostile activity</h2><span class="pill pill-danger live-pill"><span class="live-dot is-danger" aria-hidden="true"></span>Live</span></div>
+        <div class="feed" data-live-feed data-latest="{{ hostile_feed[0].created_at.isoformat() if hostile_feed else '' }}" aria-live="polite">
             {% for h in hostile_feed %}
-            <a class="feed-item" href="/sessions/{{ h.session_id }}">
+            <a class="feed-item" href="/sessions/{{ h.session_id }}" style="--k:{{ loop.index0 }}">
                 <span class="feed-icon">{{ icon('alert', 'icon-sm') }}</span>
                 <span class="feed-main">
                     <code class="cmd" title="{{ h.command }}">{{ h.command or h.action_type }}</code>
@@ -135,7 +134,7 @@
             </a>
             {% endfor %}
         </div>
-        {% else %}<div class="empty compact">{{ icon('shield') }}<strong>Nothing hostile yet</strong></div>{% endif %}
+        <div class="empty compact" data-feed-empty{% if hostile_feed %} hidden{% endif %}>{{ icon('shield') }}<strong>Nothing hostile yet</strong><span>New hostile actions appear here live.</span></div>
     </div>
 </section>
 

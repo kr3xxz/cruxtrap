@@ -99,3 +99,19 @@ def test_not_found_pages(client):
 def test_filters():
     assert main._duration(5) == "5s" and main._duration(75) == "1m 15s" and main._duration(3725) == "1h 02m"
     assert main._num(1234567) == "1,234,567" and main._num(None) == "0"
+
+
+def test_live_feed_endpoint(client):
+    items = client.get("/api/feed?after=2026-01-01T00:00:00").json()
+    assert items and {"session_id", "command", "protocol", "src_ip", "created_at"} <= set(items[0])
+    assert client.get("/api/feed?after=not-a-date").status_code == 200
+
+
+def test_short_session_id_redirects(client):
+    r = client.get("/sessions/6907f590", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == f"/sessions/{SESSION['id']}"
+
+
+def test_page_shell_has_palette_and_motion_hooks(client):
+    html = client.get("/").text
+    assert 'class="palette"' in html and "data-palette-open" in html and "data-live-feed" in html

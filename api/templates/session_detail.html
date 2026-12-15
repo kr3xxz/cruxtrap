@@ -39,15 +39,18 @@
 <section class="section card">
     <div class="card-head">
         <h2>{{ icon('activity') }} Timeline <span class="muted" style="font-weight:500">{{ actions|length }} events</span></h2>
-        <label class="pill pill-muted" style="cursor:pointer"><input type="checkbox" data-hide-lifecycle style="margin:0 4px 0 0"> Hide connect/disconnect</label>
+        <div class="page-actions">
+            <label class="pill pill-muted" style="cursor:pointer"><input type="checkbox" data-hide-lifecycle style="margin:0 4px 0 0"> Hide connect/disconnect</label>
+            {% if actions %}<button class="btn btn-accent" type="button" data-replay>{{ icon('play') }}<span data-replay-label>Replay session</span></button>{% endif %}
+        </div>
     </div>
     {% if actions %}
-    <ol class="timeline">
+    <ol class="timeline" data-timeline>
     {% for a in actions %}
         {% set t = a.action_type %}
         {% set d = a.details or {} %}
         {% set kind = 'kind-lifecycle' if t in ('connection', 'disconnection') else ('kind-login-ok' if t == 'login_success' else ('kind-login-fail' if t == 'login_failure' else '')) %}
-        <li class="tl-item {{ kind }}{{ ' is-hostile' if a.is_malicious }}">
+        <li class="tl-item {{ kind }}{{ ' is-hostile' if a.is_malicious }}" style="--k:{{ loop.index0 }}">
             <span class="tl-dot">{{ icon(ICONS.get(t, 'activity'), 'icon-sm') }}</span>
             <div class="tl-body">
                 <div class="tl-head">

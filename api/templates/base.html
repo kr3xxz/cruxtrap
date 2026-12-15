@@ -12,6 +12,14 @@
             var t = localStorage.getItem('cruxtrap-theme') ||
                 (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
             document.documentElement.setAttribute('data-theme', t);
+            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                document.documentElement.classList.add('motion');
+            }
+            // Arrived through a cross-document view transition: it already
+            // animates the page in, so skip the CSS entrance cascade.
+            window.addEventListener('pagereveal', function (e) {
+                if (e.viewTransition) document.documentElement.classList.add('vt');
+            });
         })();
     </script>
     <link rel="icon" href="/favicon.ico">
@@ -20,6 +28,7 @@
 <body>
 {% include "_icons.html" %}
 <a class="skip-link" href="#content">Skip to content</a>
+<div class="nav-progress" aria-hidden="true"></div>
 
 <header class="mobile-bar">
     <button class="btn btn-icon btn-ghost" type="button" data-nav-toggle aria-label="Open navigation">{{ icon('menu') }}</button>
@@ -36,6 +45,9 @@
             <span class="brand-mark">{{ icon('shield') }}</span>
             <span><span class="brand-name">CRUXTRAP</span><span class="brand-sub">Deception platform</span></span>
         </a>
+        <button class="palette-trigger" type="button" data-palette-open aria-haspopup="dialog">
+            {{ icon('search') }}<span>Search…</span><kbd data-shortcut>Ctrl K</kbd>
+        </button>
         <nav aria-label="Main">
             <div class="nav-label">Monitor</div>
             {{ nav(request.url.path, '/', 'grid', 'Overview') }}
@@ -59,6 +71,19 @@
         {% block content %}{% endblock %}
     </main>
 </div>
+<div class="toasts" role="status" aria-live="polite"></div>
+
+<dialog class="palette" aria-label="Command palette">
+    <div class="palette-box">
+        <label class="palette-input">{{ icon('search') }}<span class="sr-only">Search</span>
+            <input type="text" placeholder="Pages, IP address, session id…" autocomplete="off" spellcheck="false" data-palette-input
+                   role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list">
+            <kbd>Esc</kbd>
+        </label>
+        <ul class="palette-list" id="palette-list" role="listbox" data-palette-list></ul>
+        <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
+    </div>
+</dialog>
 <script src="/static/app.js"></script>
 </body>
 </html>

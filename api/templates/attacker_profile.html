@@ -30,7 +30,7 @@
         {% if hostile %}
         <div class="feed">
             {% for h in hostile %}
-            <a class="feed-item" href="/sessions/{{ h.session_id }}">
+            <a class="feed-item" href="/sessions/{{ h.session_id }}" style="--k:{{ loop.index0 }}">
                 <span class="feed-icon">{{ icon('alert', 'icon-sm') }}</span>
                 <span class="feed-main">
                     <code class="cmd" title="{{ h.command }}">{{ h.command or h.action_type }}</code>

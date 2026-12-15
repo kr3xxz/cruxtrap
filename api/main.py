@@ -1,11 +1,13 @@
 import json
 import os
 import logging
+import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -61,7 +63,13 @@ def _duration(seconds) -> str:
 app = FastAPI(title="CRUXTRAP Dashboard")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 templates.env.globals.update(PROTOCOLS=PROTOCOLS, PROTOCOL_INFO=PROTOCOL_INFO, RL_ACTIONS=RL_ACTIONS)
+def _recent(value, seconds: int = 3600) -> bool:
+    """True if a timestamp is within the last `seconds` (drives "live" pulses)."""
+    return bool(value) and datetime.now(timezone.utc) - value < timedelta(seconds=seconds)
+
+
 templates.env.filters.update(num=_num, dur=_duration)
+templates.env.tests["recent"] = _recent
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
@@ -216,9 +224,17 @@ async def sessions_page(request: Request, protocol: Optional[str] = None):
     })
 
 
+_SHORT_ID = re.compile(r"[0-9a-f-]{6,36}")
+
+
 @app.get("/sessions/{session_id}", response_class=HTMLResponse)
 async def session_detail_page(request: Request, session_id: str):
     session = await fetch_row("SELECT * FROM sessions WHERE id = $1", session_id)
+    if not session and _SHORT_ID.fullmatch(session_id):
+        # The UI shows 8-character ids; accept any unique prefix.
+        matches = await fetch_rows("SELECT id FROM sessions WHERE id LIKE $1 || '%' LIMIT 2", session_id)
+        if len(matches) == 1:
+            return RedirectResponse(f"/sessions/{matches[0]['id']}", status_code=307)
     if not session:
         return not_found(request, "Session not found", f"No session with id {session_id}.")
     actions = await fetch_rows(
@@ -367,6 +383,32 @@ async def rl_stats_page(request: Request):
         "rl_actions": rl_actions, "distribution": distribution,
         "patterns": patterns, "patterns_max": max([r["c"] for r in patterns] + [1]),
     })
+
+
+@app.get("/api/feed")
+async def api_feed(after: Optional[str] = None):
+    """Hostile actions newer than `after` (ISO time), newest first — the overview's live feed."""
+    try:
+        since = datetime.fromisoformat(after) if after else datetime.now(timezone.utc) - timedelta(days=3650)
+    except ValueError:
+        since = datetime.now(timezone.utc)
+    if since.tzinfo is None:
+        since = since.replace(tzinfo=timezone.utc)
+    rows = await fetch_rows("""
+        SELECT a.id, a.session_id, a.action_type, a.command, a.rl_pattern, a.created_at,
+               s.src_ip, s.protocol
+        FROM session_actions a JOIN sessions s ON s.id = a.session_id
+        WHERE a.is_malicious AND a.created_at > $1
+        ORDER BY a.created_at DESC LIMIT 8
+    """, since)
+    return [
+        {
+            "id": r["id"], "session_id": r["session_id"], "action_type": r["action_type"],
+            "command": r["command"], "pattern": r["rl_pattern"], "src_ip": r["src_ip"],
+            "protocol": r["protocol"], "created_at": r["created_at"].isoformat(),
+        }
+        for r in rows
+    ]
 
 
 @app.get("/api/stats")

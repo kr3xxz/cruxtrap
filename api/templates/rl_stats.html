@@ -47,7 +47,7 @@
                 {% for p in patterns %}
                 <div class="hrow">
                     <div class="hrow-top"><span>{{ p.pattern|replace('_', ' ')|capitalize }}</span><span>{{ p.c|num }}</span></div>
-                    <div class="track"><i style="--v:{{ p.c }};--max:{{ patterns_max }};--c:var(--danger)"></i></div>
+                    <div class="track"><i style="--v:{{ p.c }};--max:{{ patterns_max }};--c:var(--danger);--n:{{ loop.index0 }}"></i></div>
                 </div>
                 {% endfor %}
             </div>

@@ -9,7 +9,7 @@
     </div>
 </div>
 
-<div class="tabs" role="tablist" aria-label="Capture type">
+<div class="tabs" role="tablist" aria-label="Capture type"><span class="tab-ink" aria-hidden="true"></span>
     <button class="tab" role="tab" id="tab-mail" aria-controls="panel-mail" aria-selected="true">{{ icon('mail') }} Emails <span class="n">{{ mails|length }}</span></button>
     <button class="tab" role="tab" id="tab-sql" aria-controls="panel-sql" aria-selected="false" tabindex="-1">{{ icon('database') }} Malicious SQL <span class="n">{{ queries|length }}</span></button>
     <button class="tab" role="tab" id="tab-files" aria-controls="panel-files" aria-selected="false" tabindex="-1">{{ icon('file') }} File transfers <span class="n">{{ files|length }}</span></button>
