@@ -4,12 +4,10 @@ This is the single source of truth for all event models.
 No other module shall define its own ActionType, Direction, or event schema.
 """
 
-import os
 import json
 import uuid
 from enum import Enum
 from datetime import datetime, timezone
-from typing import Optional, Any
 from dataclasses import dataclass, field, asdict
 
 

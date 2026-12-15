@@ -14,7 +14,6 @@ from __future__ import annotations
 import os
 import asyncio
 import logging
-from typing import Any
 
 import asyncpg
 import redis.asyncio as aioredis
@@ -23,7 +22,7 @@ logger = logging.getLogger("pipeline.connection_manager")
 
 PG_DSN = os.environ.get(
     "PG_DSN",
-    f"postgresql://{os.environ.get('POSTGRES_USER', 'cruxtrap')}:{os.environ.get('POSTGRES_PASSWORD', 'changeme_pr0ducti0n')}@"
+    f"postgresql://{os.environ.get('POSTGRES_USER', 'cruxtrap')}:{os.environ.get('POSTGRES_PASSWORD', 'changeme')}@"
     f"{os.environ.get('POSTGRES_HOST', 'postgres')}:{os.environ.get('POSTGRES_PORT', '5432')}/"
     f"{os.environ.get('POSTGRES_DB', 'cruxtrap')}",
 )

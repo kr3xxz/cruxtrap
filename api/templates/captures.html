@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, ts %}
+{% block title %}Captures{% endblock %}
+{% block content %}
+<h1>Captures</h1>
+<h2>{{ badge('smtp') }} Emails attackers tried to send ({{ mails|length }})</h2>
+<table>
+    <tr><th>When</th><th>Source</th><th>From</th><th>Recipients</th><th>Subject</th><th>Size</th><th>URLs</th></tr>
+    {% for m in mails %}
+    {% set d = m.details or {} %}
+    <tr>
+        <td><a href="/sessions/{{ m.session_id }}">{{ ts(m.created_at) }}</a></td>
+        <td><a href="/attackers/{{ m.src_ip }}">{{ m.src_ip }}</a></td>
+        <td><code>{{ d.mail_from or '' }}</code></td>
+        <td>{{ d.rcpt_count or 0 }}{% if d.rcpt_to %} <span class="muted">({{ d.rcpt_to[:3]|join(', ') }}{% if d.rcpt_to|length > 3 %}, …{% endif %})</span>{% endif %}</td>
+        <td>{{ (d.subject or '')[:80] }}</td>
+        <td>{{ d.size or 0 }} B</td>
+        <td>{% for u in (d.urls or [])[:3] %}<code>{{ u[:60] }}</code><br>{% endfor %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="empty">No emails captured yet.</td></tr>
+    {% endfor %}
+</table>
+
+<h2>{{ badge('mysql') }} Malicious SQL ({{ queries|length }})</h2>
+<table>
+    <tr><th>When</th><th>Source</th><th>User</th><th>Pattern</th><th>Query</th></tr>
+    {% for q in queries %}
+    <tr>
+        <td><a href="/sessions/{{ q.session_id }}">{{ ts(q.created_at) }}</a></td>
+        <td><a href="/attackers/{{ q.src_ip }}">{{ q.src_ip }}</a></td>
+        <td>{{ q.username or '' }}</td>
+        <td>{{ q.rl_pattern or '' }}</td>
+        <td><code>{{ (q.command or '')[:160] }}</code></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="empty">No malicious SQL captured yet.</td></tr>
+    {% endfor %}
+</table>
+
+<h2>File transfers ({{ files|length }})</h2>
+<table>
+    <tr><th>When</th><th>Protocol</th><th>Source</th><th>Direction</th><th>File</th><th>Size</th></tr>
+    {% for f in files %}
+    {% set d = f.details or {} %}
+    <tr>
+        <td><a href="/sessions/{{ f.session_id }}">{{ ts(f.created_at) }}</a></td>
+        <td>{{ badge(f.protocol) }}</td>
+        <td><a href="/attackers/{{ f.src_ip }}">{{ f.src_ip }}</a></td>
+        <td>{{ 'upload' if f.action_type == 'file_upload' else 'download' }}</td>
+        <td><code>{{ d.filename or '' }}</code></td>
+        <td>{{ d.size or 0 }} B</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="empty">No file transfers yet.</td></tr>
+    {% endfor %}
+</table>
+{% endblock %}

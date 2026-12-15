@@ -1,26 +1,40 @@
 {% extends "base.html" %}
+{% from "_macros.html" import badge, ts %}
 {% block title %}Session {{ session.id[:12] }}{% endblock %}
 {% block content %}
 <h1>Session: {{ session.id }}</h1>
-<table>
-    <tr><td>Source IP</td><td>{{ session.src_ip }}</td></tr>
+<table class="kv">
+    <tr><td>Protocol</td><td>{{ badge(session.protocol) }}</td></tr>
+    <tr><td>Source IP</td><td><a href="/attackers/{{ session.src_ip }}">{{ session.src_ip }}</a></td></tr>
     <tr><td>Username</td><td>{{ session.username or '' }}</td></tr>
-    <tr><td>Country</td><td>{{ session.country or '' }}</td></tr>
+    <tr><td>Country</td><td>{{ session.country or '' }}{% if session.city %}, {{ session.city }}{% endif %}</td></tr>
+    <tr><td>Login attempts</td><td>{{ session.login_attempts }} ({{ 'succeeded' if session.login_success else 'no success' }})</td></tr>
     <tr><td>Commands</td><td>{{ session.commands_count }}</td></tr>
+    <tr><td>Malicious actions</td><td class="{{ 'mal' if session.malicious_count }}">{{ session.malicious_count or 0 }}</td></tr>
     <tr><td>Duration</td><td>{{ session.duration_seconds }}s</td></tr>
-    <tr><td>Started</td><td>{{ session.start_time.strftime('%Y-%m-%d %H:%M:%S') if session.start_time else '' }}</td></tr>
+    <tr><td>Started</td><td>{{ ts(session.start_time, '%Y-%m-%d %H:%M:%S') }}</td></tr>
 </table>
 <h2>Actions ({{ actions|length }})</h2>
 <table>
-    <tr><th>#</th><th>Type</th><th>Command</th><th>Username</th><th>Password</th><th>RL Action</th><th>Malicious</th></tr>
+    <tr><th>#</th><th>Type</th><th>Command / Data</th><th>Username</th><th>Password</th><th>RL Action</th><th>Pattern</th><th>Malicious</th></tr>
     {% for a in actions %}
-    <tr>
+    <tr class="{{ 'mal-row' if a.is_malicious }}">
         <td>{{ a.action_seq }}</td>
         <td>{{ a.action_type }}</td>
-        <td><code>{{ a.command[:80] if a.command else '' }}</code></td>
+        <td>
+            {% if a.command %}<code>{{ a.command[:200] }}</code>{% endif %}
+            {% if a.action_type == 'mail_captured' and a.details %}
+            <div class="detail">From <b>{{ a.details.mail_from }}</b> to {{ a.details.rcpt_count }} recipient(s) — “{{ a.details.subject }}”
+                {% if a.details.urls %}<br>URLs: {% for u in a.details.urls[:5] %}<code>{{ u }}</code> {% endfor %}{% endif %}</div>
+            {% elif a.action_type == 'authentication' and a.details and a.details.auth_hash %}
+            <div class="detail">Hash: <code>{{ a.details.auth_hash[:120] }}</code>
+                {% if a.details.client_attributes and a.details.client_attributes._client_name %} · client {{ a.details.client_attributes._client_name }}{% endif %}</div>
+            {% endif %}
+        </td>
         <td>{{ a.username or '' }}</td>
         <td>{{ a.password or '' }}</td>
         <td>{{ a.rl_action or '' }}</td>
+        <td>{{ a.rl_pattern if a.rl_pattern and a.rl_pattern != 'none' else '' }}</td>
         <td>{{ 'Yes' if a.is_malicious else 'No' }}</td>
     </tr>
     {% endfor %}

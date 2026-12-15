@@ -569,7 +569,6 @@ def wp_json_posts():
     ip = request.remote_addr or "0.0.0.0"
     event = make_event(ip, "rest_api_probe", "/wp-json/wp/v2/posts")
     publish_event(event)
-    now = datetime.now(timezone.utc).isoformat()
     fake_posts = [
         {
             "id": 1, "title": {"rendered": "Welcome to Acme Corp Shop Blog"},
@@ -842,7 +841,7 @@ def wp_links_opml():
     ip = request.remote_addr or "0.0.0.0"
     event = make_event(ip, "opml_access", "/wp-links-opml.php")
     publish_event(event)
-    body = f"""<?xml version="1.0" encoding="UTF-8"?>
+    body = """<?xml version="1.0" encoding="UTF-8"?>
 <opml version="1.0" xmlns:wp="http://wordpress.org/export/1.0/">
 <head><title>Links for WordPress</title></head>
 <body>
@@ -1216,7 +1215,7 @@ input[type=submit]{{padding:8px 16px;background:#0073aa;color:#fff;border:none;c
         return make_wp_response(body, 200)
 
     if "backup" in actual_path:
-        body = f"""<!DOCTYPE html>
+        body = """<!DOCTYPE html>
 <html><head><title>Index of /backup</title></head>
 <body><h1>Index of /backup</h1>
 <hr><pre>

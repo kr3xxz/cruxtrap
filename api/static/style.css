@@ -16,3 +16,22 @@ tr:hover { background: #161b22; }
 a { color: #58a6ff; text-decoration: none; }
 a:hover { text-decoration: underline; }
 code { background: #21262d; padding: 2px 6px; border-radius: 3px; font-size: 12px; }
+.badge { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 600; letter-spacing: .03em; background: #30363d; color: #c9d1d9; }
+.badge-ssh { background: #1f6feb33; color: #79c0ff; }
+.badge-telnet { background: #8957e533; color: #d2a8ff; }
+.badge-ftp { background: #23863633; color: #7ee787; }
+.badge-http { background: #9e6a0333; color: #e3b341; }
+.badge-smtp { background: #db61a233; color: #ff9bce; }
+.badge-mysql { background: #f0883e33; color: #ffa657; }
+.filters { margin-bottom: 14px; display: flex; gap: 6px; flex-wrap: wrap; }
+.filters a { padding: 4px 10px; border: 1px solid #30363d; border-radius: 6px; font-size: 12px; color: #8b949e; }
+.filters a.active { border-color: #58a6ff; color: #58a6ff; }
+.mal { color: #ff7b72; font-weight: 600; }
+.mal-row td:first-child { box-shadow: inset 3px 0 0 #f85149; }
+.empty { color: #8b949e; text-align: center; padding: 20px; }
+.note, .muted { color: #8b949e; font-size: 12px; }
+.note { margin-bottom: 12px; }
+.detail { margin-top: 4px; color: #8b949e; font-size: 12px; }
+table.kv { width: auto; min-width: 420px; }
+table.kv td:first-child { color: #8b949e; }
+.cards { flex-wrap: wrap; }

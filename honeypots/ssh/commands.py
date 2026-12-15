@@ -47,7 +47,7 @@ class CommandProcessor:
             'pwd': lambda _a, _c: _c.fs.pwd() + '\n',
             'whoami': lambda _a, c: f"{c.username}\n",
             'hostname': lambda _a, c: f"{c.hostname}\n",
-            'id': lambda _a, c: f"uid=1000({c.username}) gid=1000({c.username}) groups=1000({c.username}),27(sudo)\n",
+            'id': self._id,
             'cat': self._cat,
             'head': self._head,
             'tail': self._tail,
@@ -151,6 +151,11 @@ class CommandProcessor:
     def _insult(self, ctx: CommandContext) -> str:
         line = ctx.rng.choice(INSULTS)
         return f"# {line}\n"
+
+    def _id(self, _args: List[str], ctx: CommandContext) -> str:
+        if ctx.username == 'root':
+            return "uid=0(root) gid=0(root) groups=0(root)\n"
+        return f"uid=1000({ctx.username}) gid=1000({ctx.username}) groups=1000({ctx.username}),27(sudo)\n"
 
     def _ls(self, args: List[str], ctx: CommandContext) -> str:
         show_all = any('a' in a for a in args if a.startswith('-'))

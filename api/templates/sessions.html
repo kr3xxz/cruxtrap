@@ -1,20 +1,27 @@
 {% extends "base.html" %}
+{% from "_macros.html" import badge, filter_bar, ts %}
 {% block title %}Sessions{% endblock %}
 {% block content %}
-<h1>Sessions</h1>
+<h1>Sessions{% if protocol %} — {{ protocol|upper }}{% endif %}</h1>
+{{ filter_bar('/sessions', protocol) }}
 <table>
-    <tr><th>Session ID</th><th>Source IP</th><th>Username</th><th>Country</th><th>Commands</th><th>Login OK</th><th>Duration</th><th>Started</th></tr>
+    <tr><th>Session ID</th><th>Protocol</th><th>Source IP</th><th>Username</th><th>Country</th><th>Commands</th><th>Malicious</th><th>Logins</th><th>Login OK</th><th>Duration</th><th>Started</th></tr>
     {% for s in sessions %}
     <tr>
         <td><a href="/sessions/{{ s.id }}">{{ s.id[:12] }}...</a></td>
-        <td>{{ s.src_ip }}</td>
+        <td>{{ badge(s.protocol) }}</td>
+        <td><a href="/attackers/{{ s.src_ip }}">{{ s.src_ip }}</a></td>
         <td>{{ s.username or '' }}</td>
         <td>{{ s.country or '' }}</td>
         <td>{{ s.commands_count }}</td>
+        <td class="{{ 'mal' if s.malicious_count }}">{{ s.malicious_count or 0 }}</td>
+        <td>{{ s.login_attempts }}</td>
         <td>{{ 'Yes' if s.login_success else 'No' }}</td>
         <td>{{ s.duration_seconds }}s</td>
-        <td>{{ s.start_time.strftime('%Y-%m-%d %H:%M') if s.start_time else '' }}</td>
+        <td>{{ ts(s.start_time) }}</td>
     </tr>
+    {% else %}
+    <tr><td colspan="11" class="empty">No sessions yet.</td></tr>
     {% endfor %}
 </table>
 {% endblock %}

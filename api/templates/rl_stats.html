@@ -1,25 +1,28 @@
 {% extends "base.html" %}
+{% from "_macros.html" import badge, ts %}
 {% block title %}RL Agent{% endblock %}
 {% block content %}
 <h1>RL Agent Decisions</h1>
+<p class="note">The SSH and Telnet honeypots each run the Q-learning agent on their interactive shells.</p>
 <h2>Action Distribution</h2>
 <table>
-    <tr><th>Action</th><th>Count</th></tr>
+    <tr><th>Protocol</th><th>Action</th><th>Count</th></tr>
     {% for a in action_counts %}
-    <tr><td>{{ a.rl_action }}</td><td>{{ a.c }}</td></tr>
+    <tr><td>{{ badge(a.protocol) }}</td><td>{{ a.rl_action }}</td><td>{{ a.c }}</td></tr>
     {% endfor %}
 </table>
 <h2>Recent RL Decisions</h2>
 <table>
-    <tr><th>Session</th><th>Action</th><th>Command</th><th>Pattern</th><th>Malicious</th><th>Timestamp</th></tr>
+    <tr><th>Session</th><th>Protocol</th><th>Action</th><th>Command</th><th>Pattern</th><th>Malicious</th><th>Timestamp</th></tr>
     {% for a in rl_actions %}
     <tr>
         <td><a href="/sessions/{{ a.session_id }}">{{ a.session_id[:12] }}...</a></td>
+        <td>{{ badge(a.protocol) }}</td>
         <td>{{ a.rl_action }}</td>
         <td><code>{{ a.command[:60] if a.command else '' }}</code></td>
         <td>{{ a.rl_pattern or '' }}</td>
         <td>{{ 'Yes' if a.is_malicious else 'No' }}</td>
-        <td>{{ a.created_at.strftime('%Y-%m-%d %H:%M') if a.created_at else '' }}</td>
+        <td>{{ ts(a.created_at) }}</td>
     </tr>
     {% endfor %}
 </table>

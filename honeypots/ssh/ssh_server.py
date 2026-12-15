@@ -6,7 +6,6 @@ session_recorder) working unchanged by emitting events in Cowrie's format.
 """
 
 import asyncio
-import json
 import logging
 import os
 import random
@@ -115,13 +114,23 @@ class SessionRunner:
         logger.info("session start: %s from %s:%s (pty=%s)", session_id, client_ip, client_port, has_pty)
 
         await self.emitter.emit_session_connect(session_id, client_ip, client_port)
-        await self.emitter.emit_login_success(session_id, client_ip, client_port, username, "accepted")
+        credential = (channel.get_extra_info('auth_credential') if channel else None) or ''
+        await self.emitter.emit_login_success(session_id, client_ip, client_port, username, credential)
 
-        last_login = datetime.now().strftime('%a %b %d %H:%M:%S %Y')
-        stdout.write(BANNER.format(last_login=last_login))
+        exec_command = (process.command or '').strip()
 
         try:
-            await self._loop(stdin, stdout, has_pty, processor, tracker, session_id, client_ip, client_port, username)
+            if exec_command:
+                # `ssh host 'cmd'`: run each ;-separated part, no banner or prompt.
+                for part in (c.strip() for c in exec_command.split(';')):
+                    if part and not await self._handle_command(
+                            stdout, has_pty, processor, tracker, session_id,
+                            client_ip, client_port, username, part):
+                        break
+            else:
+                last_login = datetime.now().strftime('%a %b %d %H:%M:%S %Y')
+                stdout.write(BANNER.format(last_login=last_login))
+                await self._loop(stdin, stdout, has_pty, processor, tracker, session_id, client_ip, client_port, username)
         except (asyncssh.ConnectionLost, ConnectionResetError, BrokenPipeError):
             pass
         except Exception as e:
@@ -156,43 +165,50 @@ class SessionRunner:
             command = line.strip()
             if not command:
                 continue
-
-            pattern = classify(command)
-            is_malicious = pattern != 'none'
-            next_state = f"{pattern}|{phase_of(tracker.command_count)}"
-
-            if tracker.pending:
-                self.agent.observe_next_command(tracker.pending, next_state, is_malicious)
-
-            action, decision = self.agent.select_action(command, tracker)
-            tracker.command_count += 1
-            tracker.pending = decision
-
-            await self.emitter.emit_command(
-                session_id, client_ip, client_port, username,
-                command, action, pattern, is_malicious,
-            )
-
-            try:
-                output = await processor.execute(command, action, {
-                    'session_id': session_id,
-                    'client_ip': client_ip,
-                    'username': username,
-                    'command_count': tracker.command_count,
-                })
-            except Exception as e:
-                logger.exception("command error: %s", e)
-                output = 'bash: internal error\n'
-
-            if output == '__EXIT__':
-                stdout.write('logout\n')
+            if not await self._handle_command(stdout, has_pty, processor, tracker, session_id,
+                                              client_ip, client_port, username, command):
                 return
-            if output:
-                text = output.replace('\n', '\r\n') if has_pty else output
-                stdout.write(text)
-            if action == 'BLOCK':
-                await asyncio.sleep(0.5)
-                return
+
+    async def _handle_command(self, stdout, has_pty, processor, tracker, session_id,
+                              client_ip, client_port, username, command) -> bool:
+        """Run one command through the RL agent; returns False when the session should end."""
+        pattern = classify(command)
+        is_malicious = pattern != 'none'
+        next_state = f"{pattern}|{phase_of(tracker.command_count)}"
+
+        if tracker.pending:
+            self.agent.observe_next_command(tracker.pending, next_state, is_malicious)
+
+        action, decision = self.agent.select_action(command, tracker)
+        tracker.command_count += 1
+        tracker.pending = decision
+
+        await self.emitter.emit_command(
+            session_id, client_ip, client_port, username,
+            command, action, pattern, is_malicious,
+        )
+
+        try:
+            output = await processor.execute(command, action, {
+                'session_id': session_id,
+                'client_ip': client_ip,
+                'username': username,
+                'command_count': tracker.command_count,
+            })
+        except Exception as e:
+            logger.exception("command error: %s", e)
+            output = 'bash: internal error\n'
+
+        if output == '__EXIT__':
+            stdout.write('logout\n')
+            return False
+        if output:
+            text = output.replace('\n', '\r\n') if has_pty else output
+            stdout.write(text)
+        if action == 'BLOCK':
+            await asyncio.sleep(0.5)
+            return False
+        return True
 
 
 class RLHoneypotSSHServer(asyncssh.SSHServer):
@@ -202,8 +218,10 @@ class RLHoneypotSSHServer(asyncssh.SSHServer):
         self.client_ip = 'unknown'
         self.client_port = 0
         self.username = 'unknown'
+        self._conn: Optional[asyncssh.SSHServerConnection] = None
 
     def connection_made(self, conn: asyncssh.SSHServerConnection):
+        self._conn = conn
         peer = conn.get_extra_info('peername')
         self.client_ip = peer[0] if peer else 'unknown'
         self.client_port = peer[1] if peer and len(peer) > 1 else 0
@@ -222,6 +240,9 @@ class RLHoneypotSSHServer(asyncssh.SSHServer):
     def validate_password(self, username: str, password: str) -> bool:
         self.username = username
         logger.info("auth: %s from %s with password '%s'", username, self.client_ip, password)
+        if self._conn:
+            # Read back by SessionRunner (channel extra info falls back to the connection's).
+            self._conn.set_extra_info(auth_credential=password)
         return True
 
     def validate_public_key(self, username: str, key: asyncssh.SSHKey) -> bool:
@@ -231,6 +252,8 @@ class RLHoneypotSSHServer(asyncssh.SSHServer):
         except Exception:
             fp = 'unknown'
         logger.info("auth: %s from %s with pubkey %s", username, self.client_ip, fp)
+        if self._conn:
+            self._conn.set_extra_info(auth_credential=f"publickey:{fp}")
         return True
 
 
@@ -247,7 +270,6 @@ def ensure_host_key(path: str):
 
 async def health_check_server():
     """Simple HTTP health check for Docker healthcheck."""
-    import aiohttp
     from aiohttp import web
 
     async def health(request):

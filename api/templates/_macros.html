@@ -1,0 +1,16 @@
+{% macro badge(protocol) -%}
+<span class="badge badge-{{ protocol or 'unknown' }}">{{ (protocol or '?')|upper }}</span>
+{%- endmacro %}
+
+{% macro filter_bar(base_url, current) -%}
+<div class="filters">
+    <a href="{{ base_url }}" class="{{ 'active' if not current }}">All</a>
+    {% for p in PROTOCOLS %}
+    <a href="{{ base_url }}?protocol={{ p }}" class="{{ 'active' if current == p }}">{{ p|upper }}</a>
+    {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro ts(value, fmt='%Y-%m-%d %H:%M') -%}
+{{ value.strftime(fmt) if value else '' }}
+{%- endmacro %}

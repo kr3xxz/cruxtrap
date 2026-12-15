@@ -59,3 +59,12 @@ CREATE INDEX IF NOT EXISTS idx_sessions_src_ip ON sessions(src_ip);
 CREATE INDEX IF NOT EXISTS idx_sessions_created_at ON sessions(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_session_actions_session ON session_actions(session_id);
 CREATE INDEX IF NOT EXISTS idx_attackers_last_seen ON attackers(last_seen DESC);
+
+-- Multi-protocol support (idempotent for databases created by older versions)
+ALTER TABLE attackers ADD COLUMN IF NOT EXISTS protocols TEXT[] DEFAULT '{}';
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS malicious_count INTEGER DEFAULT 0;
+ALTER TABLE session_actions ADD COLUMN IF NOT EXISTS details JSONB DEFAULT '{}'::jsonb;
+
+CREATE INDEX IF NOT EXISTS idx_sessions_protocol ON sessions(protocol);
+CREATE INDEX IF NOT EXISTS idx_sessions_start_time ON sessions(start_time DESC);
+CREATE INDEX IF NOT EXISTS idx_session_actions_created ON session_actions(created_at DESC);

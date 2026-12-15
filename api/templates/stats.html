@@ -1,37 +1,57 @@
 {% extends "base.html" %}
+{% from "_macros.html" import badge, ts %}
 {% block title %}Stats{% endblock %}
 {% block content %}
 <h1>CRUXTRAP Honeypot Dashboard</h1>
 <div class="cards">
-    <div class="card"><h3>Total Attackers</h3><p class="big">{{ total_attackers }}</p></div>
-    <div class="card"><h3>Total Sessions</h3><p class="big">{{ total_sessions }}</p></div>
-    <div class="card"><h3>Total Commands</h3><p class="big">{{ total_commands }}</p></div>
+    <div class="card"><h3>Total Attackers</h3><p class="big" data-stat="total_attackers">{{ total_attackers }}</p></div>
+    <div class="card"><h3>Total Sessions</h3><p class="big" data-stat="total_sessions">{{ total_sessions }}</p></div>
+    <div class="card"><h3>Total Commands</h3><p class="big" data-stat="total_commands">{{ total_commands }}</p></div>
+    <div class="card"><h3>Malicious Actions</h3><p class="big" data-stat="total_malicious">{{ total_malicious }}</p></div>
 </div>
+<h2>Honeypots</h2>
+<table>
+    <tr><th>Protocol</th><th>Sessions</th><th>Attackers</th><th>Commands / Queries</th><th>Login Attempts</th><th>Malicious</th><th>Last Activity</th></tr>
+    {% for p in protocols %}
+    <tr>
+        <td><a href="/sessions?protocol={{ p.protocol }}">{{ badge(p.protocol) }}</a></td>
+        <td>{{ p.sessions }}</td>
+        <td>{{ p.attackers }}</td>
+        <td>{{ p.commands }}</td>
+        <td><a href="/credentials?protocol={{ p.protocol }}">{{ p.logins }}</a></td>
+        <td class="{{ 'mal' if p.malicious }}">{{ p.malicious }}</td>
+        <td>{{ ts(p.last_seen) or '—' }}</td>
+    </tr>
+    {% endfor %}
+</table>
 <h2>Recent Sessions</h2>
 <table>
-    <tr><th>Session ID</th><th>Source IP</th><th>Username</th><th>Country</th><th>Commands</th><th>Started</th><th>Duration</th></tr>
+    <tr><th>Session ID</th><th>Protocol</th><th>Source IP</th><th>Username</th><th>Country</th><th>Commands</th><th>Malicious</th><th>Started</th><th>Duration</th></tr>
     {% for s in recent_sessions %}
     <tr>
         <td><a href="/sessions/{{ s.id }}">{{ s.id[:12] }}...</a></td>
-        <td>{{ s.src_ip }}</td>
+        <td>{{ badge(s.protocol) }}</td>
+        <td><a href="/attackers/{{ s.src_ip }}">{{ s.src_ip }}</a></td>
         <td>{{ s.username or '' }}</td>
         <td>{{ s.country or '' }}</td>
         <td>{{ s.commands_count }}</td>
-        <td>{{ s.start_time.strftime('%Y-%m-%d %H:%M') if s.start_time else '' }}</td>
+        <td class="{{ 'mal' if s.malicious_count }}">{{ s.malicious_count or 0 }}</td>
+        <td>{{ ts(s.start_time) }}</td>
         <td>{{ s.duration_seconds }}s</td>
     </tr>
     {% endfor %}
 </table>
 <h2>Top Attackers</h2>
 <table>
-    <tr><th>IP</th><th>Country</th><th>Connections</th><th>Commands</th><th>Last Seen</th></tr>
+    <tr><th>IP</th><th>Country</th><th>Protocols</th><th>Connections</th><th>Commands</th><th>Last Seen</th></tr>
     {% for a in top_attackers %}
     <tr>
         <td><a href="/attackers/{{ a.src_ip }}">{{ a.src_ip }}</a></td>
         <td>{{ a.country or '' }}</td>
+        <td>{% for p in a.protocols or [] %}{{ badge(p) }} {% endfor %}</td>
         <td>{{ a.total_connections }}</td>
         <td>{{ a.total_commands }}</td>
-        <td>{{ a.last_seen.strftime('%Y-%m-%d %H:%M') if a.last_seen else '' }}</td>
+        <td>{{ ts(a.last_seen) }}</td>
     </tr>
     {% endfor %}
 </table>

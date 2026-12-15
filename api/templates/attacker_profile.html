@@ -1,27 +1,31 @@
 {% extends "base.html" %}
+{% from "_macros.html" import badge, ts %}
 {% block title %}Attacker {{ attacker.src_ip }}{% endblock %}
 {% block content %}
 <h1>Attacker: {{ attacker.src_ip }}</h1>
-<table>
+<table class="kv">
     <tr><td>Username</td><td>{{ attacker.username or '' }}</td></tr>
     <tr><td>Country</td><td>{{ attacker.country or '' }}</td></tr>
     <tr><td>City</td><td>{{ attacker.city or '' }}</td></tr>
+    <tr><td>Protocols</td><td>{% for p in attacker.protocols or [] %}{{ badge(p) }} {% endfor %}</td></tr>
     <tr><td>Total Connections</td><td>{{ attacker.total_connections }}</td></tr>
     <tr><td>Total Commands</td><td>{{ attacker.total_commands }}</td></tr>
-    <tr><td>First Seen</td><td>{{ attacker.first_seen.strftime('%Y-%m-%d %H:%M:%S') if attacker.first_seen else '' }}</td></tr>
-    <tr><td>Last Seen</td><td>{{ attacker.last_seen.strftime('%Y-%m-%d %H:%M:%S') if attacker.last_seen else '' }}</td></tr>
+    <tr><td>First Seen</td><td>{{ ts(attacker.first_seen, '%Y-%m-%d %H:%M:%S') }}</td></tr>
+    <tr><td>Last Seen</td><td>{{ ts(attacker.last_seen, '%Y-%m-%d %H:%M:%S') }}</td></tr>
     <tr><td>Tor Exit</td><td>{{ 'Yes' if attacker.is_tor else 'No' }}</td></tr>
     <tr><td>Scanner</td><td>{{ 'Yes' if attacker.is_scanner else 'No' }}</td></tr>
 </table>
 <h2>Sessions ({{ sessions|length }})</h2>
 <table>
-    <tr><th>Session ID</th><th>Username</th><th>Commands</th><th>Started</th><th>Duration</th></tr>
+    <tr><th>Session ID</th><th>Protocol</th><th>Username</th><th>Commands</th><th>Malicious</th><th>Started</th><th>Duration</th></tr>
     {% for s in sessions %}
     <tr>
         <td><a href="/sessions/{{ s.id }}">{{ s.id[:12] }}...</a></td>
+        <td>{{ badge(s.protocol) }}</td>
         <td>{{ s.username or '' }}</td>
         <td>{{ s.commands_count }}</td>
-        <td>{{ s.start_time.strftime('%Y-%m-%d %H:%M') if s.start_time else '' }}</td>
+        <td class="{{ 'mal' if s.malicious_count }}">{{ s.malicious_count or 0 }}</td>
+        <td>{{ ts(s.start_time) }}</td>
         <td>{{ s.duration_seconds }}s</td>
     </tr>
     {% endfor %}

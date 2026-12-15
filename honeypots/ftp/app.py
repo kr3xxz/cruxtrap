@@ -12,7 +12,7 @@ sys.path.insert(0, _SCRIPT_DIR)
 sys.path.insert(0, os.path.dirname(_SCRIPT_DIR))
 
 from config import FTP_HOST, FTP_PORT, MAX_CLIENTS, MAX_CLIENTS_PER_IP, \
-    TIMEOUT, PASSIVE_PORTS, HOME_DIR
+    TIMEOUT, PASSIVE_PORTS, HOME_DIR, MASQUERADE_ADDRESS
 from filesystem import build_fs_tree
 from handlers import CruxTrapFTPHandler
 from auth import CruxTrapAuthorizer
@@ -42,6 +42,8 @@ def main():
     handler.data_timeout = 120
     handler.passive_ports = range(PASSIVE_LOW, PASSIVE_HIGH + 1)
     handler.permit_foreign_addresses = True
+    if MASQUERADE_ADDRESS:
+        handler.masquerade_address = MASQUERADE_ADDRESS
 
     server = FTPServer((FTP_HOST, FTP_PORT), handler)
     server.max_cons = MAX_CLIENTS

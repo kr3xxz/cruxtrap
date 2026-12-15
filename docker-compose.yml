@@ -1,3 +1,26 @@
+# Honeypot ports are bound to 127.0.0.1 for local testing. To expose a
+# honeypot to the internet, change "127.0.0.1:<port>" to "0.0.0.0:<port>"
+# (or map it to the real service port, e.g. "0.0.0.0:23:2323" for Telnet).
+
+x-honeypot: &honeypot
+  depends_on:
+    redis:
+      condition: service_healthy
+  networks:
+    - cruxtrap-net
+  restart: unless-stopped
+
+x-redis-env: &redis-env
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+
+x-postgres-env: &postgres-env
+  POSTGRES_DB: ${POSTGRES_DB:-cruxtrap}
+  POSTGRES_USER: ${POSTGRES_USER:-cruxtrap}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: 5432
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -30,26 +53,85 @@ services:
       timeout: 3s
       retries: 5
 
+  # ---------------------------------------------------------------- honeypots
   cruxtrap-ssh:
+    <<: *honeypot
     build:
       context: ./honeypots/ssh
     ports:
       - "127.0.0.1:2222:2222"
-    depends_on:
-      redis:
-        condition: service_healthy
     environment:
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
+      <<: *redis-env
       SSH_PORT: 2222
       STATE_DIR: /data
       SEED_SALT: ${SEED_SALT:-cruxtrap-rl-2024}
     volumes:
       - rl_state_data:/data
-    networks:
-      - cruxtrap-net
-    restart: unless-stopped
 
+  cruxtrap-telnet:
+    <<: *honeypot
+    build:
+      context: ./honeypots
+      dockerfile: telnet/Dockerfile
+    ports:
+      - "127.0.0.1:2323:2323"
+    environment:
+      <<: *redis-env
+      TELNET_PORT: 2323
+      STATE_DIR: /data
+      SEED_SALT: ${SEED_SALT:-cruxtrap-rl-2024}
+    volumes:
+      - telnet_state_data:/data
+
+  cruxtrap-smtp:
+    <<: *honeypot
+    build:
+      context: ./honeypots
+      dockerfile: smtp/Dockerfile
+    ports:
+      - "127.0.0.1:2525:2525"
+    environment:
+      <<: *redis-env
+      SMTP_PORT: 2525
+      SMTP_HOSTNAME: ${SMTP_HOSTNAME:-mail.acmecorp.com}
+
+  cruxtrap-mysql:
+    <<: *honeypot
+    build:
+      context: ./honeypots
+      dockerfile: mysql/Dockerfile
+    ports:
+      - "127.0.0.1:3306:3306"
+    environment:
+      <<: *redis-env
+      MYSQL_PORT: 3306
+      MYSQL_AUTH_MODE: ${MYSQL_AUTH_MODE:-accept}
+
+  cruxtrap-ftp:
+    <<: *honeypot
+    build:
+      context: ./honeypots
+      dockerfile: ftp/Dockerfile
+    ports:
+      - "127.0.0.1:2121:2121"
+      - "127.0.0.1:50000-50009:50000-50009"
+    environment:
+      <<: *redis-env
+      FTP_PORT: 2121
+      FTP_PASSIVE_PORTS: 50000-50009
+      FTP_MASQUERADE_ADDRESS: ${FTP_MASQUERADE_ADDRESS:-}
+
+  cruxtrap-http:
+    <<: *honeypot
+    build:
+      context: ./honeypots
+      dockerfile: http/Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      <<: *redis-env
+
+  # ------------------------------------------------------------ backend + UI
   pipeline:
     build:
       context: .
@@ -60,13 +142,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-cruxtrap}
-      POSTGRES_USER: ${POSTGRES_USER:-cruxtrap}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_pr0ducti0n}
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
+      <<: [*postgres-env, *redis-env]
       GEOIP_DB: /var/lib/GeoIP/GeoLite2-City.mmdb
     volumes:
       - ./geoip/GeoLite2-City.mmdb:/var/lib/GeoIP/GeoLite2-City.mmdb:ro
@@ -84,11 +160,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-cruxtrap}
-      POSTGRES_USER: ${POSTGRES_USER:-cruxtrap}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_pr0ducti0n}
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
+      <<: *postgres-env
     networks:
       - cruxtrap-net
     restart: unless-stopped
@@ -97,6 +169,7 @@ volumes:
   postgres_data:
   redis_data:
   rl_state_data:
+  telnet_state_data:
 
 networks:
   cruxtrap-net:

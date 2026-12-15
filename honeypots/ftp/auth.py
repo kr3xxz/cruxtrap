@@ -6,7 +6,7 @@ import logging
 from collections import defaultdict
 from typing import Optional
 
-from pyftpdlib.authorizers import DummyAuthorizer
+from pyftpdlib.authorizers import AuthenticationFailed, DummyAuthorizer
 
 logger = logging.getLogger("ftp.auth")
 
@@ -54,23 +54,24 @@ class CruxTrapAuthorizer(DummyAuthorizer):
             pass
         self.add_anonymous(anon_home)
 
-    def validate_authentication(self, username: str, password: str, handler) -> str:
+    def validate_authentication(self, username: str, password: str, handler) -> None:
+        """pyftpdlib contract: return on success, raise AuthenticationFailed on failure."""
         ip = handler.remote_ip if hasattr(handler, 'remote_ip') else '0.0.0.0'
 
         if ip in self._lockouts:
             if time.time() - self._lockouts[ip] < self._lockout_duration:
                 remaining = int(self._lockout_duration - (time.time() - self._lockouts[ip]))
                 logger.warning("IP %s is locked out for %ds", ip, remaining)
-                return ""
+                raise AuthenticationFailed("Login incorrect.")
 
         try:
-            result = super().validate_authentication(username, password, handler)
-            if result:
-                self._failed_attempts[ip] = []
-                handler._last_password = password
-                return result
-        except Exception:
+            super().validate_authentication(username, password, handler)
+        except AuthenticationFailed:
             pass
+        else:
+            self._failed_attempts[ip] = []
+            handler._last_password = password
+            return
 
         self._failed_attempts[ip].append(time.time())
         self._failed_attempts[ip] = [
@@ -83,4 +84,4 @@ class CruxTrapAuthorizer(DummyAuthorizer):
             logger.warning("Brute-force detected from %s — locking out for %ds",
                            ip, self._lockout_duration)
 
-        return ""
+        raise AuthenticationFailed("Login incorrect.")

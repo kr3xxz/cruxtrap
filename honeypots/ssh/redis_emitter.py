@@ -169,7 +169,7 @@ class RedisEmitter:
         await self.emit_event(
             "session.closed",
             src_ip, src_port,
-            f"Connection closed",
+            "Connection closed",
             data,
         )
         await self.emit_session_action(
