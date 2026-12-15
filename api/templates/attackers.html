@@ -1,24 +1,38 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, ts %}
+{% from "_macros.html" import icon, badge, reltime, n, ip, empty, search %}
 {% block title %}Attackers{% endblock %}
 {% block content %}
-<h1>Attackers</h1>
-<table>
-    <tr><th>IP</th><th>Username</th><th>Country</th><th>City</th><th>Protocols</th><th>Connections</th><th>Commands</th><th>First Seen</th><th>Last Seen</th></tr>
-    {% for a in attackers %}
-    <tr>
-        <td><a href="/attackers/{{ a.src_ip }}">{{ a.src_ip }}</a></td>
-        <td>{{ a.username or '' }}</td>
-        <td>{{ a.country or '' }}</td>
-        <td>{{ a.city or '' }}</td>
-        <td>{% for p in a.protocols or [] %}{{ badge(p) }} {% endfor %}</td>
-        <td>{{ a.total_connections }}</td>
-        <td>{{ a.total_commands }}</td>
-        <td>{{ ts(a.first_seen) }}</td>
-        <td>{{ ts(a.last_seen) }}</td>
-    </tr>
-    {% else %}
-    <tr><td colspan="9" class="empty">No attackers yet.</td></tr>
-    {% endfor %}
-</table>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Attackers</h1>
+        <p class="page-sub">{{ attackers|length|num }} source address{{ '' if attackers|length == 1 else 'es' }}, most recently active first.</p>
+    </div>
+    <div class="page-actions">{{ search('Filter by IP, country, user…', 'attackers-table') }}</div>
+</div>
+
+<div class="card">
+    {% if attackers %}
+    <div class="table-wrap">
+    <table class="table" id="attackers-table">
+        <thead><tr><th>Address</th><th>Origin</th><th>Last user</th><th>Protocols</th><th class="r">Connections</th><th class="r">Commands</th><th class="r">Hostile</th><th>First seen</th><th>Last seen</th></tr></thead>
+        <tbody>
+        {% for a in attackers %}
+        <tr class="{{ 'is-hostile' if a.malicious }}" data-href="/attackers/{{ a.src_ip }}">
+            <td>{{ ip(a.src_ip) }}</td>
+            <td>{{ a.country or '—' }}{% if a.city %}<div class="muted" style="font-size:12px">{{ a.city }}</div>{% endif %}</td>
+            <td><span class="trunc mono" style="max-width:160px;font-size:12px">{{ a.username or '—' }}</span></td>
+            <td><span style="display:inline-flex;gap:4px;flex-wrap:wrap">{% for p in a.protocols or [] %}{{ badge(p) }}{% endfor %}</span></td>
+            <td class="r">{{ n(a.total_connections) }}</td>
+            <td class="r">{{ n(a.total_commands) }}</td>
+            <td class="r">{{ n(a.malicious, hostile=True) }}</td>
+            <td>{{ reltime(a.first_seen) }}</td>
+            <td>{{ reltime(a.last_seen) }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    <div class="empty compact" data-filter-empty="attackers-table" hidden>{{ icon('search') }}<strong>No matching attackers</strong></div>
+    {% else %}{{ empty('crosshair', 'No attackers yet', 'Source addresses appear here after their first connection.') }}{% endif %}
+</div>
 {% endblock %}

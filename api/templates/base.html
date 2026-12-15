@@ -1,23 +1,64 @@
+{% from "_macros.html" import icon %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CRUXTRAP - {% block title %}Dashboard{% endblock %}</title>
+    <meta name="color-scheme" content="dark light">
+    <title>{% block title %}Overview{% endblock %} · CRUXTRAP</title>
+    <script>
+        // Apply the saved theme before first paint to avoid a flash.
+        (function () {
+            var t = localStorage.getItem('cruxtrap-theme') ||
+                (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
+    <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <nav>
-        <a href="/">Stats</a>
-        <a href="/sessions">Sessions</a>
-        <a href="/attackers">Attackers</a>
-        <a href="/credentials">Credentials</a>
-        <a href="/captures">Captures</a>
-        <a href="/rl">RL Agent</a>
-    </nav>
-    <main>
+{% include "_icons.html" %}
+<a class="skip-link" href="#content">Skip to content</a>
+
+<header class="mobile-bar">
+    <button class="btn btn-icon btn-ghost" type="button" data-nav-toggle aria-label="Open navigation">{{ icon('menu') }}</button>
+    <a class="brand" href="/" style="padding:0"><span class="brand-mark">{{ icon('shield') }}</span><span class="brand-name">CRUXTRAP</span></a>
+</header>
+
+<div class="app">
+    {% macro nav(path, href, icon_name, label) -%}
+    {% set active = (path == href) if href == '/' else path.startswith(href) %}
+    <a class="nav-link" href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ icon(icon_name) }}<span>{{ label }}</span></a>
+    {%- endmacro %}
+    <aside class="sidebar" aria-label="Primary">
+        <a class="brand" href="/">
+            <span class="brand-mark">{{ icon('shield') }}</span>
+            <span><span class="brand-name">CRUXTRAP</span><span class="brand-sub">Deception platform</span></span>
+        </a>
+        <nav aria-label="Main">
+            <div class="nav-label">Monitor</div>
+            {{ nav(request.url.path, '/', 'grid', 'Overview') }}
+            {{ nav(request.url.path, '/sessions', 'terminal', 'Sessions') }}
+            {{ nav(request.url.path, '/attackers', 'crosshair', 'Attackers') }}
+            <div class="nav-label">Intelligence</div>
+            {{ nav(request.url.path, '/credentials', 'key', 'Credentials') }}
+            {{ nav(request.url.path, '/captures', 'inbox', 'Captures') }}
+            {{ nav(request.url.path, '/rl', 'cpu', 'RL agent') }}
+        </nav>
+        <div class="sidebar-foot">
+            <div class="status-line"><span class="live-dot" aria-hidden="true"></span><span>6 honeypots · live</span></div>
+            <button class="btn" type="button" data-theme-toggle>
+                <span class="theme-dark">{{ icon('sun') }} Light theme</span>
+                <span class="theme-light" hidden>{{ icon('moon') }} Dark theme</span>
+            </button>
+        </div>
+    </aside>
+
+    <main class="main" id="content" tabindex="-1">
         {% block content %}{% endblock %}
     </main>
-    <script src="/static/app.js"></script>
+</div>
+<script src="/static/app.js"></script>
 </body>
 </html>

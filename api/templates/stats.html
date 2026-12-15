@@ -1,58 +1,164 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, ts %}
-{% block title %}Stats{% endblock %}
+{% from "_macros.html" import icon, badge, reltime, n, ip, sid, empty %}
+{% block title %}Overview{% endblock %}
 {% block content %}
-<h1>CRUXTRAP Honeypot Dashboard</h1>
-<div class="cards">
-    <div class="card"><h3>Total Attackers</h3><p class="big" data-stat="total_attackers">{{ total_attackers }}</p></div>
-    <div class="card"><h3>Total Sessions</h3><p class="big" data-stat="total_sessions">{{ total_sessions }}</p></div>
-    <div class="card"><h3>Total Commands</h3><p class="big" data-stat="total_commands">{{ total_commands }}</p></div>
-    <div class="card"><h3>Malicious Actions</h3><p class="big" data-stat="total_malicious">{{ total_malicious }}</p></div>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Overview</h1>
+        <p class="page-sub">Live activity across all six honeypots.</p>
+    </div>
+    <div class="page-actions">
+        <span class="pill pill-muted" data-live-status><span class="live-dot" aria-hidden="true"></span> Auto-refresh · <span data-updated>just now</span></span>
+    </div>
 </div>
-<h2>Honeypots</h2>
-<table>
-    <tr><th>Protocol</th><th>Sessions</th><th>Attackers</th><th>Commands / Queries</th><th>Login Attempts</th><th>Malicious</th><th>Last Activity</th></tr>
-    {% for p in protocols %}
-    <tr>
-        <td><a href="/sessions?protocol={{ p.protocol }}">{{ badge(p.protocol) }}</a></td>
-        <td>{{ p.sessions }}</td>
-        <td>{{ p.attackers }}</td>
-        <td>{{ p.commands }}</td>
-        <td><a href="/credentials?protocol={{ p.protocol }}">{{ p.logins }}</a></td>
-        <td class="{{ 'mal' if p.malicious }}">{{ p.malicious }}</td>
-        <td>{{ ts(p.last_seen) or '—' }}</td>
-    </tr>
-    {% endfor %}
-</table>
-<h2>Recent Sessions</h2>
-<table>
-    <tr><th>Session ID</th><th>Protocol</th><th>Source IP</th><th>Username</th><th>Country</th><th>Commands</th><th>Malicious</th><th>Started</th><th>Duration</th></tr>
-    {% for s in recent_sessions %}
-    <tr>
-        <td><a href="/sessions/{{ s.id }}">{{ s.id[:12] }}...</a></td>
-        <td>{{ badge(s.protocol) }}</td>
-        <td><a href="/attackers/{{ s.src_ip }}">{{ s.src_ip }}</a></td>
-        <td>{{ s.username or '' }}</td>
-        <td>{{ s.country or '' }}</td>
-        <td>{{ s.commands_count }}</td>
-        <td class="{{ 'mal' if s.malicious_count }}">{{ s.malicious_count or 0 }}</td>
-        <td>{{ ts(s.start_time) }}</td>
-        <td>{{ s.duration_seconds }}s</td>
-    </tr>
-    {% endfor %}
-</table>
-<h2>Top Attackers</h2>
-<table>
-    <tr><th>IP</th><th>Country</th><th>Protocols</th><th>Connections</th><th>Commands</th><th>Last Seen</th></tr>
-    {% for a in top_attackers %}
-    <tr>
-        <td><a href="/attackers/{{ a.src_ip }}">{{ a.src_ip }}</a></td>
-        <td>{{ a.country or '' }}</td>
-        <td>{% for p in a.protocols or [] %}{{ badge(p) }} {% endfor %}</td>
-        <td>{{ a.total_connections }}</td>
-        <td>{{ a.total_commands }}</td>
-        <td>{{ ts(a.last_seen) }}</td>
-    </tr>
-    {% endfor %}
-</table>
+
+<section class="grid grid-kpi" aria-label="Key figures">
+    <div class="card kpi">
+        <div class="kpi-top"><span>Attackers</span><span class="kpi-icon">{{ icon('users') }}</span></div>
+        <div class="kpi-value" data-stat="total_attackers">{{ t.attackers|num }}</div>
+        <div class="kpi-foot"><b data-stat="attackers_24h">{{ t.attackers_24h|num }}</b> active in the last 24h</div>
+    </div>
+    <div class="card kpi is-accent">
+        <div class="kpi-top"><span>Sessions</span><span class="kpi-icon">{{ icon('activity') }}</span></div>
+        <div class="kpi-value" data-stat="total_sessions">{{ t.sessions|num }}</div>
+        <div class="kpi-foot"><b data-stat="sessions_24h">{{ t.sessions_24h|num }}</b> in the last 24h</div>
+    </div>
+    <div class="card kpi">
+        <div class="kpi-top"><span>Commands &amp; queries</span><span class="kpi-icon">{{ icon('terminal') }}</span></div>
+        <div class="kpi-value" data-stat="total_commands">{{ t.commands|num }}</div>
+        <div class="kpi-foot"><b data-stat="commands_24h">{{ t.commands_24h|num }}</b> in the last 24h</div>
+    </div>
+    <div class="card kpi is-danger">
+        <div class="kpi-top"><span>Malicious actions</span><span class="kpi-icon">{{ icon('alert') }}</span></div>
+        <div class="kpi-value" data-stat="total_malicious">{{ t.malicious|num }}</div>
+        <div class="kpi-foot">across <b data-stat="hostile_sessions">{{ t.hostile_sessions|num }}</b> hostile sessions</div>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="hp-title">
+    <div class="section-head"><h2 class="section-title" id="hp-title">Honeypots</h2><a href="/sessions" class="text-2">All sessions →</a></div>
+    <div class="grid grid-protocols">
+        {% for p in protocols %}
+        {% set info = PROTOCOL_INFO.get(p.protocol, {}) %}
+        <a class="card proto-card {{ p.protocol }}{{ ' is-idle' if not p.sessions }}" href="/sessions?protocol={{ p.protocol }}" aria-label="{{ p.protocol|upper }}: {{ p.sessions }} sessions">
+            <div class="proto-card-head">
+                <span class="proto-name"><span class="proto-dot"></span>{{ p.protocol|upper }}</span>
+                {% if info.port %}<span class="proto-port">:{{ info.port }}</span>{% endif %}
+            </div>
+            <div>
+                <div class="proto-big">{{ p.sessions|num }}<small>sessions</small></div>
+                <div class="muted" style="font-size:12px;margin-top:4px">{{ info.label }}</div>
+            </div>
+            <div class="proto-stats">
+                <span><b>{{ p.attackers|num }}</b>IPs</span>
+                <span><b>{{ p.logins|num }}</b>logins</span>
+                <span class="{{ 'is-danger' if p.malicious }}"><b>{{ p.malicious|num }}</b>hostile</span>
+            </div>
+            <div class="proto-foot">{{ icon('clock', 'icon-sm') }}{% if p.last_seen %}<span>{{ reltime(p.last_seen) }}</span>{% else %}<span>No activity yet</span>{% endif %}</div>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section grid grid-2-1">
+    <div class="card">
+        <div class="card-head">
+            <h2>{{ icon('activity') }} Sessions, last 24 hours</h2>
+            <div class="legend"><span><i style="background:color-mix(in srgb,var(--accent) 55%,transparent)"></i>Sessions</span><span><i style="background:var(--danger)"></i>Hostile</span></div>
+        </div>
+        <div class="card-body chart">
+            <div class="bars" role="img" aria-label="Bar chart of sessions per hour over the last 24 hours">
+                {% for b in activity %}
+                <div class="bar{{ ' is-empty' if not b.sessions }}" tabindex="-1" style="--v:{{ b.sessions or 0 }};--max:{{ activity_max }};--h:{{ b.hostile or 0 }}">
+                    <div class="bar-fill" style="{{ '' if b.sessions else '--v:0' }}">{% if b.hostile %}<i></i>{% endif %}</div>
+                    <span class="tip">{{ b.hour.strftime('%H:00') }} · {{ b.sessions }} session{{ '' if b.sessions == 1 else 's' }}{% if b.hostile %}, {{ b.hostile }} hostile{% endif %}</span>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="axis">
+                {% for i in [0, 6, 12, 18] %}<span>{{ activity[i].hour.strftime('%H:00') }}</span>{% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('globe') }} Top origins</h2></div>
+        <div class="card-body">
+            {% if countries %}
+            <div class="hlist">
+                {% for c in countries %}
+                <div class="hrow">
+                    <div class="hrow-top"><span>{{ c.country }}</span><span>{{ c.attackers|num }}</span></div>
+                    <div class="track"><i style="--v:{{ c.attackers }};--max:{{ countries_max }}"></i></div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}{{ empty('globe', 'No attackers yet') }}{% endif %}
+        </div>
+    </div>
+</section>
+
+<section class="section grid grid-2-1">
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('terminal') }} Recent sessions</h2><a href="/sessions" class="text-2" style="font-size:13px">View all</a></div>
+        {% if recent_sessions %}
+        <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Session</th><th>Protocol</th><th>Source</th><th>User</th><th class="r">Cmds</th><th class="r">Hostile</th><th>Started</th></tr></thead>
+            <tbody>
+            {% for s in recent_sessions %}
+            <tr class="{{ 'is-hostile' if s.malicious_count }}" data-href="/sessions/{{ s.id }}">
+                <td>{{ sid(s.id) }}</td>
+                <td>{{ badge(s.protocol) }}</td>
+                <td>{{ ip(s.src_ip) }}{% if s.country %}<div class="muted" style="font-size:12px">{{ s.country }}</div>{% endif %}</td>
+                <td><span class="trunc" style="max-width:110px" title="{{ s.username or '' }}">{{ s.username or '—' }}</span></td>
+                <td class="r">{{ n(s.commands_count) }}</td>
+                <td class="r">{{ n(s.malicious_count, hostile=True) }}</td>
+                <td>{{ reltime(s.start_time) }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}{{ empty('terminal', 'No sessions yet', 'Connect to any honeypot port to see activity here.') }}{% endif %}
+    </div>
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('alert') }} Hostile activity</h2></div>
+        {% if hostile_feed %}
+        <div class="feed">
+            {% for h in hostile_feed %}
+            <a class="feed-item" href="/sessions/{{ h.session_id }}">
+                <span class="feed-icon">{{ icon('alert', 'icon-sm') }}</span>
+                <span class="feed-main">
+                    <code class="cmd" title="{{ h.command }}">{{ h.command or h.action_type }}</code>
+                    <span class="feed-meta">{{ badge(h.protocol) }}<span class="ip">{{ h.src_ip }}</span>{% if h.rl_pattern and h.rl_pattern != 'none' %}<span>{{ h.rl_pattern|replace('_', ' ') }}</span>{% endif %}<span>{{ reltime(h.created_at) }}</span></span>
+                </span>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}<div class="empty compact">{{ icon('shield') }}<strong>Nothing hostile yet</strong></div>{% endif %}
+    </div>
+</section>
+
+<section class="section card">
+    <div class="card-head"><h2>{{ icon('crosshair') }} Most active attackers</h2><a href="/attackers" class="text-2" style="font-size:13px">View all</a></div>
+    {% if top_attackers %}
+    <div class="table-wrap">
+    <table class="table">
+        <thead><tr><th>Address</th><th>Origin</th><th>Protocols</th><th class="r">Connections</th><th class="r">Commands</th><th>Last seen</th></tr></thead>
+        <tbody>
+        {% for a in top_attackers %}
+        <tr data-href="/attackers/{{ a.src_ip }}">
+            <td>{{ ip(a.src_ip) }}</td>
+            <td>{{ a.country or '—' }}</td>
+            <td><span style="display:inline-flex;gap:4px;flex-wrap:wrap">{% for p in a.protocols or [] %}{{ badge(p) }}{% endfor %}</span></td>
+            <td class="r">{{ n(a.total_connections) }}</td>
+            <td class="r">{{ n(a.total_commands) }}</td>
+            <td>{{ reltime(a.last_seen) }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}{{ empty('crosshair', 'No attackers yet') }}{% endif %}
+</section>
 {% endblock %}

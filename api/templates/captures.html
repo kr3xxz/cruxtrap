@@ -1,58 +1,87 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, ts %}
+{% from "_macros.html" import icon, badge, reltime, ip, sid, empty %}
 {% block title %}Captures{% endblock %}
 {% block content %}
-<h1>Captures</h1>
-<h2>{{ badge('smtp') }} Emails attackers tried to send ({{ mails|length }})</h2>
-<table>
-    <tr><th>When</th><th>Source</th><th>From</th><th>Recipients</th><th>Subject</th><th>Size</th><th>URLs</th></tr>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Captures</h1>
+        <p class="page-sub">What attackers handed over: phishing and spam, hostile SQL, and transferred files.</p>
+    </div>
+</div>
+
+<div class="tabs" role="tablist" aria-label="Capture type">
+    <button class="tab" role="tab" id="tab-mail" aria-controls="panel-mail" aria-selected="true">{{ icon('mail') }} Emails <span class="n">{{ mails|length }}</span></button>
+    <button class="tab" role="tab" id="tab-sql" aria-controls="panel-sql" aria-selected="false" tabindex="-1">{{ icon('database') }} Malicious SQL <span class="n">{{ queries|length }}</span></button>
+    <button class="tab" role="tab" id="tab-files" aria-controls="panel-files" aria-selected="false" tabindex="-1">{{ icon('file') }} File transfers <span class="n">{{ files|length }}</span></button>
+</div>
+
+<section class="card" role="tabpanel" id="panel-mail" aria-labelledby="tab-mail">
     {% for m in mails %}
     {% set d = m.details or {} %}
-    <tr>
-        <td><a href="/sessions/{{ m.session_id }}">{{ ts(m.created_at) }}</a></td>
-        <td><a href="/attackers/{{ m.src_ip }}">{{ m.src_ip }}</a></td>
-        <td><code>{{ d.mail_from or '' }}</code></td>
-        <td>{{ d.rcpt_count or 0 }}{% if d.rcpt_to %} <span class="muted">({{ d.rcpt_to[:3]|join(', ') }}{% if d.rcpt_to|length > 3 %}, …{% endif %})</span>{% endif %}</td>
-        <td>{{ (d.subject or '')[:80] }}</td>
-        <td>{{ d.size or 0 }} B</td>
-        <td>{% for u in (d.urls or [])[:3] %}<code>{{ u[:60] }}</code><br>{% endfor %}</td>
-    </tr>
+    <article class="mail">
+        <div class="tl-head">
+            {{ badge('smtp') }}
+            <span class="mail-subject">{{ d.subject or '(no subject)' }}</span>
+            <span class="tl-time">{{ reltime(m.created_at) }}</span>
+        </div>
+        <div class="kv-inline">
+            <span>from <b class="mono">{{ d.mail_from or '—' }}</b></span>
+            <span>to <b>{{ d.rcpt_count or 0 }}</b> recipient{{ '' if d.rcpt_count == 1 else 's' }}{% if d.rcpt_to %} <span class="muted">({{ d.rcpt_to[:3]|join(', ') }}{% if d.rcpt_to|length > 3 %}, …{% endif %})</span>{% endif %}</span>
+            <span>via {{ ip(m.src_ip) }}</span>
+            <span>{{ (d.size or 0)|num }} B</span>
+            {% if d.has_attachment %}<span class="pill pill-warning">attachment</span>{% endif %}
+            <a href="/sessions/{{ m.session_id }}">Open session →</a>
+        </div>
+        {% for u in (d.urls or [])[:5] %}<div class="url">{{ icon('globe', 'icon-sm') }} {{ u }}</div>{% endfor %}
+        {% if d.preview %}<div class="mail-preview">{{ d.preview }}</div>{% endif %}
+    </article>
     {% else %}
-    <tr><td colspan="7" class="empty">No emails captured yet.</td></tr>
+    {{ empty('mail', 'No emails captured yet', 'Messages sent through the SMTP honeypot appear here. Nothing is ever delivered.') }}
     {% endfor %}
-</table>
+</section>
 
-<h2>{{ badge('mysql') }} Malicious SQL ({{ queries|length }})</h2>
-<table>
-    <tr><th>When</th><th>Source</th><th>User</th><th>Pattern</th><th>Query</th></tr>
-    {% for q in queries %}
-    <tr>
-        <td><a href="/sessions/{{ q.session_id }}">{{ ts(q.created_at) }}</a></td>
-        <td><a href="/attackers/{{ q.src_ip }}">{{ q.src_ip }}</a></td>
-        <td>{{ q.username or '' }}</td>
-        <td>{{ q.rl_pattern or '' }}</td>
-        <td><code>{{ (q.command or '')[:160] }}</code></td>
-    </tr>
-    {% else %}
-    <tr><td colspan="5" class="empty">No malicious SQL captured yet.</td></tr>
-    {% endfor %}
-</table>
+<section class="card" role="tabpanel" id="panel-sql" aria-labelledby="tab-sql" hidden>
+    {% if queries %}
+    <div class="table-wrap">
+    <table class="table">
+        <thead><tr><th>When</th><th>Source</th><th>User</th><th>Technique</th><th>Query</th></tr></thead>
+        <tbody>
+        {% for q in queries %}
+        <tr class="is-hostile" data-href="/sessions/{{ q.session_id }}">
+            <td>{{ reltime(q.created_at) }}</td>
+            <td>{{ ip(q.src_ip) }}</td>
+            <td class="mono">{{ q.username or '—' }}</td>
+            <td><span class="pill pill-danger">{{ (q.rl_pattern or 'malicious')|replace('_', ' ') }}</span></td>
+            <td><code class="cmd trunc" style="max-width:560px" title="{{ q.command }}">{{ q.command }}</code></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}{{ empty('database', 'No malicious SQL yet', 'File reads/writes, UDF exploits and credential dumps against the MySQL honeypot appear here.') }}{% endif %}
+</section>
 
-<h2>File transfers ({{ files|length }})</h2>
-<table>
-    <tr><th>When</th><th>Protocol</th><th>Source</th><th>Direction</th><th>File</th><th>Size</th></tr>
-    {% for f in files %}
-    {% set d = f.details or {} %}
-    <tr>
-        <td><a href="/sessions/{{ f.session_id }}">{{ ts(f.created_at) }}</a></td>
-        <td>{{ badge(f.protocol) }}</td>
-        <td><a href="/attackers/{{ f.src_ip }}">{{ f.src_ip }}</a></td>
-        <td>{{ 'upload' if f.action_type == 'file_upload' else 'download' }}</td>
-        <td><code>{{ d.filename or '' }}</code></td>
-        <td>{{ d.size or 0 }} B</td>
-    </tr>
-    {% else %}
-    <tr><td colspan="6" class="empty">No file transfers yet.</td></tr>
-    {% endfor %}
-</table>
+<section class="card" role="tabpanel" id="panel-files" aria-labelledby="tab-files" hidden>
+    {% if files %}
+    <div class="table-wrap">
+    <table class="table">
+        <thead><tr><th>When</th><th>Protocol</th><th>Source</th><th>Direction</th><th>File</th><th class="r">Size</th><th>Session</th></tr></thead>
+        <tbody>
+        {% for f in files %}
+        {% set d = f.details or {} %}
+        <tr>
+            <td>{{ reltime(f.created_at) }}</td>
+            <td>{{ badge(f.protocol) }}</td>
+            <td>{{ ip(f.src_ip) }}</td>
+            <td>{% if f.action_type == 'file_upload' %}<span class="pill pill-danger">{{ icon('upload', 'icon-sm') }} upload</span>{% else %}<span class="pill pill-info">{{ icon('download', 'icon-sm') }} download</span>{% endif %}</td>
+            <td><code class="mono">{{ d.filename or '—' }}</code></td>
+            <td class="r num">{{ (d.size or 0)|num }} B</td>
+            <td>{{ sid(f.session_id) }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}{{ empty('file', 'No file transfers yet', 'Uploads to and downloads from the FTP honeypot appear here.') }}{% endif %}
+</section>
 {% endblock %}

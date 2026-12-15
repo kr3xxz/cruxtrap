@@ -1,42 +1,92 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, ts %}
-{% block title %}Session {{ session.id[:12] }}{% endblock %}
+{% from "_macros.html" import icon, badge, reltime, abstime, n, ip, copy %}
+{% block title %}Session {{ session.id[:8] }}{% endblock %}
+
 {% block content %}
-<h1>Session: {{ session.id }}</h1>
-<table class="kv">
-    <tr><td>Protocol</td><td>{{ badge(session.protocol) }}</td></tr>
-    <tr><td>Source IP</td><td><a href="/attackers/{{ session.src_ip }}">{{ session.src_ip }}</a></td></tr>
-    <tr><td>Username</td><td>{{ session.username or '' }}</td></tr>
-    <tr><td>Country</td><td>{{ session.country or '' }}{% if session.city %}, {{ session.city }}{% endif %}</td></tr>
-    <tr><td>Login attempts</td><td>{{ session.login_attempts }} ({{ 'succeeded' if session.login_success else 'no success' }})</td></tr>
-    <tr><td>Commands</td><td>{{ session.commands_count }}</td></tr>
-    <tr><td>Malicious actions</td><td class="{{ 'mal' if session.malicious_count }}">{{ session.malicious_count or 0 }}</td></tr>
-    <tr><td>Duration</td><td>{{ session.duration_seconds }}s</td></tr>
-    <tr><td>Started</td><td>{{ ts(session.start_time, '%Y-%m-%d %H:%M:%S') }}</td></tr>
-</table>
-<h2>Actions ({{ actions|length }})</h2>
-<table>
-    <tr><th>#</th><th>Type</th><th>Command / Data</th><th>Username</th><th>Password</th><th>RL Action</th><th>Pattern</th><th>Malicious</th></tr>
+{% set ICONS = {
+    'connection': 'zap', 'disconnection': 'logout', 'login_success': 'login', 'login_failure': 'login',
+    'authentication': 'key', 'command': 'terminal', 'query': 'database', 'request': 'globe',
+    'mail_captured': 'mail', 'file_upload': 'upload', 'file_download': 'download', 'enumeration': 'eye',
+} %}
+{% set LABELS = {
+    'connection': 'Connected', 'disconnection': 'Disconnected', 'login_success': 'Login accepted',
+    'login_failure': 'Login rejected', 'authentication': 'Authentication', 'command': 'Command',
+    'query': 'SQL query', 'request': 'HTTP request', 'mail_captured': 'Email captured',
+    'file_upload': 'File uploaded', 'file_download': 'File downloaded', 'enumeration': 'Enumeration',
+} %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/sessions">Sessions</a>{{ icon('chevron', 'icon-sm') }}<span class="mono">{{ session.id[:8] }}</span></nav>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">{{ badge(session.protocol) }} Session from <a class="ip" style="font-size:20px" href="/attackers/{{ session.src_ip }}">{{ session.src_ip }}</a>
+            {% if session.malicious_count %}<span class="pill pill-danger">{{ icon('alert', 'icon-sm') }} Hostile</span>{% endif %}
+        </h1>
+        <p class="page-sub mono" style="font-size:12px;display:flex;align-items:center;gap:4px">{{ session.id }} {{ copy(session.id, 'Copy session id') }}</p>
+    </div>
+    <div class="page-actions"><a class="btn" href="/attackers/{{ session.src_ip }}">{{ icon('crosshair') }} Attacker profile</a></div>
+</div>
+
+<dl class="meta">
+    <div><dt>Origin</dt><dd>{{ session.country or 'Unknown' }}{% if session.city %}<span class="muted" style="font-weight:500">, {{ session.city }}</span>{% endif %}</dd></div>
+    <div><dt>User</dt><dd class="mono">{{ session.username or '—' }}</dd></div>
+    <div><dt>Login</dt><dd>{% if session.login_success %}<span class="pill pill-success">Accepted</span>{% elif session.login_attempts %}<span class="pill pill-warning">Rejected</span>{% else %}<span class="muted">None</span>{% endif %}
+        <span class="muted" style="font-weight:500;font-size:12px">{{ session.login_attempts }} attempt{{ '' if session.login_attempts == 1 else 's' }}</span></dd></div>
+    <div><dt>Commands</dt><dd>{{ session.commands_count|num }}</dd></div>
+    <div><dt>Hostile actions</dt><dd class="{{ 'hostile-n' if session.malicious_count }}">{{ (session.malicious_count or 0)|num }}</dd></div>
+    <div><dt>Duration</dt><dd>{{ session.duration_seconds|dur }}</dd></div>
+    <div><dt>Started</dt><dd style="font-weight:500;font-size:13px">{{ abstime(session.start_time) }}</dd></div>
+</dl>
+
+<section class="section card">
+    <div class="card-head">
+        <h2>{{ icon('activity') }} Timeline <span class="muted" style="font-weight:500">{{ actions|length }} events</span></h2>
+        <label class="pill pill-muted" style="cursor:pointer"><input type="checkbox" data-hide-lifecycle style="margin:0 4px 0 0"> Hide connect/disconnect</label>
+    </div>
+    {% if actions %}
+    <ol class="timeline">
     {% for a in actions %}
-    <tr class="{{ 'mal-row' if a.is_malicious }}">
-        <td>{{ a.action_seq }}</td>
-        <td>{{ a.action_type }}</td>
-        <td>
-            {% if a.command %}<code>{{ a.command[:200] }}</code>{% endif %}
-            {% if a.action_type == 'mail_captured' and a.details %}
-            <div class="detail">From <b>{{ a.details.mail_from }}</b> to {{ a.details.rcpt_count }} recipient(s) — “{{ a.details.subject }}”
-                {% if a.details.urls %}<br>URLs: {% for u in a.details.urls[:5] %}<code>{{ u }}</code> {% endfor %}{% endif %}</div>
-            {% elif a.action_type == 'authentication' and a.details and a.details.auth_hash %}
-            <div class="detail">Hash: <code>{{ a.details.auth_hash[:120] }}</code>
-                {% if a.details.client_attributes and a.details.client_attributes._client_name %} · client {{ a.details.client_attributes._client_name }}{% endif %}</div>
-            {% endif %}
-        </td>
-        <td>{{ a.username or '' }}</td>
-        <td>{{ a.password or '' }}</td>
-        <td>{{ a.rl_action or '' }}</td>
-        <td>{{ a.rl_pattern if a.rl_pattern and a.rl_pattern != 'none' else '' }}</td>
-        <td>{{ 'Yes' if a.is_malicious else 'No' }}</td>
-    </tr>
+        {% set t = a.action_type %}
+        {% set d = a.details or {} %}
+        {% set kind = 'kind-lifecycle' if t in ('connection', 'disconnection') else ('kind-login-ok' if t == 'login_success' else ('kind-login-fail' if t == 'login_failure' else '')) %}
+        <li class="tl-item {{ kind }}{{ ' is-hostile' if a.is_malicious }}">
+            <span class="tl-dot">{{ icon(ICONS.get(t, 'activity'), 'icon-sm') }}</span>
+            <div class="tl-body">
+                <div class="tl-head">
+                    <span class="tl-type">{{ LABELS.get(t, t|replace('_', ' ')|capitalize) }}</span>
+                    <span class="tl-seq">#{{ a.action_seq }}</span>
+                    {% if a.rl_action %}<span class="rl rl-{{ a.rl_action }}" title="Response chosen by the RL agent">{{ a.rl_action }}</span>{% endif %}
+                    {% if a.rl_pattern and a.rl_pattern != 'none' %}<span class="pill pill-danger">{{ a.rl_pattern|replace('_', ' ') }}</span>
+                    {% elif a.is_malicious %}<span class="pill pill-danger">malicious</span>{% endif %}
+                    <span class="tl-time">{% if a.timestamp %}<time datetime="{{ a.timestamp.isoformat() }}">{{ a.timestamp.strftime('%H:%M:%S') }}</time>{% endif %}</span>
+                </div>
+
+                {% if t in ('login_success', 'login_failure') %}
+                <div class="kv-inline"><span>user <b class="mono">{{ a.username or '—' }}</b></span>{% if a.password %}<span>password <b class="mono">{{ a.password }}</b></span>{% endif %}</div>
+                {% elif t == 'mail_captured' %}
+                <div class="kv-inline">
+                    <span>from <b class="mono">{{ d.mail_from or '—' }}</b></span>
+                    <span>to <b>{{ d.rcpt_count or 0 }}</b> recipient{{ '' if d.rcpt_count == 1 else 's' }}</span>
+                    <span>size <b>{{ (d.size or 0)|num }} B</b></span>
+                </div>
+                {% if d.subject %}<div><b>{{ d.subject }}</b></div>{% endif %}
+                {% for u in (d.urls or [])[:5] %}<div class="url">{{ u }}</div>{% endfor %}
+                {% elif t == 'authentication' %}
+                <div class="kv-inline">
+                    {% if d.client_attributes and d.client_attributes._client_name %}<span>client <b>{{ d.client_attributes._client_name }} {{ d.client_attributes._client_version or '' }}</b></span>{% endif %}
+                    {% if d.database %}<span>database <b class="mono">{{ d.database }}</b></span>{% endif %}
+                    {% if d.auth_plugin %}<span>plugin <b class="mono">{{ d.auth_plugin }}</b></span>{% endif %}
+                </div>
+                {% if d.auth_hash %}<div class="hash"><span class="muted" style="font-size:12px">hashcat 11200</span><code title="{{ d.auth_hash }}">{{ d.auth_hash }}</code>{{ copy(d.auth_hash, 'Copy hash') }}</div>{% endif %}
+                {% elif t == 'disconnection' %}
+                {% if d.duration is defined %}<div class="kv-inline"><span>after <b>{{ d.duration|dur }}</b></span>{% if d.reason %}<span>{{ d.reason }}</span>{% endif %}</div>{% endif %}
+                {% elif a.command and t not in ('connection',) %}
+                <div class="term"><span class="prompt">{{ '>' if t == 'query' else ('#' if session.username == 'root' else '$') }} </span>{{ a.command }}</div>
+                {% endif %}
+            </div>
+        </li>
     {% endfor %}
-</table>
+    </ol>
+    {% else %}
+    <div class="empty">{{ icon('activity') }}<strong>No events recorded</strong></div>
+    {% endif %}
+</section>
 {% endblock %}

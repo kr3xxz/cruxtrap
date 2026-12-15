@@ -1,29 +1,82 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, ts %}
-{% block title %}RL Agent{% endblock %}
+{% from "_macros.html" import icon, badge, reltime, ip, sid, empty %}
+{% block title %}RL agent{% endblock %}
 {% block content %}
-<h1>RL Agent Decisions</h1>
-<p class="note">The SSH and Telnet honeypots each run the Q-learning agent on their interactive shells.</p>
-<h2>Action Distribution</h2>
-<table>
-    <tr><th>Protocol</th><th>Action</th><th>Count</th></tr>
-    {% for a in action_counts %}
-    <tr><td>{{ badge(a.protocol) }}</td><td>{{ a.rl_action }}</td><td>{{ a.c }}</td></tr>
-    {% endfor %}
-</table>
-<h2>Recent RL Decisions</h2>
-<table>
-    <tr><th>Session</th><th>Protocol</th><th>Action</th><th>Command</th><th>Pattern</th><th>Malicious</th><th>Timestamp</th></tr>
-    {% for a in rl_actions %}
-    <tr>
-        <td><a href="/sessions/{{ a.session_id }}">{{ a.session_id[:12] }}...</a></td>
-        <td>{{ badge(a.protocol) }}</td>
-        <td>{{ a.rl_action }}</td>
-        <td><code>{{ a.command[:60] if a.command else '' }}</code></td>
-        <td>{{ a.rl_pattern or '' }}</td>
-        <td>{{ 'Yes' if a.is_malicious else 'No' }}</td>
-        <td>{{ ts(a.created_at) }}</td>
-    </tr>
-    {% endfor %}
-</table>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">RL agent</h1>
+        <p class="page-sub">How the Q-learning agent answers each shell command on the SSH and Telnet honeypots.</p>
+    </div>
+</div>
+
+<div class="card card-pad" style="display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;font-size:13px">
+    <span class="muted">Responses:</span>
+    <span><span class="rl rl-ALLOW">ALLOW</span> run normally</span>
+    <span><span class="rl rl-DELAY">DELAY</span> run after a pause</span>
+    <span><span class="rl rl-FAKE">FAKE</span> pretend it worked</span>
+    <span><span class="rl rl-INSULT">INSULT</span> taunt, then run</span>
+    <span><span class="rl rl-BLOCK">BLOCK</span> end the session</span>
+</div>
+
+<section class="section grid grid-2-1">
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('cpu') }} Response mix by honeypot</h2></div>
+        <div class="card-body">
+            {% if distribution %}
+            <div class="hlist" style="gap:18px">
+                {% for proto, d in distribution|dictsort %}
+                <div class="hrow">
+                    <div class="hrow-top"><span>{{ badge(proto) }}</span><span>{{ d.total|num }} decisions</span></div>
+                    <div class="track stack" style="height:10px" role="img" aria-label="{% for a in RL_ACTIONS if d.actions.get(a) %}{{ a }} {{ d.actions[a] }}{{ ', ' if not loop.last }}{% endfor %}">
+                        {% for a in RL_ACTIONS if d.actions.get(a) %}<i class="rl-{{ a }}" title="{{ a }}: {{ d.actions[a] }}" style="--v:{{ d.actions[a] }};--max:{{ d.total }};--c:currentColor"></i>{% endfor %}
+                    </div>
+                    <div class="kv-inline" style="font-size:12px">
+                        {% for a in RL_ACTIONS %}<span><span class="rl rl-{{ a }}">{{ a }}</span> <b>{{ d.actions.get(a, 0) }}</b></span>{% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}{{ empty('cpu', 'No decisions yet', 'Run a few commands on the SSH or Telnet honeypot.') }}{% endif %}
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('alert') }} Attack patterns seen</h2></div>
+        <div class="card-body">
+            {% if patterns %}
+            <div class="hlist">
+                {% for p in patterns %}
+                <div class="hrow">
+                    <div class="hrow-top"><span>{{ p.pattern|replace('_', ' ')|capitalize }}</span><span>{{ p.c|num }}</span></div>
+                    <div class="track"><i style="--v:{{ p.c }};--max:{{ patterns_max }};--c:var(--danger)"></i></div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}<div class="empty compact">{{ icon('shield') }}<strong>No malicious patterns yet</strong></div>{% endif %}
+        </div>
+    </div>
+</section>
+
+<section class="section card">
+    <div class="card-head"><h2>{{ icon('terminal') }} Recent decisions</h2></div>
+    {% if rl_actions %}
+    <div class="table-wrap">
+    <table class="table">
+        <thead><tr><th>When</th><th>Protocol</th><th>Source</th><th>Response</th><th>Command</th><th>Pattern</th><th>Session</th></tr></thead>
+        <tbody>
+        {% for a in rl_actions %}
+        <tr class="{{ 'is-hostile' if a.is_malicious }}">
+            <td>{{ reltime(a.created_at) }}</td>
+            <td>{{ badge(a.protocol) }}</td>
+            <td>{{ ip(a.src_ip) }}</td>
+            <td><span class="rl rl-{{ a.rl_action }}">{{ a.rl_action }}</span></td>
+            <td><code class="cmd trunc" style="max-width:380px" title="{{ a.command }}">{{ a.command }}</code></td>
+            <td>{% if a.rl_pattern and a.rl_pattern != 'none' %}<span class="pill pill-danger">{{ a.rl_pattern|replace('_', ' ') }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td>{{ sid(a.session_id) }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}{{ empty('cpu', 'No decisions yet') }}{% endif %}
+</section>
 {% endblock %}

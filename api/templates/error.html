@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="error-page">
+    <div class="error-code">{{ code }}</div>
+    <h1 class="page-title" style="justify-content:center">{{ title }}</h1>
+    <p class="page-sub">{{ message }}</p>
+    <p style="margin-top:12px"><a class="btn" href="/">{{ icon('arrow-left') }} Back to overview</a></p>
+</div>
+{% endblock %}

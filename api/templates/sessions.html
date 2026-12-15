@@ -1,27 +1,49 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, filter_bar, ts %}
+{% from "_macros.html" import icon, badge, reltime, n, ip, sid, empty, search, protocol_chips %}
 {% block title %}Sessions{% endblock %}
 {% block content %}
-<h1>Sessions{% if protocol %} — {{ protocol|upper }}{% endif %}</h1>
-{{ filter_bar('/sessions', protocol) }}
-<table>
-    <tr><th>Session ID</th><th>Protocol</th><th>Source IP</th><th>Username</th><th>Country</th><th>Commands</th><th>Malicious</th><th>Logins</th><th>Login OK</th><th>Duration</th><th>Started</th></tr>
-    {% for s in sessions %}
-    <tr>
-        <td><a href="/sessions/{{ s.id }}">{{ s.id[:12] }}...</a></td>
-        <td>{{ badge(s.protocol) }}</td>
-        <td><a href="/attackers/{{ s.src_ip }}">{{ s.src_ip }}</a></td>
-        <td>{{ s.username or '' }}</td>
-        <td>{{ s.country or '' }}</td>
-        <td>{{ s.commands_count }}</td>
-        <td class="{{ 'mal' if s.malicious_count }}">{{ s.malicious_count or 0 }}</td>
-        <td>{{ s.login_attempts }}</td>
-        <td>{{ 'Yes' if s.login_success else 'No' }}</td>
-        <td>{{ s.duration_seconds }}s</td>
-        <td>{{ ts(s.start_time) }}</td>
-    </tr>
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Sessions{% if protocol %} {{ badge(protocol) }}{% endif %}</h1>
+        <p class="page-sub">Every connection to a honeypot, newest first.</p>
+    </div>
+    <div class="page-actions">{{ search('Filter by IP, user, country…', 'sessions-table') }}</div>
+</div>
+
+{{ protocol_chips('/sessions', protocol, counts) }}
+
+<div class="card section" style="margin-top:16px">
+    {% if sessions %}
+    <div class="table-wrap">
+    <table class="table" id="sessions-table">
+        <thead><tr>
+            <th>Session</th><th>Protocol</th><th>Source</th><th>User</th>
+            <th>Login</th><th class="r">Cmds</th><th class="r">Hostile</th><th class="r">Duration</th><th>Started</th>
+        </tr></thead>
+        <tbody>
+        {% for s in sessions %}
+        <tr class="{{ 'is-hostile' if s.malicious_count }}" data-href="/sessions/{{ s.id }}">
+            <td>{{ sid(s.id) }}</td>
+            <td>{{ badge(s.protocol) }}</td>
+            <td>{{ ip(s.src_ip) }}{% if s.country %}<div class="muted" style="font-size:12px">{{ s.country }}</div>{% endif %}</td>
+            <td><span class="trunc" style="max-width:180px" title="{{ s.username or '' }}">{{ s.username or '—' }}</span></td>
+            <td>
+                {% if s.login_success %}<span class="pill pill-success">Accepted</span>
+                {% elif s.login_attempts %}<span class="pill pill-warning">{{ s.login_attempts }} failed</span>
+                {% else %}<span class="muted">—</span>{% endif %}
+            </td>
+            <td class="r">{{ n(s.commands_count) }}</td>
+            <td class="r">{{ n(s.malicious_count, hostile=True) }}</td>
+            <td class="r">{{ s.duration_seconds|dur }}</td>
+            <td>{{ reltime(s.start_time) }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    <div class="empty compact" data-filter-empty="sessions-table" hidden>{{ icon('search') }}<strong>No matching sessions</strong></div>
     {% else %}
-    <tr><td colspan="11" class="empty">No sessions yet.</td></tr>
-    {% endfor %}
-</table>
+    {{ empty('terminal', 'No ' ~ (protocol|upper ~ ' ' if protocol else '') ~ 'sessions yet', 'Sessions appear here as soon as someone connects.') }}
+    {% endif %}
+</div>
 {% endblock %}

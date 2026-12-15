@@ -1,33 +1,91 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, ts %}
-{% block title %}Attacker {{ attacker.src_ip }}{% endblock %}
+{% from "_macros.html" import icon, badge, reltime, abstime, n, sid, empty, copy %}
+{% block title %}{{ attacker.src_ip }}{% endblock %}
 {% block content %}
-<h1>Attacker: {{ attacker.src_ip }}</h1>
-<table class="kv">
-    <tr><td>Username</td><td>{{ attacker.username or '' }}</td></tr>
-    <tr><td>Country</td><td>{{ attacker.country or '' }}</td></tr>
-    <tr><td>City</td><td>{{ attacker.city or '' }}</td></tr>
-    <tr><td>Protocols</td><td>{% for p in attacker.protocols or [] %}{{ badge(p) }} {% endfor %}</td></tr>
-    <tr><td>Total Connections</td><td>{{ attacker.total_connections }}</td></tr>
-    <tr><td>Total Commands</td><td>{{ attacker.total_commands }}</td></tr>
-    <tr><td>First Seen</td><td>{{ ts(attacker.first_seen, '%Y-%m-%d %H:%M:%S') }}</td></tr>
-    <tr><td>Last Seen</td><td>{{ ts(attacker.last_seen, '%Y-%m-%d %H:%M:%S') }}</td></tr>
-    <tr><td>Tor Exit</td><td>{{ 'Yes' if attacker.is_tor else 'No' }}</td></tr>
-    <tr><td>Scanner</td><td>{{ 'Yes' if attacker.is_scanner else 'No' }}</td></tr>
-</table>
-<h2>Sessions ({{ sessions|length }})</h2>
-<table>
-    <tr><th>Session ID</th><th>Protocol</th><th>Username</th><th>Commands</th><th>Malicious</th><th>Started</th><th>Duration</th></tr>
-    {% for s in sessions %}
-    <tr>
-        <td><a href="/sessions/{{ s.id }}">{{ s.id[:12] }}...</a></td>
-        <td>{{ badge(s.protocol) }}</td>
-        <td>{{ s.username or '' }}</td>
-        <td>{{ s.commands_count }}</td>
-        <td class="{{ 'mal' if s.malicious_count }}">{{ s.malicious_count or 0 }}</td>
-        <td>{{ ts(s.start_time) }}</td>
-        <td>{{ s.duration_seconds }}s</td>
-    </tr>
-    {% endfor %}
-</table>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/attackers">Attackers</a>{{ icon('chevron', 'icon-sm') }}<span class="mono">{{ attacker.src_ip }}</span></nav>
+<div class="page-head">
+    <div>
+        <h1 class="page-title"><span class="mono" style="font-size:22px">{{ attacker.src_ip }}</span> {{ copy(attacker.src_ip, 'Copy IP address') }}
+            {% if malicious %}<span class="pill pill-danger">{{ icon('alert', 'icon-sm') }} Hostile</span>{% endif %}
+            {% if attacker.is_tor %}<span class="pill pill-warning">Tor exit</span>{% endif %}
+            {% if attacker.is_scanner %}<span class="pill pill-info">Scanner</span>{% endif %}
+        </h1>
+        <p class="page-sub">{{ attacker.country or 'Unknown origin' }}{% if attacker.city %}, {{ attacker.city }}{% endif %}
+            {% if attacker.protocols %} · <span style="display:inline-flex;gap:4px;vertical-align:middle">{% for p in attacker.protocols %}{{ badge(p) }}{% endfor %}</span>{% endif %}</p>
+    </div>
+</div>
+
+<dl class="meta">
+    <div><dt>Connections</dt><dd>{{ attacker.total_connections|num }}</dd></div>
+    <div><dt>Commands</dt><dd>{{ attacker.total_commands|num }}</dd></div>
+    <div><dt>Hostile actions</dt><dd class="{{ 'hostile-n' if malicious }}">{{ malicious|num }}</dd></div>
+    <div><dt>Credentials tried</dt><dd>{{ credentials|length|num }}</dd></div>
+    <div><dt>First seen</dt><dd style="font-weight:500;font-size:13px">{{ abstime(attacker.first_seen) }}</dd></div>
+    <div><dt>Last seen</dt><dd style="font-weight:500;font-size:13px">{{ abstime(attacker.last_seen) }}</dd></div>
+</dl>
+
+<section class="section grid grid-1-1">
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('alert') }} Hostile actions</h2></div>
+        {% if hostile %}
+        <div class="feed">
+            {% for h in hostile %}
+            <a class="feed-item" href="/sessions/{{ h.session_id }}">
+                <span class="feed-icon">{{ icon('alert', 'icon-sm') }}</span>
+                <span class="feed-main">
+                    <code class="cmd" title="{{ h.command }}">{{ h.command or h.action_type }}</code>
+                    <span class="feed-meta">{{ badge(h.protocol) }}{% if h.rl_pattern and h.rl_pattern != 'none' %}<span>{{ h.rl_pattern|replace('_', ' ') }}</span>{% endif %}<span>{{ reltime(h.created_at) }}</span></span>
+                </span>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}<div class="empty compact">{{ icon('shield') }}<strong>Nothing hostile from this address</strong></div>{% endif %}
+    </div>
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('key') }} Credentials tried</h2></div>
+        {% if credentials %}
+        <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Protocol</th><th>Username</th><th>Password</th><th class="r">Tries</th><th>Result</th></tr></thead>
+            <tbody>
+            {% for c in credentials %}
+            <tr>
+                <td>{{ badge(c.protocol) }}</td>
+                <td><code class="mono">{{ c.username or '—' }}</code></td>
+                <td>{% if c.password %}<code class="mono">{{ c.password }}</code>{% else %}<span class="muted">hash only</span>{% endif %}</td>
+                <td class="r">{{ n(c.attempts) }}</td>
+                <td>{% if c.accepted %}<span class="pill pill-success">Accepted</span>{% else %}<span class="pill pill-muted">Rejected</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}<div class="empty compact">{{ icon('key') }}<strong>No login attempts</strong></div>{% endif %}
+    </div>
+</section>
+
+<section class="section card">
+    <div class="card-head"><h2>{{ icon('terminal') }} Sessions <span class="muted" style="font-weight:500">{{ sessions|length }}</span></h2></div>
+    {% if sessions %}
+    <div class="table-wrap">
+    <table class="table">
+        <thead><tr><th>Session</th><th>Protocol</th><th>User</th><th>Login</th><th class="r">Cmds</th><th class="r">Hostile</th><th class="r">Duration</th><th>Started</th></tr></thead>
+        <tbody>
+        {% for s in sessions %}
+        <tr class="{{ 'is-hostile' if s.malicious_count }}" data-href="/sessions/{{ s.id }}">
+            <td>{{ sid(s.id) }}</td>
+            <td>{{ badge(s.protocol) }}</td>
+            <td><span class="trunc" style="max-width:180px">{{ s.username or '—' }}</span></td>
+            <td>{% if s.login_success %}<span class="pill pill-success">Accepted</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td class="r">{{ n(s.commands_count) }}</td>
+            <td class="r">{{ n(s.malicious_count, hostile=True) }}</td>
+            <td class="r">{{ s.duration_seconds|dur }}</td>
+            <td>{{ reltime(s.start_time) }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}{{ empty('terminal', 'No sessions') }}{% endif %}
+</section>
 {% endblock %}

@@ -31,9 +31,12 @@ honeypots ──► Redis stream honeypot:events ──► pipeline (GeoIP) ─�
   `honeypots/session_helper.py` to emit events.
 - **pipeline/** — reads the stream as a consumer group and writes
   `attackers`, `sessions` and `session_actions`.
-- **api/** — FastAPI + Jinja2 dashboard: stats per protocol, sessions
-  (filterable by protocol), attackers, captured credentials, captures
-  (emails, malicious SQL, file transfers) and RL decisions.
+- **api/** — FastAPI + Jinja2 dashboard (no build step): overview with
+  per-honeypot cards, 24-hour activity chart and hostile-activity feed;
+  sessions with a terminal-style timeline; attacker profiles; captured
+  credentials; captures (emails, malicious SQL, file transfers); RL agent
+  decisions. Dark and light themes, live counters, instant table search
+  (press `/`), responsive down to phone width.
 - **db/schema.sql** — applied by the pipeline at startup; safe to re-run on
   older databases.
 
