@@ -4,6 +4,11 @@ import time
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
+try:  # shared fake-company profile (honeypots/infra.py, copied into the image)
+    import infra
+except ImportError:  # running outside the project layout: generic random server
+    infra = None
+
 USERNAMES_POOL = [
     'admin', 'deploy', 'jenkins', 'dave', 'alice', 'bob',
     'ubuntu', 'devops', 'ops', 'webadmin', 'mike',
@@ -78,6 +83,43 @@ def _fake_rsa_key(rng: random.Random) -> str:
     return f"-----BEGIN RSA PRIVATE KEY-----\n{body}\n-----END RSA PRIVATE KEY-----\n"
 
 
+# Staff accounts present on each company host, first one is the "main" user.
+HOST_USERS = {
+    'web-prod-01': ['j.harper', 'd.kowalski'],
+    'web-prod-02': ['d.kowalski', 'j.harper'],
+    'db-prod-01': ['m.osei', 'j.harper'],
+    'ftp-backup-01': ['j.harper'],
+    'mail-01': ['j.harper'],
+    'jenkins-01': ['d.kowalski', 'j.harper'],
+    'iot-gw-01': ['r.patel'],
+    'gw-edge-01': ['j.harper'],
+}
+# System accounts that exist because of what the host does.
+HOST_SYSTEM_USERS = {
+    'web-prod-01': ['svc_backup'], 'web-prod-02': ['svc_backup'],
+    'db-prod-01': ['mysql'], 'jenkins-01': ['jenkins', 'deploy'], 'mail-01': ['postfix'],
+}
+
+COMPANY_HISTORY = {
+    'j.harper': [
+        'sudo systemctl status nginx', 'ssh db-prod-01', 'sudo tail -f /var/log/nginx/error.log',
+        'mysql -h 10.20.2.20 -u app_rw -p portal_prod', 'sudo crontab -l -u svc_backup',
+        'cat /opt/scripts/nightly_backup.sh', 'ssh jenkins-01', 'xfreerdp /v:ts-01 /u:j.harper',
+        'df -h', 'sudo apt list --upgradable',
+    ],
+    'd.kowalski': [
+        'cd /var/www/portal', 'git pull origin main', 'php artisan migrate --force',
+        'docker compose ps', 'vim .env', 'composer install --no-dev', 'ssh deploy@jenkins-01',
+        'tail -n 200 storage/logs/laravel.log',
+    ],
+    'm.osei': [
+        'mysql -u root -p', 'mysqldump --single-transaction portal_prod | gzip > /var/backups/mysql/portal.sql.gz',
+        'SHOW PROCESSLIST;', 'du -sh /var/lib/mysql', 'ssh ftp-backup-01',
+    ],
+    'r.patel': ['ps', 'cat /etc/scanner/upstream.conf', 'reboot'],
+}
+
+
 def _bash_history(rng: random.Random) -> str:
     n = rng.randint(8, 20)
     return '\n'.join(rng.sample(BASH_HISTORY_SNIPPETS, min(n, len(BASH_HISTORY_SNIPPETS)))) + '\n'
@@ -88,14 +130,65 @@ class FakeFileSystem:
         self.rng = random.Random(seed)
         self.hostname = hostname
         self.now = time.time()
+        # Company hosts get the fixed staff, files and planted credentials of
+        # the fake company; anything else is a generic random server.
+        self.host = infra.HOSTS_BY_NAME.get(hostname) if infra else None
         self.users = self._pick_users()
         self.default_user = self.users[0]
         self.root = self._build_tree()
+        if self.host:
+            self._plant_company_files()
         self.cwd: List[str] = ['', 'home', self.default_user]
 
     def _pick_users(self) -> List[str]:
+        if self.host:
+            return list(HOST_USERS.get(self.hostname, ['j.harper']))
         count = self.rng.randint(2, 4)
         return self.rng.sample(USERNAMES_POOL, count)
+
+    # ------------------------------------------------------------ company files
+    def _plant(self, path: str, node: Node):
+        """Place `node` at `path`, creating parent directories as needed."""
+        parts = [p for p in path.split('/') if p]
+        cur = self.root
+        for name in parts[:-1]:
+            nxt = cur.children.get(name)
+            if nxt is None or nxt.kind != 'dir':
+                nxt = _dir(mtime=self.now - 86400 * 20)
+                cur.children[name] = nxt
+            cur = nxt
+        cur.children[parts[-1]] = node
+
+    def _plant_company_files(self):
+        name = self.hostname
+        old = self.now - 86400 * self.rng.randint(20, 90)
+        if name.startswith('web-prod'):
+            self._plant('/var/www/portal/.env', _file(infra.portal_env(), mode='-rw-r--r--', owner='www-data', group='www-data', mtime=old))
+            self._plant('/var/www/portal/composer.json', _file('{\n  "name": "northbridge/portal",\n  "require": {"laravel/framework": "^10.0"}\n}\n', owner='www-data', group='www-data', mtime=old))
+            self._plant('/var/www/portal/public/index.php', _file("<?php\nrequire __DIR__.'/../vendor/autoload.php';\n", owner='www-data', group='www-data', mtime=old))
+            self._plant('/opt/scripts/nightly_backup.sh', _file(infra.backup_script(), mode='-rwxr-xr-x', owner='svc_backup', group='svc_backup', mtime=old))
+            self._plant('/etc/cron.d/nightly-backup', _file('# m h dom mon dow user command\n30 2 * * * svc_backup /opt/scripts/nightly_backup.sh\n', mtime=old))
+            self._plant('/etc/nginx/sites-enabled/portal', _file(f"server {{\n  listen 443 ssl;\n  server_name portal.{infra.PUBLIC_DOMAIN};\n  root /var/www/portal/public;\n}}\n", mtime=old))
+        elif name == 'db-prod-01':
+            self._plant('/etc/mysql/mysql.conf.d/mysqld.cnf', _file('[mysqld]\nbind-address = 0.0.0.0\ndatadir = /var/lib/mysql\nmax_connections = 300\n', mtime=old))
+            self._plant('/home/m.osei/.my.cnf', _file('[client]\nuser=m.osei\npassword=Osei#DBA2024\n', mode='-rw-------', owner='m.osei', group='m.osei', mtime=old))
+            self._plant('/var/backups/mysql/README', _file('Dumps are copied nightly to ftp-backup-01:/backups (svc_backup).\n', mtime=old))
+        elif name == 'jenkins-01':
+            self._plant('/var/lib/jenkins/credentials.xml', _file(
+                "<com.cloudbees.plugins.credentials.SystemCredentialsProvider>\n"
+                "  <domainCredentialsMap><entry><list>\n"
+                "    <com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl>\n"
+                "      <id>prod-deploy</id><username>deploy</username><password>d3pl0y-Nbl!</password>\n"
+                "    </com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl>\n"
+                "  </list></entry></domainCredentialsMap>\n"
+                "</com.cloudbees.plugins.credentials.SystemCredentialsProvider>\n",
+                mode='-rw-r-----', owner='jenkins', group='jenkins', mtime=old))
+        elif name == 'iot-gw-01':
+            self._plant('/etc/scanner/upstream.conf', _file(
+                f"# Warehouse scanner uplink\nserver=portal.{infra.PUBLIC_DOMAIN}\napi_path=/api/v1/scans\n"
+                "site=WH-02\nposted_by=r.patel\n", mtime=old))
+        elif name == 'mail-01':
+            self._plant('/etc/postfix/main.cf', _file(f"myhostname = {self.host.fqdn}\nmydomain = {infra.PUBLIC_DOMAIN}\nsmtpd_sasl_auth_enable = yes\n", mtime=old))
 
     def _build_tree(self) -> Node:
         now = self.now
@@ -122,6 +215,8 @@ class FakeFileSystem:
             uid = 1000 + i
             passwd_lines.append(f"{user}:x:{uid}:{uid}:{user}:/home/{user}:/bin/bash")
             shadow_lines.append(f"{user}:{_fake_shadow_hash(self.rng, user)}:19000:0:99999:7:::")
+        for j, sys_user in enumerate(HOST_SYSTEM_USERS.get(self.hostname, []) if self.host else []):
+            passwd_lines.append(f"{sys_user}:x:{990 - j}:{990 - j}::/var/lib/{sys_user}:/usr/sbin/nologin")
         passwd_lines += [
             'daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin',
             'sshd:x:110:65534::/run/sshd:/usr/sbin/nologin',
@@ -132,6 +227,7 @@ class FakeFileSystem:
         etc.children['shadow'] = _file('\n'.join(shadow_lines) + '\n', mode='-rw-------', owner='root', group='shadow')
         etc.children['hostname'] = _file(self.hostname + '\n')
         etc.children['hosts'] = _file(
+            infra.etc_hosts(self.hostname) if self.host else
             f"127.0.0.1 localhost\n127.0.1.1 {self.hostname}\n"
             "10.0.0.1 gateway\n10.0.0.15 db-primary\n10.0.0.22 redis-cache\n"
         )
@@ -139,7 +235,9 @@ class FakeFileSystem:
             'NAME="Ubuntu"\nVERSION="22.04.3 LTS (Jammy Jellyfish)"\nID=ubuntu\n'
             'ID_LIKE=debian\nPRETTY_NAME="Ubuntu 22.04.3 LTS"\nVERSION_ID="22.04"\n'
         )
-        etc.children['resolv.conf'] = _file('nameserver 8.8.8.8\nnameserver 1.1.1.1\n')
+        etc.children['resolv.conf'] = _file(
+            f"search {infra.AD_DOMAIN}\nnameserver {infra.HOSTS_BY_NAME['dc-01'].ip}\n" if self.host
+            else 'nameserver 8.8.8.8\nnameserver 1.1.1.1\n')
         etc.children['crontab'] = _file(
             '# /etc/crontab\nSHELL=/bin/sh\nPATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin\n'
             '17 * * * * root cd / && run-parts --report /etc/cron.hourly\n'
@@ -171,7 +269,8 @@ class FakeFileSystem:
             "# ~/.profile\nif [ -f ~/.bashrc ]; then . ~/.bashrc; fi\n",
             owner=user, group=user,
         )
-        u.children['.bash_history'] = _file(_bash_history(self.rng), mode='-rw-------', owner=user, group=user)
+        history = ('\n'.join(COMPANY_HISTORY.get(user, [])) + '\n') if self.host and user in COMPANY_HISTORY else _bash_history(self.rng)
+        u.children['.bash_history'] = _file(history, mode='-rw-------', owner=user, group=user)
 
         ssh = _dir(mode='drwx------', owner=user, group=user)
         ssh.children['authorized_keys'] = _file(
@@ -180,12 +279,12 @@ class FakeFileSystem:
         )
         ssh.children['id_rsa'] = _file(_fake_rsa_key(self.rng), mode='-rw-------', owner=user, group=user)
         ssh.children['known_hosts'] = _file(
-            'github.com ssh-rsa AAAAB3NzaC1yc2EAAAABIwAAAQEA...\n',
+            infra.ssh_known_hosts() if self.host else 'github.com ssh-rsa AAAAB3NzaC1yc2EAAAABIwAAAQEA...\n',
             owner=user, group=user,
         )
         u.children['.ssh'] = ssh
 
-        if self.rng.random() < 0.5:
+        if not self.host and self.rng.random() < 0.5:
             u.children['.env'] = _file(
                 f"DB_PASSWORD={''.join(self.rng.choices('abcdefghijklmnopqrstuvwxyz0123456789', k=20))}\n"
                 f"API_KEY=sk-{''.join(self.rng.choices('abcdefghijklmnopqrstuvwxyz0123456789', k=32))}\n",
@@ -217,9 +316,10 @@ class FakeFileSystem:
     def _build_var(self) -> Node:
         v = _dir()
         log = _dir()
+        src = infra.HOSTS_BY_NAME['ts-01'].ip if self.host else f"192.168.1.{self.rng.randint(2, 254)}"
         log.children['auth.log'] = _file(
             f"Jan 15 10:30:22 {self.hostname} sshd[1234]: Accepted password for "
-            f"{self.default_user} from 192.168.1.{self.rng.randint(2, 254)} port 54321 ssh2\n"
+            f"{self.default_user} from {src} port 54321 ssh2\n"
         )
         log.children['syslog'] = _file(
             f"Jan 15 10:30:22 {self.hostname} kernel: [   0.000000] Linux version 5.4.0-150-generic\n"

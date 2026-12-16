@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, ip, sid, empty %}
+{% block title %}ATT&CK matrix{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1 class="page-title">MITRE ATT&amp;CK matrix</h1>
+        <p class="page-sub">Every attacker action mapped to an ATT&amp;CK technique. Darker cells were seen more often. {{ observed }} techniques observed.</p>
+    </div>
+</div>
+
+{% if observed %}
+<div class="matrix-wrap card">
+    <div class="matrix">
+        {% for tactic in TACTICS %}
+        <section class="tactic{{ ' is-empty' if not matrix[tactic] }}">
+            <h2 class="tactic-head">{{ tactic }} <span class="n">{{ matrix[tactic]|length }}</span></h2>
+            {% for t in matrix[tactic] %}
+            {% set ex = examples.get(t.technique) %}
+            <div class="tcell" style="--v:{{ t.hits }};--max:{{ max_hits }}" tabindex="0">
+                <div class="tcell-id mono">{{ t.technique }}</div>
+                <div class="tcell-name">{{ t.name }}</div>
+                <div class="tcell-meta"><b>{{ t.hits }}</b> hits · {{ t.ips }} IP{{ '' if t.ips == 1 else 's' }}</div>
+                {% if ex %}<div class="tcell-example"><code>{{ ex.command[:80] }}</code> <a href="/sessions/{{ ex.session_id }}">session →</a></div>{% endif %}
+            </div>
+            {% endfor %}
+        </section>
+        {% endfor %}
+    </div>
+</div>
+{% else %}
+<div class="card">{{ empty('matrix', 'No techniques observed yet') }}</div>
+{% endif %}
+{% endblock %}

@@ -5,7 +5,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">RL agent</h1>
-        <p class="page-sub">How the Q-learning agent answers each shell command on the SSH and Telnet honeypots.</p>
+        <p class="page-sub">How the Q-learning agent answers each shell command on the SSH and Telnet honeypots, which share one score table.</p>
     </div>
 </div>
 
@@ -14,9 +14,57 @@
     <span><span class="rl rl-ALLOW">ALLOW</span> run normally</span>
     <span><span class="rl rl-DELAY">DELAY</span> run after a pause</span>
     <span><span class="rl rl-FAKE">FAKE</span> pretend it worked</span>
-    <span><span class="rl rl-INSULT">INSULT</span> taunt, then run</span>
+    <span><span class="rl rl-TARPIT">TARPIT</span> long pause, slow output</span>
     <span><span class="rl rl-BLOCK">BLOCK</span> end the session</span>
 </div>
+
+<section class="section card">
+    <div class="card-head"><h2>{{ icon('activity') }} Does learning help? Learning vs static honeypot</h2>
+        <span class="muted" style="font-size:12px">A share of sessions is answered like a static honeypot (always ALLOW) as a control group</span></div>
+    <div class="card-body">
+        {% set L = comparison.get('learning') %}{% set S = comparison.get('static') %}
+        {% if L and S %}
+        <div class="ab">
+            {% for label, key, unit in [('Commands per session', 'avg_commands', ''), ('Intel per session', 'avg_intel', ' pts'), ('Session length', 'avg_duration', ' s'), ('Sessions with 5+ commands', 'pct_long', '%')] %}
+            {% set lv, sv = L[key]|float, S[key]|float %}
+            <div class="ab-metric">
+                <div class="ab-label">{{ label }}</div>
+                <div class="ab-row"><span class="ab-name">Learning</span><span class="track"><i style="--v:{{ lv }};--max:{{ [lv, sv, 0.01]|max }};--n:0"></i></span><b class="num">{{ lv }}{{ unit }}</b></div>
+                <div class="ab-row"><span class="ab-name muted">Static</span><span class="track"><i style="--v:{{ sv }};--max:{{ [lv, sv, 0.01]|max }};--c:var(--text-3);--n:1"></i></span><b class="num muted">{{ sv }}{{ unit }}</b></div>
+            </div>
+            {% endfor %}
+        </div>
+        <p class="muted" style="font-size:12px;margin-top:12px">Based on {{ L.sessions }} learning and {{ S.sessions }} static sessions (SSH + Telnet). "Intel" scores each command by what it reveals: downloads, persistence and lateral movement count most.</p>
+        {% else %}
+        <div class="empty compact">{{ icon('activity') }}<strong>Not enough sessions yet</strong><span>The comparison appears once both groups have sessions.</span></div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="section card">
+    <div class="card-head"><h2>{{ icon('cpu') }} Shared score table</h2><span class="muted" style="font-size:12px">situation = command type · phase · bot or human</span></div>
+    {% if q_table %}
+    <div class="table-wrap">
+    <table class="table qtable">
+        <thead><tr><th>Situation</th><th>Attacker</th>{% for a in RL_ACTIONS %}<th class="r">{{ a }}</th>{% endfor %}<th>Best answer</th><th class="r">Tries</th></tr></thead>
+        <tbody>
+        {% for r in q_table %}
+        <tr>
+            <td><span class="mono">{{ r.pattern|replace('_', ' ') }}</span> <span class="muted">· {{ r.phase }}</span></td>
+            <td><span class="pill {{ 'pill-warning' if r.profile == 'human' else 'pill-muted' }}">{{ r.profile }}</span></td>
+            {% for a in RL_ACTIONS %}
+            {% set v = r.scores.get(a) %}
+            <td class="r num qcell{{ ' is-best' if a == r.best }}">{% if v is not none %}{{ '%.2f'|format(v) }}{% else %}<span class="zero">·</span>{% endif %}</td>
+            {% endfor %}
+            <td><span class="rl rl-{{ r.best }}">{{ r.best }}</span></td>
+            <td class="r num">{{ r.tries }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}<div class="empty compact">{{ icon('cpu') }}<strong>The shared table is empty or unreachable</strong><span>It fills as SSH and Telnet sessions end.</span></div>{% endif %}
+</section>
 
 <section class="section grid grid-2-1">
     <div class="card">

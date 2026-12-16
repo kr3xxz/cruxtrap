@@ -48,3 +48,21 @@
     {% endfor %}
 </nav>
 {%- endmacro %}
+
+{% macro threat(level) -%}
+<span class="threat threat-{{ level or 'low' }}">{{ (level or 'low')|capitalize }}</span>
+{%- endmacro %}
+
+{% macro technique(tid) -%}
+{% if tid %}<span class="tech" title="{{ ATTACK.get(tid, ('', ''))[0] }} · {{ ATTACK.get(tid, ('', ''))[1] }}">{{ tid }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro killchain(chain) -%}
+<ol class="killchain" aria-label="Kill-chain stages reached">
+    {% for t in TACTICS %}<li class="{{ 'on' if t in (chain or []) }}" title="{{ t }}"><span>{{ t }}</span></li>{% endfor %}
+</ol>
+{%- endmacro %}
+
+{% macro labels(items) -%}
+{% for l in items or [] %}<span class="label label-{{ l }}">{{ l|replace('_', ' ') }}</span>{% endfor %}
+{%- endmacro %}

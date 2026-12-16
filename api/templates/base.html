@@ -43,7 +43,7 @@
     <aside class="sidebar" aria-label="Primary">
         <a class="brand" href="/">
             <span class="brand-mark">{{ icon('shield') }}</span>
-            <span><span class="brand-name">CRUXTRAP</span><span class="brand-sub">Deception platform</span></span>
+            <span><span class="brand-name">CRUXTRAP</span><span class="brand-sub">{{ COMPANY }} decoy</span></span>
         </a>
         <button class="palette-trigger" type="button" data-palette-open aria-haspopup="dialog">
             {{ icon('search') }}<span>Search…</span><kbd data-shortcut>Ctrl K</kbd>
@@ -51,11 +51,16 @@
         <nav aria-label="Main">
             <div class="nav-label">Monitor</div>
             {{ nav(request.url.path, '/', 'grid', 'Overview') }}
+            {{ nav(request.url.path, '/alerts', 'bell', 'Alerts') }}
             {{ nav(request.url.path, '/sessions', 'terminal', 'Sessions') }}
             {{ nav(request.url.path, '/attackers', 'crosshair', 'Attackers') }}
             <div class="nav-label">Intelligence</div>
+            {{ nav(request.url.path, '/campaigns', 'link', 'Campaigns') }}
+            {{ nav(request.url.path, '/attack', 'matrix', 'ATT&CK matrix') }}
             {{ nav(request.url.path, '/credentials', 'key', 'Credentials') }}
             {{ nav(request.url.path, '/captures', 'inbox', 'Captures') }}
+            <div class="nav-label">Deception</div>
+            {{ nav(request.url.path, '/infrastructure', 'network', 'Infrastructure') }}
             {{ nav(request.url.path, '/rl', 'cpu', 'RL agent') }}
         </nav>
         <div class="sidebar-foot">

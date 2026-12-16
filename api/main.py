@@ -2,6 +2,7 @@ import json
 import os
 import logging
 import re
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
@@ -12,6 +13,14 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 import asyncpg
+import redis.asyncio as aioredis
+
+BASE_DIR = Path(__file__).resolve().parent
+# Shared modules: in the image they sit next to the app; in a checkout, one level up.
+sys.path.insert(0, str(BASE_DIR.parent / "honeypots"))
+sys.path.insert(0, str(BASE_DIR.parent))
+import infra  # noqa: E402  the fake company (hosts, staff, planted credentials)
+from pipeline.correlation import T as ATTACK_TECHNIQUES, TACTICS  # noqa: E402
 
 logger = logging.getLogger("api")
 
@@ -28,19 +37,26 @@ PG_PARAMS = {} if PG_DSN else {
 
 # Every honeypot the platform runs, in the order the dashboard lists them,
 # with the port it listens on inside its container.
-PROTOCOLS = ("ssh", "telnet", "ftp", "http", "smtp", "mysql")
+PROTOCOLS = ("ssh", "telnet", "ftp", "smtp", "rdp", "mysql")
 PROTOCOL_INFO = {
     "ssh": {"port": 2222, "label": "OpenSSH shell"},
     "telnet": {"port": 2323, "label": "BusyBox shell"},
     "ftp": {"port": 2121, "label": "ProFTPD server"},
-    "http": {"port": 8080, "label": "WordPress site"},
     "smtp": {"port": 2525, "label": "Postfix relay"},
+    "rdp": {"port": 3389, "label": "Windows terminal server"},
     "mysql": {"port": 3306, "label": "MySQL 8.0"},
 }
-RL_ACTIONS = ("ALLOW", "DELAY", "FAKE", "INSULT", "BLOCK")
-
-BASE_DIR = Path(__file__).resolve().parent
-
+for _p, _info in PROTOCOL_INFO.items():  # the company host each honeypot plays
+    _info["host"] = infra.host_for(_p).name
+RL_ACTIONS = ("ALLOW", "DELAY", "FAKE", "TARPIT", "BLOCK")
+THREAT_LEVELS = ("critical", "high", "medium", "low")
+# How much each kind of command tells us (same table as the agent's reward).
+INTEL_VALUE = {"download": 3, "persistence": 3, "lateral_movement": 3, "credential_access": 2,
+               "privilege_escalation": 2, "remote_shell": 2, "code_execution": 2, "shell_execution": 2,
+               "cleanup": 1.5, "discovery": 1, "encoding": 1, "permissions": 1, "destructive": 1,
+               "disk_operations": 1, "process_control": 0.5}
+REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
+REDIS_PORT = int(os.environ.get("REDIS_PORT", "6379"))
 
 def _num(value) -> str:
     try:
@@ -62,7 +78,9 @@ def _duration(seconds) -> str:
 
 app = FastAPI(title="CRUXTRAP Dashboard")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
-templates.env.globals.update(PROTOCOLS=PROTOCOLS, PROTOCOL_INFO=PROTOCOL_INFO, RL_ACTIONS=RL_ACTIONS)
+templates.env.globals.update(PROTOCOLS=PROTOCOLS, PROTOCOL_INFO=PROTOCOL_INFO, RL_ACTIONS=RL_ACTIONS,
+                             TACTICS=TACTICS, ATTACK=ATTACK_TECHNIQUES, THREAT_LEVELS=THREAT_LEVELS,
+                             COMPANY=infra.COMPANY, AD_DOMAIN=infra.AD_DOMAIN)
 def _recent(value, seconds: int = 3600) -> bool:
     """True if a timestamp is within the last `seconds` (drives "live" pulses)."""
     return bool(value) and datetime.now(timezone.utc) - value < timedelta(seconds=seconds)
@@ -193,10 +211,17 @@ async def stats_page(request: Request):
         "FROM sessions ORDER BY start_time DESC NULLS LAST LIMIT 10"
     )
     top_attackers = await fetch_rows(
-        "SELECT src_ip, country, protocols, total_connections, total_commands, last_seen "
-        "FROM attackers ORDER BY total_connections DESC LIMIT 8"
+        "SELECT src_ip, country, protocols, total_connections, total_commands, last_seen, threat_level, campaign_id "
+        "FROM attackers ORDER BY array_position(ARRAY['critical','high','medium','low'], threat_level), "
+        "total_connections DESC LIMIT 8"
     )
+    alerts = await fetch_rows(
+        "SELECT id, severity, kind, title, src_ip, session_id, protocol, created_at FROM alerts "
+        "ORDER BY array_position(ARRAY['critical','high','medium','low'], severity), created_at DESC LIMIT 6")
+    threat_counts = {r["threat_level"]: r["c"] for r in await fetch_rows(
+        "SELECT threat_level, COUNT(*) AS c FROM attackers GROUP BY 1")}
     return templates.TemplateResponse(request, "stats.html", {
+        "alerts": alerts, "threat_counts": threat_counts,
         "t": await totals(),
         "protocols": await protocol_breakdown(),
         "activity": activity,
@@ -249,7 +274,7 @@ async def session_detail_page(request: Request, session_id: str):
 async def attackers_page(request: Request):
     attackers = await fetch_rows("""
         SELECT a.id, a.src_ip, a.username, a.country, a.city, a.protocols, a.total_connections,
-               a.total_commands, a.first_seen, a.last_seen,
+               a.total_commands, a.first_seen, a.last_seen, a.threat_level, a.labels, a.campaign_id,
                COALESCE((SELECT SUM(malicious_count) FROM sessions s WHERE s.src_ip = a.src_ip), 0) AS malicious
         FROM attackers a ORDER BY a.last_seen DESC NULLS LAST LIMIT 200
     """)
@@ -284,7 +309,24 @@ async def attacker_profile_page(request: Request, ip: str):
                 WHERE s.src_ip = $1 AND a.action_type IN ('login_success', 'login_failure')) AS credential_pairs,
                (SELECT COUNT(*) FROM sessions WHERE src_ip = $1) AS session_count
     """, ip)
+    timeline = await fetch_rows("""
+        SELECT a.session_id, a.action_type, a.command, a.username, a.mitre_technique, a.mitre_tactic,
+               a.host, a.is_malicious, a.timestamp, s.protocol, a.details->>'breadcrumb' AS breadcrumb,
+               a.details->>'to_host' AS to_host, a.details->>'success' AS success
+        FROM session_actions a JOIN sessions s ON s.id = a.session_id
+        WHERE s.src_ip = $1 AND a.action_type NOT IN ('connection', 'disconnection')
+        ORDER BY a.timestamp, a.id LIMIT 300
+    """, ip)
+    alerts = await fetch_rows(
+        "SELECT severity, kind, title, created_at, session_id FROM alerts WHERE src_ip = $1 "
+        "ORDER BY created_at DESC LIMIT 20", ip)
+    campaign = await fetch_row("SELECT * FROM campaigns WHERE id = $1", attacker["campaign_id"]) \
+        if attacker["campaign_id"] else None
+    peers = await fetch_rows(
+        "SELECT src_ip, country, threat_level FROM attackers WHERE campaign_id = $1 AND src_ip <> $2 LIMIT 20",
+        attacker["campaign_id"], ip) if attacker["campaign_id"] else []
     return templates.TemplateResponse(request, "attacker_profile.html", {
+        "timeline": timeline, "alerts": alerts, "campaign": campaign, "peers": peers,
         "attacker": attacker, "sessions": sessions, "credentials": credentials,
         "hostile": hostile, "malicious": summary["malicious"],
         "credential_pairs": summary["credential_pairs"], "session_count": summary["session_count"],
@@ -354,6 +396,34 @@ async def captures_page(request: Request):
     })
 
 
+_redis = None
+
+
+async def shared_q_table() -> list[dict]:
+    """The score table SSH and Telnet share (Redis), one row per situation."""
+    global _redis
+    try:
+        if _redis is None:
+            _redis = aioredis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True,
+                                    socket_timeout=2, socket_connect_timeout=2)
+        q, n = await _redis.hgetall("rl:q"), await _redis.hgetall("rl:n")
+    except Exception as e:
+        logger.warning("Could not read the shared Q-table: %s", e)
+        return []
+    rows: dict[str, dict] = {}
+    for key, value in q.items():
+        state, action = key.rsplit("|", 1)
+        row = rows.setdefault(state, {"state": state, "scores": {}, "tries": 0})
+        row["scores"][action] = float(value)
+        row["tries"] += int(n.get(key, 0))
+    out = []
+    for row in rows.values():
+        pattern, phase, profile = (row["state"].split("|") + ["", "", ""])[:3]
+        best = max(row["scores"], key=row["scores"].get)
+        out.append({**row, "pattern": pattern, "phase": phase, "profile": profile, "best": best})
+    return sorted(out, key=lambda r: (-r["tries"], r["state"]))[:60]
+
+
 @app.get("/rl", response_class=HTMLResponse)
 async def rl_stats_page(request: Request):
     rl_actions = await fetch_rows(
@@ -379,9 +449,111 @@ async def rl_stats_page(request: Request):
         WHERE rl_action <> '' AND rl_pattern NOT IN ('', 'none')
         GROUP BY 1 ORDER BY c DESC LIMIT 8
     """)
+    intel_case = "CASE a.rl_pattern " + " ".join(
+        f"WHEN '{k}' THEN {v}" for k, v in INTEL_VALUE.items()) + " ELSE 0 END"   # fixed table, no request data
+    comparison = await fetch_rows(f"""
+        SELECT s.policy, COUNT(*) AS sessions,
+               ROUND(AVG(s.commands_count)::numeric, 2) AS avg_commands,
+               ROUND(AVG(s.duration_seconds)::numeric, 1) AS avg_duration,
+               ROUND(AVG(COALESCE(i.intel, 0))::numeric, 2) AS avg_intel,
+               ROUND(100.0 * AVG(CASE WHEN s.commands_count >= 5 THEN 1 ELSE 0 END), 1) AS pct_long
+        FROM sessions s
+        LEFT JOIN LATERAL (SELECT SUM({intel_case}) AS intel FROM session_actions a
+                           WHERE a.session_id = s.id AND a.action_type = 'command') i ON TRUE
+        WHERE s.policy IS NOT NULL AND s.protocol IN ('ssh', 'telnet')
+        GROUP BY s.policy ORDER BY s.policy
+    """)
+    q_table = await shared_q_table()
     return templates.TemplateResponse(request, "rl_stats.html", {
+        "comparison": {r["policy"]: r for r in comparison}, "q_table": q_table,
         "rl_actions": rl_actions, "distribution": distribution,
         "patterns": patterns, "patterns_max": max([r["c"] for r in patterns] + [1]),
+    })
+
+
+@app.get("/alerts", response_class=HTMLResponse)
+async def alerts_page(request: Request, severity: Optional[str] = None):
+    sev = severity if severity in THREAT_LEVELS else None
+    alerts = await fetch_rows("""
+        SELECT id, created_at, last_seen, severity, kind, title, src_ip, session_id, protocol, details, hits
+        FROM alerts WHERE ($1::text IS NULL OR severity = $1)
+        ORDER BY created_at DESC LIMIT 300
+    """, sev)
+    counts = {r["severity"]: r["c"] for r in await fetch_rows("SELECT severity, COUNT(*) AS c FROM alerts GROUP BY 1")}
+    return templates.TemplateResponse(request, "alerts.html", {"alerts": alerts, "severity": sev, "counts": counts})
+
+
+@app.get("/campaigns", response_class=HTMLResponse)
+async def campaigns_page(request: Request):
+    campaigns = await fetch_rows("SELECT * FROM campaigns ORDER BY last_seen DESC NULLS LAST LIMIT 100")
+    members = await fetch_rows("""
+        SELECT campaign_id, src_ip, country, threat_level, protocols, total_connections
+        FROM attackers WHERE campaign_id IS NOT NULL ORDER BY campaign_id, total_connections DESC
+    """)
+    by_campaign: dict[str, list] = {}
+    for m in members:
+        by_campaign.setdefault(m["campaign_id"], []).append(m)
+    return templates.TemplateResponse(request, "campaigns.html", {"campaigns": campaigns, "members": by_campaign})
+
+
+@app.get("/attack", response_class=HTMLResponse)
+async def attack_page(request: Request):
+    rows = await fetch_rows("""
+        SELECT mitre_tactic AS tactic, mitre_technique AS technique, COUNT(*) AS hits,
+               COUNT(DISTINCT s.src_ip) AS ips, MAX(a.timestamp) AS last_seen
+        FROM session_actions a JOIN sessions s ON s.id = a.session_id
+        WHERE mitre_technique IS NOT NULL GROUP BY 1, 2
+    """)
+    matrix = {t: [] for t in TACTICS}
+    for r in rows:
+        if r["tactic"] in matrix:
+            name = ATTACK_TECHNIQUES.get(r["technique"], (r["technique"], ""))[0]
+            matrix[r["tactic"]].append({**dict(r), "name": name})
+    for t in matrix:
+        matrix[t].sort(key=lambda x: -x["hits"])
+    examples = await fetch_rows("""
+        SELECT DISTINCT ON (mitre_technique) mitre_technique, command, s.src_ip, a.session_id
+        FROM session_actions a JOIN sessions s ON s.id = a.session_id
+        WHERE mitre_technique IS NOT NULL AND COALESCE(command, '') <> ''
+        ORDER BY mitre_technique, a.timestamp DESC
+    """)
+    return templates.TemplateResponse(request, "attack.html", {
+        "matrix": matrix, "max_hits": max([r["hits"] for r in rows] + [1]),
+        "examples": {e["mitre_technique"]: e for e in examples},
+        "observed": len(rows),
+    })
+
+
+@app.get("/infrastructure", response_class=HTMLResponse)
+async def infrastructure_page(request: Request):
+    activity = {r["protocol"]: r for r in await fetch_rows("""
+        SELECT protocol, COUNT(*) AS sessions, COUNT(DISTINCT src_ip) AS ips, MAX(start_time) AS last_seen
+        FROM sessions GROUP BY protocol
+    """)}
+    host_hits = {r["host"]: r for r in await fetch_rows("""
+        SELECT details->>'to_host' AS host, COUNT(*) AS attempts,
+               COUNT(*) FILTER (WHERE details->>'success' = 'true') AS successes
+        FROM session_actions WHERE action_type = 'lateral_movement' GROUP BY 1
+    """)}
+    moves = await fetch_rows("""
+        SELECT details->>'from_host' AS from_host, details->>'to_host' AS to_host, a.username,
+               details->>'success' = 'true' AS success, details->>'reason' AS reason, s.src_ip, a.timestamp, a.session_id
+        FROM session_actions a JOIN sessions s ON s.id = a.session_id
+        WHERE action_type = 'lateral_movement' ORDER BY a.timestamp DESC LIMIT 30
+    """)
+    crumb_use = {r["breadcrumb"]: r for r in await fetch_rows("""
+        SELECT details->>'breadcrumb' AS breadcrumb, COUNT(*) AS uses, COUNT(DISTINCT s.src_ip) AS ips,
+               array_agg(DISTINCT s.protocol) AS used_on, MAX(a.timestamp) AS last_used
+        FROM session_actions a JOIN sessions s ON s.id = a.session_id
+        WHERE details ? 'breadcrumb' GROUP BY 1
+    """)}
+    hosts = []
+    for h in infra.internal_hosts_table():
+        act = activity.get(h["honeypot"]) if h["honeypot"] else None
+        hosts.append({**h, "activity": act, "lateral": host_hits.get(h["name"])})
+    return templates.TemplateResponse(request, "infrastructure.html", {
+        "hosts": hosts, "moves": moves, "breadcrumbs": infra.BREADCRUMBS, "crumb_use": crumb_use,
+        "staff": infra.STAFF, "public_domain": infra.PUBLIC_DOMAIN, "netbios": infra.NETBIOS_DOMAIN,
     })
 
 

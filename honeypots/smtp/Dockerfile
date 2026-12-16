@@ -5,7 +5,7 @@ RUN pip install --no-cache-dir 'redis>=5.0,<6' 'hiredis>=2.0,<4' && \
     useradd -r -s /bin/false cruxtrap
 
 WORKDIR /app
-COPY session_helper.py smtp/app.py ./
+COPY session_helper.py infra.py smtp/app.py ./
 USER cruxtrap
 
 EXPOSE 2525

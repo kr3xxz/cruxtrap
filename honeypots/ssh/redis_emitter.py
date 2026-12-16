@@ -8,6 +8,11 @@ so the pipeline (enricher, correlator, session_recorder, etc.) works unchanged.
 """
 
 import json
+
+try:
+    import infra
+except ImportError:  # pragma: no cover
+    infra = None
 import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
@@ -121,8 +126,12 @@ class RedisEmitter:
             f"login attempt [{username}/{password}] failed",
         )
 
-    async def emit_login_success(self, session_id: str, src_ip: str, src_port: int, username: str, password: str):
-        data = {"session": session_id, "username": username, "password": password}
+    async def emit_login_success(self, session_id: str, src_ip: str, src_port: int, username: str, password: str) -> dict:
+        """Returns the breadcrumb/staff tags so the session can mark the attacker as human."""
+        tags = infra.credential_tags(username, password, "ssh") if infra and password else {}
+        data = {"session": session_id, "username": username, "password": password, **tags}
+        if tags.get("breadcrumb"):
+            data["is_malicious"] = True
         await self.emit_event(
             "login.success",
             src_ip, src_port,
@@ -134,6 +143,7 @@ class RedisEmitter:
             src_ip, src_port, data,
             f"login attempt [{username}/{password}] succeeded",
         )
+        return tags
 
     async def emit_command(
         self,
@@ -145,6 +155,7 @@ class RedisEmitter:
         action: str,
         pattern: str,
         is_malicious: bool,
+        **extra,
     ):
         data = {
             "session": session_id,
@@ -153,6 +164,9 @@ class RedisEmitter:
             "input": command,
             "rl_action": action,
             "rl_pattern": pattern,
+            "rl_state": extra.get("state", ""),
+            "policy": extra.get("policy", "learning"),
+            "host": extra.get("host", ""),
             "is_malicious": str(is_malicious),
         }
         await self.emit_event(
@@ -166,6 +180,11 @@ class RedisEmitter:
             src_ip, src_port, data,
             f"input: {command}",
         )
+
+    async def emit_lateral(self, session_id: str, src_ip: str, src_port: int, event: dict):
+        data = {"session": session_id, **event}
+        raw = f"ssh {event.get('username')}@{event.get('to_host')} ({'ok' if event.get('success') else event.get('reason', 'failed')})"
+        await self.emit_event("lateral_movement", src_ip, src_port, raw, data)
 
     async def emit_session_closed(self, session_id: str, src_ip: str, src_port: int):
         data = {"session": session_id}

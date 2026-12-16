@@ -12,14 +12,13 @@ logger = logging.getLogger("ftp.auth")
 
 HOME_DIR = os.environ.get("FTP_HOME_DIR", "/var/ftp")
 _B = HOME_DIR
+# Company accounts (honeypots/infra.py): svc_backup's password is planted in a
+# cron script on web-prod-01, j.harper's in this server's onboarding document.
 USERS: dict[str, dict] = {
-    "admin": {"password": "admin!2024", "home": _B, "perm": "elradfmw"},
-    "backup": {"password": "b4ckup!2024", "home": os.path.join(_B, "backups"), "perm": "elr"},
-    "deploy": {"password": "d3pl0y!2024", "home": _B, "perm": "elradfmw"},
-    "jenkins": {"password": "jenkins!2024", "home": _B, "perm": "elr"},
-    "root": {"password": "t00r!2024", "home": _B, "perm": "elradfmw"},
-    "monitoring": {"password": "m0nit0r!2024", "home": _B, "perm": "elr"},
-    "www-data": {"password": "www-data", "home": os.path.join(_B, "www"), "perm": "elr"},
+    "svc_backup": {"password": "B4ckup#Nbl2024", "home": os.path.join(_B, "backups"), "perm": "elradfmw"},
+    "j.harper": {"password": "Summer2024!", "home": _B, "perm": "elradfmw"},
+    "r.patel": {"password": "Warehouse1", "home": os.path.join(_B, "public"), "perm": "elr"},
+    "ftpuser": {"password": "ftpuser", "home": os.path.join(_B, "public"), "perm": "elr"},
 }
 
 

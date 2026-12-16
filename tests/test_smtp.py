@@ -31,7 +31,7 @@ async def test_full_spam_run(events, serve):
             msg.set_content("Reset now: https://acme-reset.example/login\n.leading dot line\n")
             refused = c.send_message(msg, to_addrs=["victim@example.org", "cfo@example.org"])
             assert refused == {}
-            assert c.verify("admin")[0] == 252
+            assert c.verify("j.harper")[0] == 252
             assert c.verify("nobody")[0] == 550
 
     await asyncio.to_thread(client)

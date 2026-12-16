@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, badge, reltime, abstime, n, ip, copy %}
+{% from "_macros.html" import icon, badge, reltime, abstime, n, ip, copy, technique %}
 {% block title %}Session {{ session.id[:8] }}{% endblock %}
 
 {% block content %}
@@ -7,13 +7,16 @@
     'connection': 'zap', 'disconnection': 'logout', 'login_success': 'login', 'login_failure': 'login',
     'authentication': 'key', 'command': 'terminal', 'query': 'database', 'request': 'globe',
     'mail_captured': 'mail', 'file_upload': 'upload', 'file_download': 'download', 'enumeration': 'eye',
+    'lateral_movement': 'route', 'probe': 'eye',
 } %}
 {% set LABELS = {
     'connection': 'Connected', 'disconnection': 'Disconnected', 'login_success': 'Login accepted',
     'login_failure': 'Login rejected', 'authentication': 'Authentication', 'command': 'Command',
     'query': 'SQL query', 'request': 'HTTP request', 'mail_captured': 'Email captured',
     'file_upload': 'File uploaded', 'file_download': 'File downloaded', 'enumeration': 'Enumeration',
+    'lateral_movement': 'Lateral movement', 'probe': 'Probe',
 } %}
+{% set session_host = PROTOCOL_INFO.get(session.protocol, {}).get('host') %}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/sessions">Sessions</a>{{ icon('chevron', 'icon-sm') }}<span class="mono">{{ session.id[:8] }}</span></nav>
 <div class="page-head">
     <div>
@@ -33,6 +36,7 @@
     <div><dt>Commands</dt><dd>{{ session.commands_count|num }}</dd></div>
     <div><dt>Hostile actions</dt><dd class="{{ 'hostile-n' if session.malicious_count }}">{{ (session.malicious_count or 0)|num }}</dd></div>
     <div><dt>Duration</dt><dd>{{ session.duration_seconds|dur }}</dd></div>
+    {% if session.policy %}<div><dt>Agent</dt><dd style="font-size:13px">{{ 'Learning' if session.policy == 'learning' else 'Static (control)' }}{% if session.profile %} · <span class="muted">{{ session.profile }}</span>{% endif %}</dd></div>{% endif %}
     <div><dt>Started</dt><dd style="font-weight:500;font-size:13px">{{ abstime(session.start_time) }}</dd></div>
 </dl>
 
@@ -57,6 +61,8 @@
                     <span class="tl-type">{{ LABELS.get(t, t|replace('_', ' ')|capitalize) }}</span>
                     <span class="tl-seq">#{{ a.action_seq }}</span>
                     {% if a.rl_action %}<span class="rl rl-{{ a.rl_action }}" title="Response chosen by the RL agent">{{ a.rl_action }}</span>{% endif %}
+                    {{ technique(a.mitre_technique) }}
+                    {% if a.host and a.host != session_host %}<span class="pill pill-warning">{{ icon('route', 'icon-sm') }} on {{ a.host }}</span>{% endif %}
                     {% if a.rl_pattern and a.rl_pattern != 'none' %}<span class="pill pill-danger">{{ a.rl_pattern|replace('_', ' ') }}</span>
                     {% elif a.is_malicious %}<span class="pill pill-danger">malicious</span>{% endif %}
                     <span class="tl-time">{% if a.timestamp %}<time datetime="{{ a.timestamp.isoformat() }}">{{ a.timestamp.strftime('%H:%M:%S') }}</time>{% endif %}</span>
@@ -72,6 +78,14 @@
                 </div>
                 {% if d.subject %}<div><b>{{ d.subject }}</b></div>{% endif %}
                 {% for u in (d.urls or [])[:5] %}<div class="url">{{ u }}</div>{% endfor %}
+                {% elif t == 'authentication' and session.protocol == 'rdp' %}
+                <div class="kv-inline">
+                    <span>account <b class="mono">{{ d.domain ~ '\\' if d.domain }}{{ d.username }}</b></span>
+                    {% if d.workstation %}<span>workstation <b class="mono">{{ d.workstation }}</b></span>{% endif %}
+                    {% if d.client_os_version %}<span>client Windows <b>{{ d.client_os_version }}</b></span>{% endif %}
+                    <span>via <b>{{ d.selected_protocol }}</b> ({{ d.ntlm_version }})</span>
+                    {% if d.breadcrumb or d.staff_account %}<span class="pill pill-danger">used a planted password</span>{% endif %}
+                </div>
                 {% elif t == 'authentication' %}
                 <div class="kv-inline">
                     {% if d.client_attributes and d.client_attributes._client_name %}<span>client <b>{{ d.client_attributes._client_name }} {{ d.client_attributes._client_version or '' }}</b></span>{% endif %}
@@ -79,6 +93,16 @@
                     {% if d.auth_plugin %}<span>plugin <b class="mono">{{ d.auth_plugin }}</b></span>{% endif %}
                 </div>
                 {% if d.auth_hash %}<div class="hash"><span class="muted" style="font-size:12px">hashcat 11200</span><code title="{{ d.auth_hash }}">{{ d.auth_hash }}</code>{{ copy(d.auth_hash, 'Copy hash') }}</div>{% endif %}
+                {% elif t == 'lateral_movement' %}
+                <div class="term"><span class="prompt">$ </span>ssh {{ d.username }}@{{ d.to_host }}</div>
+                <div class="kv-inline"><span>from <b class="mono">{{ d.from_host }}</b></span>
+                    {% if d.to_ip %}<span>to <b class="mono">{{ d.to_ip }}</b> ({{ d.to_role }})</span>{% endif %}
+                    <span>{% if d.success %}<span class="pill pill-danger">logged in</span>{% else %}<span class="pill pill-muted">{{ (d.reason or 'failed')|replace('_', ' ') }}</span>{% endif %}</span>
+                    {% if d.breadcrumb %}<span class="pill pill-danger">password from {{ d.breadcrumb_found_in }}</span>{% endif %}</div>
+                {% elif t == 'probe' %}
+                <div class="kv-inline">{% if d.cookie %}<span>cookie <b class="mono">{{ d.cookie }}</b></span>{% endif %}
+                    {% if d.requested_protocols %}<span>offered <b>{{ d.requested_protocols|join(', ') }}</b></span>{% endif %}
+                    {% if d.selected_protocol %}<span>→ <b>{{ d.selected_protocol }}</b></span>{% endif %}</div>
                 {% elif t == 'disconnection' %}
                 {% if d.duration is defined %}<div class="kv-inline"><span>after <b>{{ d.duration|dur }}</b></span>{% if d.reason %}<span>{{ d.reason }}</span>{% endif %}</div>{% endif %}
                 {% elif a.command and t not in ('connection',) %}

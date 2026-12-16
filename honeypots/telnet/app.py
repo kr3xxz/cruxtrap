@@ -16,11 +16,24 @@ import time
 from datetime import datetime
 from typing import Optional
 
-from agent import QLearningAgent, SessionTracker, classify, phase_of
+import lateral
+import redis.asyncio as aioredis
+from agent import QLearningAgent
 from commands import CommandProcessor
 from fakefs import FakeFileSystem
 from session_helper import ActionType, Direction, SessionEmitter, origin_for_ip
 from state_manager import StateManager
+
+try:
+    import infra
+except ImportError:  # pragma: no cover
+    infra = None
+
+REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
+REDIS_PORT = int(os.environ.get("REDIS_PORT", "6379"))
+# The company host this honeypot plays: the warehouse scanner gateway.
+HOSTNAME = infra.host_for("telnet").name if infra else "iot-gw-01"
+TARPIT_CHUNK, TARPIT_PAUSE = 8, 0.08
 
 logger = logging.getLogger("telnet")
 
@@ -47,12 +60,11 @@ WEAK_CREDENTIALS = {
     ("support", "support"), ("guest", "guest"), ("ubnt", "ubnt"), ("pi", "raspberry"),
 }
 
-PRE_LOGIN_BANNER = "\r\nUbuntu 22.04.3 LTS\r\n\r\n"
+PRE_LOGIN_BANNER = "\r\nNorthbridge WH-02 scanner gateway\r\n\r\n"
 MOTD = (
-    "Welcome to Ubuntu 22.04.3 LTS (GNU/Linux 5.15.0-91-generic x86_64)\r\n\r\n"
-    " * Documentation:  https://help.ubuntu.com\r\n"
-    " * Management:     https://landscape.canonical.com\r\n\r\n"
-    "Last login: {last_login} from 10.0.0.12\r\n"
+    "\r\nBusyBox v1.31.1 (2023-04-11 09:12:47 UTC) built-in shell (ash)\r\n\r\n"
+    "Enter 'help' for a list of built-in commands.\r\n\r\n"
+    "Last login: {last_login} from 10.20.1.10\r\n"
 )
 
 # Commands IoT bots (Mirai and descendants) send to break out of vendor CLIs.
@@ -158,6 +170,10 @@ class TelnetStream:
 def credentials_accepted(username: str, password: str, attempt: int) -> bool:
     if not username or not password:
         return False
+    if infra is not None:  # company accounts always work, like on the real device
+        b = infra.breadcrumb_for(username, password)
+        if infra.staff_login(username, password) or (b and "telnet" in b.works_on):
+            return True
     if attempt == 1:
         return (username, password) in WEAK_CREDENTIALS
     return True
@@ -177,9 +193,10 @@ def iot_response(command: str) -> Optional[str]:
 
 
 class TelnetHoneypot:
-    def __init__(self, agent: QLearningAgent, seed_salt: str = SEED_SALT):
+    def __init__(self, agent: QLearningAgent, seed_salt: str = SEED_SALT, redis_client=None):
         self.agent = agent
         self.seed_salt = seed_salt
+        self.redis = redis_client
 
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
         peer = writer.get_extra_info("peername") or ("unknown", 0)
@@ -187,34 +204,35 @@ class TelnetHoneypot:
         emitter = SessionEmitter("telnet", client_ip, client_port, origin=origin_for_ip(client_ip))
         stream = TelnetStream(reader, writer)
         started = time.time()
-        tracker = SessionTracker()
+        tracker = self.agent.new_session()
         username = ""
         authenticated = False
-        logger.info("connection from %s:%s session=%s", client_ip, client_port, emitter.session_id)
-        await emitter.emit_connection(port=TELNET_PORT)
+        logger.info("connection from %s:%s session=%s policy=%s", client_ip, client_port, emitter.session_id, tracker.policy)
+        await emitter.emit_connection(port=TELNET_PORT, policy=tracker.policy)
         try:
             await stream.negotiate()
             stream.write(PRE_LOGIN_BANNER)
-            hostname = self._hostname(client_ip, emitter.session_id)
-            username = await self._login(stream, emitter, hostname)
+            username, tags = await self._login(stream, emitter, HOSTNAME)
             if username:
                 authenticated = True
-                await self._shell(stream, emitter, tracker, hostname, username, client_ip)
+                tracker.used_breadcrumb = bool(tags.get("breadcrumb") or tags.get("staff_account"))
+                await self._shell(stream, emitter, tracker, username, client_ip)
         except (asyncio.TimeoutError, ConnectionError, asyncio.IncompleteReadError):
             pass
         except Exception as e:
             logger.exception("telnet session error for %s: %s", client_ip, e)
         finally:
-            if tracker.pending:
-                self.agent.observe_session_end(tracker.pending, tracker.command_count)
-                tracker.pending = None
+            self.agent.end_session(tracker)
             self.agent.save_state()
+            if self.redis is not None:
+                await self.agent.sync(self.redis)
             await emitter.emit_disconnection(
                 "client closed",
                 duration=round(time.time() - started, 2),
                 commands=tracker.command_count,
                 authenticated=authenticated,
                 username=username,
+                policy=tracker.policy,
             )
             await emitter.close()
             try:
@@ -224,39 +242,37 @@ class TelnetHoneypot:
                 pass
             logger.info("session end %s commands=%d", emitter.session_id, tracker.command_count)
 
-    def _hostname(self, client_ip: str, session_id: str) -> str:
-        rng = random.Random(f"{self.seed_salt}:{client_ip}:{session_id}")
-        return f"gw-{rng.randint(1000, 9999)}"
-
-    async def _login(self, stream: TelnetStream, emitter: SessionEmitter, hostname: str) -> str:
+    async def _login(self, stream: TelnetStream, emitter: SessionEmitter, hostname: str) -> tuple[str, dict]:
         for attempt in range(1, MAX_LOGIN_ATTEMPTS + 1):
             stream.write(f"{hostname} login: ")
             await stream.writer.drain()
             user = await stream.read_line(echo=True)
             if user is None:
-                return ""
+                return "", {}
             user = user.strip()
             stream.write("Password: ")
             await stream.writer.drain()
             password = await stream.read_line(echo=False)
             if password is None:
-                return ""
+                return "", {}
             ok = credentials_accepted(user, password, attempt)
             await emitter.emit_login(user, password, ok)
             if ok:
                 stream.write(MOTD.format(last_login=datetime.now().strftime("%a %b %d %H:%M:%S %Y")))
-                return user
+                tags = infra.credential_tags(user, password, "telnet") if infra else {}
+                return user, tags
             await asyncio.sleep(1.5)  # real login(1) pauses after a failure
             stream.write("\r\nLogin incorrect\r\n")
-        return ""
+        return "", {}
 
-    async def _shell(self, stream, emitter, tracker, hostname, username, client_ip):
+    async def _shell(self, stream, emitter, tracker, username, client_ip):
         seed = f"{self.seed_salt}:{client_ip}:{emitter.session_id}"
-        fs = FakeFileSystem(seed=seed, hostname=hostname)
-        processor = CommandProcessor(fs, hostname, username, rng=random.Random(seed))
-        prompt_char = "#" if username == "root" else "$"
+        fs = FakeFileSystem(seed=seed, hostname=HOSTNAME)
+        stack = [CommandProcessor(fs, HOSTNAME, username, rng=random.Random(seed))]
         while True:
-            stream.write(f"{username}@{hostname}:{fs.pwd()}{prompt_char} ")
+            proc = stack[-1]
+            sign = "#" if proc.username == "root" else "$"
+            stream.write(f"{proc.username}@{proc.hostname}:{proc.fs.pwd()}{sign} ")
             await stream.writer.drain()
             line = await stream.read_line(echo=True)
             if line is None:
@@ -265,39 +281,60 @@ class TelnetHoneypot:
             for command in (c.strip() for c in line.split(";")):
                 if not command:
                     continue
-                if not await self._run_command(stream, emitter, tracker, processor, username, client_ip, command):
+                if not await self._run_command(stream, emitter, tracker, stack, client_ip, seed, command):
                     return
+                self.agent.answered(tracker)
 
-    async def _run_command(self, stream, emitter, tracker, processor, username, client_ip, command) -> bool:
-        pattern = classify(command)
-        is_malicious = pattern != "none"
-        if tracker.pending:
-            next_state = f"{pattern}|{phase_of(tracker.command_count)}"
-            self.agent.observe_next_command(tracker.pending, next_state, is_malicious)
-        action, decision = self.agent.select_action(command, tracker)
-        tracker.command_count += 1
-        tracker.pending = decision
-
+    async def _run_command(self, stream, emitter, tracker, stack, client_ip, seed, command) -> bool:
+        proc = stack[-1]
+        action, decision = self.agent.decide(command, tracker)
         await emitter.emit(
             ActionType.COMMAND,
             {
                 "command": command,
-                "username": username,
+                "username": proc.username,
+                "host": proc.hostname,
                 "rl_action": action,
-                "rl_pattern": pattern,
-                "is_malicious": is_malicious,
+                "rl_pattern": decision.state.split("|", 1)[0],
+                "rl_state": decision.state,
+                "policy": tracker.policy,
+                "is_malicious": decision.is_malicious,
             },
             command,
             direction=Direction.INBOUND,
         )
+        if action == "BLOCK":
+            stream.write((await proc.execute(command, action, {"client_ip": client_ip})).replace("\n", "\r\n"))
+            await stream.writer.drain()
+            await asyncio.sleep(0.5)
+            return False
 
-        output = iot_response(command) if action != "BLOCK" else None
+        if command in ("exit", "logout") and len(stack) > 1:
+            stack.pop()
+            stream.write(f"logout\r\nConnection to {proc.hostname} closed.\r\n")
+            return True
+
+        target = lateral.parse(command, proc.username)
+        if target is not None:
+            async def report(event):
+                await emitter.emit("lateral_movement", event,
+                                   f"ssh {event.get('username')}@{event.get('to_host')}")
+            new_proc = await lateral.connect(
+                target, from_host=proc.hostname, from_ip=infra.host_for("telnet").ip if infra else "10.20.7.5",
+                seed=seed, write=lambda t: stream.write(t.replace("\n", "\r\n")),
+                read_secret=lambda: stream.read_line(echo=False), report=report,
+            )
+            if new_proc is not None:
+                stack.append(new_proc)
+            return True
+
+        output = iot_response(command) if len(stack) == 1 else None
         if output is None:
             try:
-                output = await processor.execute(command, action, {
+                output = await proc.execute(command, action, {
                     "session_id": emitter.session_id,
                     "client_ip": client_ip,
-                    "username": username,
+                    "username": proc.username,
                     "command_count": tracker.command_count,
                 })
             except Exception as e:
@@ -307,11 +344,14 @@ class TelnetHoneypot:
             stream.write("logout\r\n")
             return False
         if output:
-            stream.write(output.replace("\n", "\r\n"))
-        if action == "BLOCK":
-            await stream.writer.drain()
-            await asyncio.sleep(0.5)
-            return False
+            text = output.replace("\n", "\r\n")
+            if action == "TARPIT":
+                for i in range(0, min(len(text), 2000), TARPIT_CHUNK):
+                    stream.write(text[i:i + TARPIT_CHUNK])
+                    await stream.writer.drain()
+                    await asyncio.sleep(TARPIT_PAUSE)
+                text = text[2000:]
+            stream.write(text)
         return True
 
 
@@ -319,7 +359,10 @@ async def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(levelname)s: %(message)s")
     os.makedirs(STATE_DIR, exist_ok=True)
     agent = QLearningAgent(state_manager=StateManager(state_file=STATE_FILE))
-    honeypot = TelnetHoneypot(agent)
+    redis_client = aioredis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True,
+                                  socket_timeout=2, socket_connect_timeout=2)
+    await agent.sync(redis_client)  # shared score table with the SSH honeypot
+    honeypot = TelnetHoneypot(agent, redis_client=redis_client)
     server = await asyncio.start_server(honeypot.handle, TELNET_HOST, TELNET_PORT)
     logger.info("CRUXTRAP Telnet honeypot on %s:%s (RL q_size=%d)", TELNET_HOST, TELNET_PORT, len(agent.q))
 

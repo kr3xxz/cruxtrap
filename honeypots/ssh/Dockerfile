@@ -1,11 +1,12 @@
+# Build context: ./honeypots (needs the shared infra.py next to ssh/)
 FROM python:3.11-slim
 
 WORKDIR /app
 
-COPY requirements.txt .
+COPY ssh/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY ssh/*.py infra.py ./
 
 RUN useradd -r -s /bin/false cruxtrap && \
     mkdir -p /data && \

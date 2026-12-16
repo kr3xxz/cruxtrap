@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, reltime, ip, threat, empty %}
+{% block title %}Campaigns{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Campaigns</h1>
+        <p class="page-sub">Attacker IPs linked by shared evidence: the same malware URL, command script, planted credential, phishing link or workstation name.</p>
+    </div>
+</div>
+
+{% if campaigns %}
+<div class="grid grid-1-1">
+    {% for c in campaigns %}
+    <article class="card campaign">
+        <div class="card-head">
+            <h2>{{ icon('link') }} <span class="mono">{{ c.id }}</span></h2>
+            <span style="display:inline-flex;gap:4px">{% for p in c.protocols or [] %}{{ badge(p) }}{% endfor %}</span>
+        </div>
+        <div class="card-body" style="display:grid;gap:14px">
+            <dl class="meta">
+                <div><dt>Attacker IPs</dt><dd>{{ c.ip_count }}</dd></div>
+                <div><dt>Sessions</dt><dd>{{ c.session_count|num }}</dd></div>
+                <div><dt>First seen</dt><dd style="font-weight:500;font-size:13px">{{ reltime(c.first_seen) }}</dd></div>
+                <div><dt>Last seen</dt><dd style="font-weight:500;font-size:13px">{{ reltime(c.last_seen) }}</dd></div>
+            </dl>
+            <div>
+                <div class="nav-label" style="padding:0 0 6px">Linked by</div>
+                <div class="indicators">
+                    {% for i in (c.indicators or [])[:8] %}<span class="indicator"><span class="muted">{{ i.type|replace('_', ' ') }}</span> <code>{{ i.value[:70] }}</code></span>{% endfor %}
+                </div>
+            </div>
+            <div>
+                <div class="nav-label" style="padding:0 0 6px">Members</div>
+                <div class="members">
+                    {% for m in members.get(c.id, []) %}
+                    <a class="member" href="/attackers/{{ m.src_ip }}">{{ threat(m.threat_level) }} <span class="ip">{{ m.src_ip }}</span><span class="muted">{{ m.country or '' }}</span></a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">{{ empty('link', 'No campaigns yet', 'A campaign appears when two or more IPs share an indicator, for example the same malware URL.') }}</div>
+{% endif %}
+{% endblock %}

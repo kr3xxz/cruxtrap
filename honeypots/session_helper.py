@@ -17,6 +17,11 @@ from typing import Optional
 
 import redis.asyncio as aioredis
 
+try:  # the shared fake-company profile (copied next to this file in every image)
+    import infra
+except ImportError:  # pragma: no cover - only when run outside the project layout
+    infra = None
+
 logger = logging.getLogger(__name__)
 
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
@@ -261,11 +266,16 @@ class SessionEmitter:
             direction=Direction.OUTBOUND,
         )
 
-    async def emit_login(self, username: str, password: str, success: bool):
+    async def emit_login(self, username: str, password: str, success: bool, **extra):
         at = ActionType.LOGIN_SUCCESS if success else ActionType.LOGIN_FAILURE
+        data = {"username": username, "password": password, "success": success, **extra}
+        if infra is not None and password:
+            data.update(infra.credential_tags(username, password, self.honeypot))
+        if data.get("breadcrumb"):
+            data["is_malicious"] = True  # only someone who read our decoy files knows these
         await self.emit(
             at,
-            {"username": username, "password": password, "success": success},
+            data,
             f"Login {'success' if success else 'failure'}: {username}/{password}",
         )
 

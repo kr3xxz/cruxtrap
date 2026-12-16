@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 from redis.exceptions import ResponseError
 
+from pipeline import correlation
 from pipeline.connection_manager import CONNECTION_ERRORS, get_connection_manager
 
 logger = logging.getLogger("pipeline.enricher")
@@ -25,6 +26,7 @@ CONSUMER = os.environ.get("PIPELINE_CONSUMER", f"enricher-{socket.gethostname()}
 RECLAIM_IDLE_MS = 60_000
 RECLAIM_EVERY_SECONDS = 30
 BATCH = 50
+CORRELATE_EVERY_SECONDS = 30
 
 SESSION_ACTION_MAP = {
     "cowrie.session.connect": "connection",
@@ -112,9 +114,21 @@ async def process_stream(stop: asyncio.Event):
     # process died mid-batch), then switch to new messages.
     read_pending = True
     last_reclaim = 0.0
+    last_correlation = 0.0
     loop = asyncio.get_running_loop()
 
     while not stop.is_set():
+        if loop.time() - last_correlation > CORRELATE_EVERY_SECONDS:
+            last_correlation = loop.time()
+            try:
+                async with pg_conn.transaction():
+                    stats = await correlation.refresh(pg_conn)
+                logger.info("Correlation refresh: %s", stats)
+            except CONNECTION_ERRORS:
+                raise
+            except Exception as e:  # never let analytics stop ingestion
+                logger.error("Correlation refresh failed: %s: %s", type(e).__name__, e)
+
         if loop.time() - last_reclaim > RECLAIM_EVERY_SECONDS:
             last_reclaim = loop.time()
             claimed = await reclaim_stale(redis_conn)
@@ -167,7 +181,8 @@ LOGIN_ACTIONS = frozenset({"login_success", "login_failure"})
 # Lifecycle actions carry no command text worth storing.
 SILENT_ACTIONS = frozenset({"connection", "disconnection"}) | LOGIN_ACTIONS
 # Action types that are hostile by definition, whatever the payload says.
-MALICIOUS_ACTIONS = frozenset({"enumeration", "exploit", "scan", "bruteforce", "c2_beacon", "data_exfil"})
+MALICIOUS_ACTIONS = frozenset({"enumeration", "exploit", "scan", "bruteforce", "c2_beacon", "data_exfil",
+                               "lateral_movement"})
 SKIPPED_SOURCES = frozenset({"", "0.0.0.0", "127.0.0.1", "::1"})
 SKIPPED_ORIGINS = frozenset({"healthcheck", "integration_test", "internal"})
 MAX_COMMAND_LEN = 4000
@@ -251,6 +266,9 @@ def normalize_event(event: dict) -> dict:
         "is_login_success": action_type == "login_success",
         "action_seq": action_seq,
         "direction": event.get("direction", "inbound") or "inbound",
+        "rl_state": str(ev_data.get("rl_state", "") or "")[:80],
+        "policy": str(ev_data.get("policy", "") or "")[:20],
+        "host": str(ev_data.get("host", "") or "")[:64],
     }
 
 
@@ -268,6 +286,7 @@ async def process_event(msg_id, msg_data, redis_conn, pg_conn, geoip):
         ev = normalize_event(event)
         event["data"] = ev["data"]
         when = _event_time(event.get("timestamp"), datetime.now(timezone.utc))
+        ev["technique"] = correlation.techniques_for(ev)
 
         # All rows for one event commit together, or not at all.
         async with pg_conn.transaction():
@@ -276,6 +295,7 @@ async def process_event(msg_id, msg_data, redis_conn, pg_conn, geoip):
                 new_session = await upsert_session(pg_conn, ev, ip, geo, when)
                 await insert_action(pg_conn, ev, when)
             await upsert_attacker(pg_conn, ip, ev, geo, new_session, when)
+            await correlation.store_event_correlations(pg_conn, ev, ip, when)
     except CONNECTION_ERRORS:
         raise  # leave it pending; retried after reconnecting
     except Exception as e:
@@ -318,9 +338,13 @@ async def upsert_session(pg_conn, ev, ip, geo, now) -> bool:
     row = await pg_conn.fetchrow("""
         INSERT INTO sessions (id, src_ip, username, honeypot, protocol, country, city,
                               commands_count, login_attempts, login_success,
-                              malicious_count, start_time, end_time)
-        VALUES ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, $11, $11)
+                              malicious_count, start_time, end_time, policy, profile)
+        VALUES ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, $11, $11, NULLIF($12, ''), NULLIF($13, ''))
         ON CONFLICT (id) DO UPDATE SET
+            policy = COALESCE(sessions.policy, NULLIF($12, '')),
+            -- once the agent has seen a human, the session stays 'human'
+            profile = CASE WHEN sessions.profile = 'human' OR $13 = 'human' THEN 'human'
+                           ELSE COALESCE(NULLIF($13, ''), sessions.profile) END,
             username = COALESCE(NULLIF($3, ''), sessions.username),
             country = COALESCE($5, sessions.country),
             city = COALESCE($6, sessions.city),
@@ -335,7 +359,7 @@ async def upsert_session(pg_conn, ev, ip, geo, now) -> bool:
         RETURNING (xmax = 0) AS inserted
     """, ev["session_id"], ip, ev["username"], ev["protocol"], geo.get("country"), geo.get("city"),
        int(ev["is_command"]), int(ev["is_login_attempt"]), ev["is_login_success"],
-       int(ev["is_malicious"]), now)
+       int(ev["is_malicious"]), now, ev["policy"], ev["rl_state"].rsplit("|", 1)[-1] if ev["rl_state"].count("|") >= 2 else "")
     return bool(row and row["inserted"])
 
 
@@ -349,13 +373,16 @@ async def insert_action(pg_conn, ev, now):
         seq = row["next_seq"] if row else 1
     details = {k: v for k, v in ev["data"].items()
                if k not in ("session", "command", "input", "username", "password", "is_malicious")}
+    tid, _name, tactic = correlation.technique_info(ev.get("technique"))
     await pg_conn.execute("""
         INSERT INTO session_actions (session_id, action_seq, action_type, username, password, command,
-            rl_action, rl_pattern, is_malicious, direction, details, timestamp)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12)
+            rl_action, rl_pattern, is_malicious, direction, details, timestamp,
+            rl_state, host, mitre_technique, mitre_tactic)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, NULLIF($13, ''), NULLIF($14, ''),
+                NULLIF($15, ''), NULLIF($16, ''))
     """, ev["session_id"], seq, ev["action_type"], ev["username"], ev["password"], ev["command"],
        ev["rl_action"], ev["rl_pattern"], ev["is_malicious"], ev["direction"][:20],
-       json.dumps(details, default=str), now)
+       json.dumps(details, default=str), now, ev["rl_state"], ev["host"], tid, tactic)
 
 
 async def ack(redis_conn, msg_id):

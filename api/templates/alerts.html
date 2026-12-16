@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, reltime, ip, sid, empty, search %}
+{% block title %}Alerts{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Alerts</h1>
+        <p class="page-sub">What needs an analyst: planted credentials used, lateral movement, persistence, malware, campaigns.</p>
+    </div>
+    <div class="page-actions">{{ search('Filter alerts…', 'alerts-table') }}</div>
+</div>
+
+<nav class="chips" aria-label="Filter by severity">
+    <a class="chip" href="/alerts"{% if not severity %} aria-current="true"{% endif %}>All <span class="n">{{ counts.values()|sum|num }}</span></a>
+    {% for s in THREAT_LEVELS %}
+    <a class="chip sev-{{ s }}" href="/alerts?severity={{ s }}"{% if severity == s %} aria-current="true"{% endif %}><span class="sev-dot"></span>{{ s|capitalize }} <span class="n">{{ (counts.get(s) or 0)|num }}</span></a>
+    {% endfor %}
+</nav>
+
+<div class="card section" style="margin-top:16px">
+    {% if alerts %}
+    <div class="table-wrap">
+    <table class="table" id="alerts-table">
+        <thead><tr><th>Severity</th><th>Alert</th><th>Protocol</th><th>Source</th><th class="r">Hits</th><th>First seen</th><th>Session</th></tr></thead>
+        <tbody>
+        {% for a in alerts %}
+        <tr class="alert-row sev-{{ a.severity }}"{% if a.session_id %} data-href="/sessions/{{ a.session_id }}"{% endif %}>
+            <td><span class="sev sev-{{ a.severity }}">{{ a.severity|capitalize }}</span></td>
+            <td><div class="alert-title">{{ a.title }}</div><div class="muted mono" style="font-size:11.5px">{{ a.kind|replace('_', ' ') }}</div></td>
+            <td>{% if a.protocol %}{{ badge(a.protocol) }}{% else %}<span class="muted">multi</span>{% endif %}</td>
+            <td>{% if a.src_ip %}{{ ip(a.src_ip) }}{% endif %}</td>
+            <td class="r num">{{ a.hits }}</td>
+            <td>{{ reltime(a.created_at) }}</td>
+            <td>{% if a.session_id %}{{ sid(a.session_id) }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    <div class="empty compact" data-filter-empty="alerts-table" hidden>{{ icon('search') }}<strong>No matching alerts</strong></div>
+    {% else %}{{ empty('bell', 'No alerts', 'Alerts appear when attackers use planted credentials, move laterally, plant persistence or drop tools.') }}{% endif %}
+</div>
+{% endblock %}

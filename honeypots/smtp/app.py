@@ -19,11 +19,17 @@ from typing import Optional
 
 from session_helper import ActionType, SessionEmitter, origin_for_ip
 
+try:
+    import infra
+except ImportError:  # pragma: no cover
+    infra = None
+
 logger = logging.getLogger("smtp")
 
 SMTP_HOST = os.environ.get("SMTP_HOST", "0.0.0.0")
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "2525"))
-SMTP_HOSTNAME = os.environ.get("SMTP_HOSTNAME", "mail.acmecorp.com")
+# Plays mail-01 of the fake company unless overridden.
+SMTP_HOSTNAME = os.environ.get("SMTP_HOSTNAME", f"mail.{infra.PUBLIC_DOMAIN}" if infra else "mail.example.com")
 IDLE_TIMEOUT = int(os.environ.get("SMTP_IDLE_TIMEOUT", "300"))
 MAX_MESSAGE_BYTES = int(os.environ.get("SMTP_MAX_MESSAGE_BYTES", str(10 * 1024 * 1024)))
 MAX_RECIPIENTS = 100
@@ -37,7 +43,8 @@ _ADDR = re.compile(r"<([^>]*)>")
 _URL = re.compile(rb"https?://[^\s\"'<>]+", re.IGNORECASE)
 
 # Address lookups (VRFY/EXPN) answer as if these local users exist.
-LOCAL_USERS = {"root", "admin", "postmaster", "info", "support", "sales", "webmaster", "backup"}
+LOCAL_USERS = {"root", "postmaster", "info", "support", "it", "billing", "relay"} | (
+    {p.username for p in infra.STAFF} if infra else set())
 
 
 def extract_address(arg: str) -> str:

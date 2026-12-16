@@ -2,14 +2,31 @@
 # honeypot to the internet, change "127.0.0.1:<port>" to "0.0.0.0:<port>"
 # (or map it to the real service port, e.g. "0.0.0.0:23:2323" for Telnet).
 
-x-honeypot: &honeypot
+# Every container we build is locked down the same way: read-only root
+# filesystem, no Linux capabilities, no privilege escalation, and a small
+# writable /tmp in memory. A shell escape from a honeypot lands in a box that
+# can't install anything, can't change itself and can't become root.
+x-hardened: &hardened
   init: true  # forwards SIGTERM, so `docker compose stop` is clean and quick
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:size=16m
+  restart: unless-stopped
+
+# Honeypots only reach Redis (the "ingest" network). They are not on the
+# "storage" network, so even a fully compromised honeypot can't touch the
+# database. Memory and process limits stop one attacker from starving the rest.
+x-honeypot: &honeypot
+  <<: *hardened
   depends_on:
     redis:
       condition: service_healthy
   networks:
-    - cruxtrap-net
-  restart: unless-stopped
+    - ingest
+  mem_limit: 256m
+  pids_limit: 128
 
 x-redis-env: &redis-env
   REDIS_HOST: redis
@@ -35,7 +52,7 @@ services:
       # the pipeline has run. The pipeline re-applies it to upgrade old DBs.
       - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
     networks:
-      - cruxtrap-net
+      - storage
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cruxtrap}"]
@@ -49,7 +66,7 @@ services:
     volumes:
       - redis_data:/data
     networks:
-      - cruxtrap-net
+      - ingest
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -61,7 +78,8 @@ services:
   cruxtrap-ssh:
     <<: *honeypot
     build:
-      context: ./honeypots/ssh
+      context: ./honeypots
+      dockerfile: ssh/Dockerfile
     ports:
       - "127.0.0.1:2222:2222"
     environment:
@@ -97,7 +115,7 @@ services:
     environment:
       <<: *redis-env
       SMTP_PORT: 2525
-      SMTP_HOSTNAME: ${SMTP_HOSTNAME:-mail.acmecorp.com}
+      SMTP_HOSTNAME: ${SMTP_HOSTNAME:-mail.northbridge-logistics.com}
 
   cruxtrap-mysql:
     <<: *honeypot
@@ -110,6 +128,17 @@ services:
       <<: *redis-env
       MYSQL_PORT: 3306
       MYSQL_AUTH_MODE: ${MYSQL_AUTH_MODE:-accept}
+
+  cruxtrap-rdp:
+    <<: *honeypot
+    build:
+      context: ./honeypots
+      dockerfile: rdp/Dockerfile
+    ports:
+      - "127.0.0.1:3389:3389"
+    environment:
+      <<: *redis-env
+      RDP_PORT: 3389
 
   cruxtrap-ftp:
     <<: *honeypot
@@ -124,20 +153,15 @@ services:
       FTP_PORT: 2121
       FTP_PASSIVE_PORTS: 50000-50009
       FTP_MASQUERADE_ADDRESS: ${FTP_MASQUERADE_ADDRESS:-}
-
-  cruxtrap-http:
-    <<: *honeypot
-    build:
-      context: ./honeypots
-      dockerfile: http/Dockerfile
-    ports:
-      - "127.0.0.1:8080:8080"
-    environment:
-      <<: *redis-env
+    tmpfs:
+      - /tmp:size=16m
+      # The decoy file tree is rebuilt on every start; uploads live in memory
+      # and vanish on restart (they are hashed and logged when received).
+      - /var/ftp:size=64m,mode=1777
 
   # ------------------------------------------------------------ backend + UI
   pipeline:
-    init: true
+    <<: *hardened
     build:
       context: .
       dockerfile: pipeline/Dockerfile
@@ -152,11 +176,11 @@ services:
     volumes:
       - ./geoip/GeoLite2-City.mmdb:/var/lib/GeoIP/GeoLite2-City.mmdb:ro
     networks:
-      - cruxtrap-net
-    restart: unless-stopped
+      - ingest
+      - storage
 
   api:
-    init: true
+    <<: *hardened
     build:
       context: .
       dockerfile: api/Dockerfile
@@ -166,10 +190,10 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      <<: *postgres-env
+      <<: [*postgres-env, *redis-env]  # Redis: the RL agent's shared score table
     networks:
-      - cruxtrap-net
-    restart: unless-stopped
+      - ingest
+      - storage
 
 volumes:
   postgres_data:
@@ -178,5 +202,11 @@ volumes:
   telnet_state_data:
 
 networks:
-  cruxtrap-net:
+  # Honeypots, Redis, the pipeline and the dashboard.
+  ingest:
     driver: bridge
+  # PostgreSQL. "internal" means no route in or out of the host; only the
+  # pipeline and the dashboard are attached to it.
+  storage:
+    driver: bridge
+    internal: true

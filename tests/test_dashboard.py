@@ -16,7 +16,11 @@ SESSION = {
 }
 ATTACKER = {"src_ip": "203.0.113.7", "username": "root", "country": "Brazil", "city": None,
             "protocols": ["mysql", "ssh"], "total_connections": 4, "total_commands": 9,
-            "first_seen": NOW, "last_seen": NOW, "is_tor": False, "is_scanner": False, "malicious": 1}
+            "first_seen": NOW, "last_seen": NOW, "is_tor": False, "is_scanner": False, "malicious": 1,
+            "threat_level": "critical", "labels": ["lateral_movement", "used_breadcrumb"],
+            "kill_chain": ["Initial Access", "Lateral Movement"], "campaign_id": "CMP-1"}
+CAMPAIGN = {"id": "CMP-1", "first_seen": NOW, "last_seen": NOW, "ip_count": 2, "session_count": 3,
+            "protocols": ["ssh", "mysql"], "indicators": [{"type": "breadcrumb", "value": "app-db-env"}]}
 ACTIONS = [
     {"action_seq": 1, "action_type": "connection", "command": "", "is_malicious": False, "details": {},
      "timestamp": NOW, "rl_action": "", "rl_pattern": "", "username": "", "password": ""},
@@ -34,13 +38,22 @@ ACTIONS = [
      "details": {"duration": 75, "reason": "client closed"}, "timestamp": NOW,
      "rl_action": "", "rl_pattern": "", "username": "", "password": ""},
 ]
-GENERIC = {**SESSION, **ATTACKER, "session_id": SESSION["id"], "action_type": "query", "command": "SELECT 1",
+GENERIC = {**SESSION, **ATTACKER, "session_id": SESSION["id"], "severity": "critical", "kind": "lateral_movement",
+           "title": "Lateral movement: deploy → jenkins-01", "hits": 2, "threat_level": "critical",
+           "labels": ["lateral_movement"], "kill_chain": ["Initial Access", "Lateral Movement"], "campaign_id": "CMP-1",
+           "tactic": "Lateral Movement", "technique": "T1021.004", "ips": 1, "mitre_technique": "T1021.004",
+           "mitre_tactic": "Lateral Movement", "host": "jenkins-01", "breadcrumb": "db-deploy", "to_host": "jenkins-01",
+           "success": True, "from_host": "web-prod-01", "reason": None, "uses": 1, "used_on": ["ssh"],
+           "last_used": NOW, "ip_count": 2, "session_count": 3, "indicators": [{"type": "url", "value": "http://x"}],
+           "first_seen": NOW, "policy": "learning", "avg_commands": 4, "avg_duration": 30, "avg_intel": 6, "pct_long": 40, "action_type": "query", "command": "SELECT 1",
            "rl_action": "ALLOW", "rl_pattern": "none", "is_malicious": True, "created_at": NOW, "c": 3,
            "value": "root", "password": "admin", "attempts": 2, "sources": 1, "accepted": True,
            "details": {"filename": "bot.sh", "size": 12, "mail_from": "a@b", "rcpt_to": ["x@y"], "subject": "s"}}
 
 
 async def fake_rows(query, *args):
+    if "FROM campaigns" in query:
+        return [CAMPAIGN]
     if "generate_series" in query:
         return [{"hour": NOW - timedelta(hours=23 - i), "sessions": i % 4, "hostile": i % 2} for i in range(24)]
     if "FROM session_actions WHERE session_id" in query:
@@ -60,22 +73,31 @@ async def fake_row(query, *args):
         return SESSION if args[0] == SESSION["id"] else None
     if "FROM attackers WHERE src_ip" in query:
         return ATTACKER if args[0] == ATTACKER["src_ip"] else None
+    if "FROM campaigns WHERE id" in query:
+        return CAMPAIGN
     if "credential_pairs" in query:
         return {"malicious": 1, "credential_pairs": 2, "session_count": 4}
     return {"attackers": 3, "attackers_24h": 1, "sessions": 5, "sessions_24h": 2, "commands": 9,
             "commands_24h": 4, "malicious": 2, "hostile_sessions": 1}
 
 
+async def fake_q_table():
+    return [{"state": "download|early|bot", "pattern": "download", "phase": "early", "profile": "bot",
+             "scores": {"FAKE": 4.2, "ALLOW": 3.1}, "tries": 7, "best": "FAKE"}]
+
+
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(main, "fetch_rows", fake_rows)
     monkeypatch.setattr(main, "fetch_row", fake_row)
+    monkeypatch.setattr(main, "shared_q_table", fake_q_table)
     return TestClient(main.app)
 
 
 @pytest.mark.parametrize("path", [
     "/", "/sessions", "/sessions?protocol=ssh", "/sessions?protocol=bogus", f"/sessions/{SESSION['id']}",
     "/attackers", "/attackers/203.0.113.7", "/credentials", "/credentials?protocol=mysql", "/captures", "/rl",
+    "/alerts", "/alerts?severity=critical", "/campaigns", "/attack", "/infrastructure",
 ])
 def test_pages_render(client, path):
     r = client.get(path)
@@ -115,3 +137,13 @@ def test_short_session_id_redirects(client):
 def test_page_shell_has_palette_and_motion_hooks(client):
     html = client.get("/").text
     assert 'class="palette"' in html and "data-palette-open" in html and "data-live-feed" in html
+
+
+def test_correlation_views_show_their_data(client):
+    assert "T1021.004" in client.get("/attack").text
+    profile = client.get("/attackers/203.0.113.7").text
+    assert "killchain" in profile and "threat-critical" in profile and "CMP-1" in profile
+    infra_page = client.get("/infrastructure").text
+    assert "ts-01" in infra_page and "corp.northbridge.local" in infra_page and "app_rw" in infra_page
+    rl = client.get("/rl").text
+    assert "Learning vs static" in rl and "download" in rl

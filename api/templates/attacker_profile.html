@@ -1,17 +1,18 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, badge, reltime, abstime, n, sid, empty, copy %}
+{% from "_macros.html" import icon, badge, reltime, abstime, n, sid, empty, copy, threat, technique, killchain, labels %}
 {% block title %}{{ attacker.src_ip }}{% endblock %}
 {% block content %}
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/attackers">Attackers</a>{{ icon('chevron', 'icon-sm') }}<span class="mono">{{ attacker.src_ip }}</span></nav>
 <div class="page-head">
     <div>
         <h1 class="page-title"><span class="mono" style="font-size:22px">{{ attacker.src_ip }}</span> {{ copy(attacker.src_ip, 'Copy IP address') }}
-            {% if malicious %}<span class="pill pill-danger">{{ icon('alert', 'icon-sm') }} Hostile</span>{% endif %}
+            {{ threat(attacker.threat_level) }}
             {% if attacker.is_tor %}<span class="pill pill-warning">Tor exit</span>{% endif %}
             {% if attacker.is_scanner %}<span class="pill pill-info">Scanner</span>{% endif %}
         </h1>
         <p class="page-sub">{{ attacker.country or 'Unknown origin' }}{% if attacker.city %}, {{ attacker.city }}{% endif %}
             {% if attacker.protocols %} · <span style="display:inline-flex;gap:4px;vertical-align:middle">{% for p in attacker.protocols %}{{ badge(p) }}{% endfor %}</span>{% endif %}</p>
+        {% if attacker.labels %}<div class="label-row">{{ labels(attacker.labels) }}</div>{% endif %}
     </div>
 </div>
 
@@ -23,6 +24,52 @@
     <div><dt>First seen</dt><dd style="font-weight:500;font-size:13px">{{ abstime(attacker.first_seen) }}</dd></div>
     <div><dt>Last seen</dt><dd style="font-weight:500;font-size:13px">{{ abstime(attacker.last_seen) }}</dd></div>
 </dl>
+
+<section class="section card">
+    <div class="card-head"><h2>{{ icon('route') }} Kill chain <span class="muted" style="font-weight:500">{{ (attacker.kill_chain or [])|length }} of {{ TACTICS|length }} ATT&amp;CK tactics reached</span></h2>
+        {% if campaign %}<a class="pill pill-accent" href="/campaigns">{{ icon('link', 'icon-sm') }} {{ campaign.id }} · {{ campaign.ip_count }} IPs</a>{% endif %}</div>
+    <div class="card-body">{{ killchain(attacker.kill_chain) }}
+        {% if peers %}<div class="peers"><span class="muted">Same campaign:</span> {% for p in peers %}<a class="member" href="/attackers/{{ p.src_ip }}">{{ threat(p.threat_level) }} <span class="ip">{{ p.src_ip }}</span></a>{% endfor %}</div>{% endif %}
+    </div>
+</section>
+
+{% if alerts %}
+<section class="section card">
+    <div class="card-head"><h2>{{ icon('bell') }} Alerts <span class="muted" style="font-weight:500">{{ alerts|length }}</span></h2></div>
+    <div class="feed">
+        {% for a in alerts %}
+        <a class="feed-item alert-item sev-{{ a.severity }}" href="{{ '/sessions/' ~ a.session_id if a.session_id else '/alerts' }}" style="--k:{{ loop.index0 }}">
+            <span class="sev sev-{{ a.severity }}">{{ a.severity|capitalize }}</span>
+            <span class="feed-main"><span class="alert-title">{{ a.title }}</span><span class="feed-meta">{{ a.kind|replace('_', ' ') }} · {{ reltime(a.created_at) }}</span></span>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<section class="section card">
+    <div class="card-head"><h2>{{ icon('activity') }} Attack timeline <span class="muted" style="font-weight:500">every action across all protocols</span></h2></div>
+    {% if timeline %}
+    <ol class="xtl">
+        {% for e in timeline %}
+        <li class="xtl-item{{ ' is-hostile' if e.is_malicious }}">
+            <time class="xtl-time mono" datetime="{{ e.timestamp.isoformat() if e.timestamp else '' }}">{{ e.timestamp.strftime('%H:%M:%S') if e.timestamp else '' }}</time>
+            <span class="xtl-dot {{ e.protocol }}"></span>
+            <div class="xtl-body">
+                <div class="xtl-head">{{ badge(e.protocol) }}<span class="xtl-type">{{ e.action_type|replace('_', ' ') }}</span>
+                    {% if e.host %}<span class="muted mono" style="font-size:11.5px">on {{ e.host }}</span>{% endif %}
+                    {{ technique(e.mitre_technique) }}
+                    {% if e.breadcrumb %}<span class="pill pill-danger">breadcrumb: {{ e.breadcrumb }}</span>{% endif %}
+                    <a class="muted" style="margin-left:auto;font-size:12px" href="/sessions/{{ e.session_id }}">session →</a></div>
+                {% if e.action_type == 'lateral_movement' %}<div class="mono" style="font-size:12.5px">ssh {{ e.username }}@{{ e.to_host }} — {{ 'logged in' if e.success == 'true' else 'failed' }}</div>
+                {% elif e.command %}<code class="cmd xtl-cmd">{{ e.command[:200] }}</code>
+                {% elif e.username %}<div class="mono muted" style="font-size:12.5px">user {{ e.username }}</div>{% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ol>
+    {% else %}{{ empty('activity', 'No actions recorded') }}{% endif %}
+</section>
 
 <section class="section grid grid-1-1">
     <div class="card">

@@ -5,8 +5,8 @@ RUN pip install --no-cache-dir 'redis>=5.0,<6' 'hiredis>=2.0,<4' && \
     useradd -r -s /bin/false cruxtrap && mkdir -p /data && chown cruxtrap:cruxtrap /data
 
 WORKDIR /app
-COPY ssh/agent.py ssh/commands.py ssh/fakefs.py ssh/state_manager.py ./
-COPY session_helper.py telnet/app.py ./
+COPY ssh/agent.py ssh/commands.py ssh/fakefs.py ssh/state_manager.py ssh/lateral.py ./
+COPY session_helper.py infra.py telnet/app.py ./
 RUN chown -R cruxtrap:cruxtrap /app
 USER cruxtrap
 

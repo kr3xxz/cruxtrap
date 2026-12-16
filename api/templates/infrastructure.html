@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, reltime, ip, sid, empty %}
+{% block title %}Infrastructure{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Decoy infrastructure</h1>
+        <p class="page-sub">The fake company attackers see: <b>{{ COMPANY }}</b> · {{ public_domain }} · AD domain <span class="mono">{{ AD_DOMAIN }}</span> ({{ netbios }})</p>
+    </div>
+</div>
+
+<section class="hosts" aria-label="Hosts">
+    {% for h in hosts %}
+    <article class="card host{{ ' is-honeypot ' ~ h.honeypot if h.honeypot else '' }}">
+        <div class="host-head">
+            <span class="host-icon">{{ icon('server') }}</span>
+            <div style="min-width:0">
+                <div class="host-name">{{ h.name }}</div>
+                <div class="muted mono" style="font-size:11.5px">{{ h.ip }}</div>
+            </div>
+            {% if h.honeypot %}<span class="badge {{ h.honeypot }}" style="margin-left:auto">{{ h.honeypot|upper }}</span>{% else %}<span class="pill pill-muted" style="margin-left:auto">emulated</span>{% endif %}
+        </div>
+        <div class="host-role">{{ h.role }}</div>
+        <div class="muted" style="font-size:12px">{{ h.os }} · {{ h.services|join(', ') }}</div>
+        <div class="host-foot">
+            {% if h.activity %}<span><b>{{ h.activity.sessions|num }}</b> sessions · <b>{{ h.activity.ips }}</b> IPs</span>
+            {% elif h.honeypot %}<span class="muted">no sessions yet</span>
+            {% else %}<span class="muted">reachable by lateral movement</span>{% endif %}
+            {% if h.lateral %}<span class="pill pill-danger">{{ icon('route', 'icon-sm') }} {{ h.lateral.successes }}/{{ h.lateral.attempts }} hops</span>{% endif %}
+        </div>
+    </article>
+    {% endfor %}
+</section>
+
+<section class="section">
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('key') }} Planted credentials (breadcrumbs)</h2><span class="muted" style="font-size:12px">found in one service, accepted by another</span></div>
+        <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Account</th><th>Planted in</th><th>Works on</th><th class="r">Used</th><th>Last used</th></tr></thead>
+            <tbody>
+            {% for b in breadcrumbs %}
+            {% set u = crumb_use.get(b.id) %}
+            <tr class="{{ 'is-hostile' if u }}">
+                <td><code class="mono">{{ b.username }}</code><div class="muted" style="font-size:11.5px">{{ b.description }}</div></td>
+                <td>{{ badge(b.planted_in) }}<div class="mono muted" style="font-size:11px;margin-top:4px">{{ b.location }}</div></td>
+                <td><span style="display:inline-flex;gap:4px;flex-wrap:wrap">{% for w in b.works_on %}{{ badge(w) }}{% endfor %}</span></td>
+                <td class="r">{% if u %}<span class="hostile-n">{{ u.uses }}</span><div class="muted" style="font-size:11px">{{ u.ips }} IP{{ '' if u.ips == 1 else 's' }}</div>{% else %}<span class="zero">0</span>{% endif %}</td>
+                <td>{% if u %}{{ reltime(u.last_used) }}{% else %}<span class="muted">never</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('route') }} Lateral movement</h2></div>
+        {% if moves %}
+        <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>When</th><th>Source</th><th>Path</th><th>Account</th><th>Result</th></tr></thead>
+            <tbody>
+            {% for m in moves %}
+            <tr data-href="/sessions/{{ m.session_id }}" class="{{ 'is-hostile' if m.success }}">
+                <td>{{ reltime(m.timestamp) }}</td>
+                <td>{{ ip(m.src_ip) }}</td>
+                <td class="mono" style="font-size:12px">{{ m.from_host }} → <b>{{ m.to_host }}</b></td>
+                <td class="mono">{{ m.username or '—' }}</td>
+                <td>{% if m.success %}<span class="pill pill-danger">logged in</span>{% else %}<span class="pill pill-muted">{{ (m.reason or 'failed')|replace('_', ' ') }}</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}{{ empty('route', 'No lateral movement yet', 'Attackers who ssh from a honeypot to an internal host show up here.') }}{% endif %}
+    </div>
+</section>
+
+<section class="section card">
+    <div class="card-head"><h2>{{ icon('users') }} Staff directory (decoy accounts)</h2></div>
+    <div class="table-wrap">
+    <table class="table">
+        <thead><tr><th>User</th><th>Name</th><th>Title</th><th>Department</th><th>Email</th></tr></thead>
+        <tbody>
+        {% for p in staff %}<tr><td class="mono">{{ p.username }}</td><td>{{ p.full_name }}</td><td>{{ p.title }}</td><td>{{ p.department }}</td><td class="mono muted" style="font-size:12px">{{ p.email }}</td></tr>{% endfor %}
+        </tbody>
+    </table>
+    </div>
+</section>
+{% endblock %}

@@ -8,6 +8,7 @@ credentials is flagged as malicious.
 """
 
 import asyncio
+import hashlib
 import logging
 import os
 import re
@@ -20,6 +21,11 @@ from typing import Optional
 
 import protocol as p
 from session_helper import ActionType, SessionEmitter, origin_for_ip
+
+try:
+    import infra
+except ImportError:  # pragma: no cover
+    infra = None
 
 logger = logging.getLogger("mysql")
 
@@ -42,58 +48,49 @@ SCRAMBLE_CHARS = string.ascii_letters + string.digits + "!#$%&()*+,-./:;<=>?@[]^
 # Fake catalog
 # ---------------------------------------------------------------------------
 
+# The databases of db-prod-01 in the fake company (honeypots/infra.py).
+# ops.ci_credentials holds a planted credential (deploy) that works on SSH.
 TABLES: dict[str, dict[str, tuple[list[str], list[list]]]] = {
-    "shop_prod": {
+    "portal_prod": {
         "customers": (
-            ["id", "email", "first_name", "last_name", "phone", "created_at"],
+            ["id", "email", "company", "contact_name", "phone", "created_at"],
             [
-                [1, "j.miller@example.com", "James", "Miller", "+1-202-555-0143", "2023-02-11 09:12:44"],
-                [2, "s.chen@example.com", "Sarah", "Chen", "+1-202-555-0178", "2023-03-02 14:55:01"],
-                [3, "d.okafor@example.com", "David", "Okafor", "+44-20-7946-0321", "2023-05-19 18:20:37"],
+                [1, "orders@brightfreight.example", "BrightFreight Ltd", "Anna Weiss", "+44-20-7946-0101", "2023-02-11 09:12:44"],
+                [2, "ap@kestrel-retail.example", "Kestrel Retail", "Tom Okafor", "+1-312-555-0182", "2023-03-02 14:55:01"],
+                [3, "logistics@marlow-foods.example", "Marlow Foods", "Priya Nair", "+44-161-496-0333", "2023-05-19 18:20:37"],
             ],
         ),
-        "orders": (
-            ["id", "customer_id", "total", "status", "created_at"],
+        "shipments": (
+            ["id", "customer_id", "origin", "destination", "status", "eta"],
             [
-                [1001, 1, "149.99", "shipped", "2024-01-04 10:00:12"],
-                [1002, 2, "89.50", "paid", "2024-01-05 16:41:09"],
-                [1003, 3, "1299.00", "pending", "2024-01-06 08:13:55"],
+                [88101, 1, "Felixstowe", "Rotterdam", "in_transit", "2026-12-18"],
+                [88102, 2, "Chicago", "Toronto", "customs_hold", "2026-12-19"],
+                [88103, 3, "Manchester", "Dublin", "delivered", "2026-12-12"],
             ],
         ),
-        "payments": (
-            ["id", "order_id", "card_brand", "card_last4", "gateway_token"],
-            [
-                [1, 1001, "visa", "4242", "tok_1OcZ8qCanaryShop0001"],
-                [2, 1002, "mastercard", "4444", "tok_1OcZ8qCanaryShop0002"],
-            ],
+        "invoices": (
+            ["id", "customer_id", "amount", "currency", "status"],
+            [[5501, 1, "12480.00", "GBP", "paid"], [5502, 2, "8890.50", "USD", "overdue"], [5503, 3, "3120.00", "GBP", "open"]],
         ),
-        "admin_users": (
+        "portal_users": (
             ["id", "username", "password_hash", "role", "last_login"],
             [
-                [1, "admin", "$2y$10$Q9fK1x0sVb2m7Yc8Lr3hUe8m1lN2tQ4sZ6aB7cD8eF9gH0iJ1kL2m", "superadmin", "2024-01-06 07:58:12"],
-                [2, "deploy", "$2y$10$Zt7rP2k9LmN4bV6cX8zQ1uW3eR5tY7uI9oP0aS2dF4gH6jK8lZ0xC", "ops", "2024-01-05 22:10:40"],
+                [1, "j.harper", "$2y$10$Q9fK1x0sVb2m7Yc8Lr3hUe8m1lN2tQ4sZ6aB7cD8eF9gH0iJ1kL2m", "admin", "2026-12-15 07:58:12"],
+                [2, "s.lin", "$2y$10$Zt7rP2k9LmN4bV6cX8zQ1uW3eR5tY7uI9oP0aS2dF4gH6jK8lZ0xC", "finance", "2026-12-14 16:10:40"],
             ],
         ),
     },
-    "wordpress": {
-        "wp_users": (
-            ["ID", "user_login", "user_pass", "user_email", "user_registered"],
-            [
-                [1, "admin", "$P$BcanaryWpHash0000000000000000001", "webmaster@acmecorp.com", "2021-06-01 12:00:00"],
-                [2, "editor", "$P$BcanaryWpHash0000000000000000002", "editor@acmecorp.com", "2022-01-14 09:30:00"],
-            ],
+    "ops": {
+        "servers": (
+            ["hostname", "ip", "role", "os"],
+            [[h.name, h.ip, h.role, h.os] for h in infra.HOSTS] if infra else [],
         ),
-        "wp_options": (
-            ["option_id", "option_name", "option_value"],
+        "ci_credentials": (
+            ["id", "system", "username", "password", "notes"],
             [
-                [1, "siteurl", "https://shop.acmecorp.com"],
-                [2, "admin_email", "webmaster@acmecorp.com"],
-                [3, "smtp_pass", "Sm7p!Canary2024"],
+                [1, "jenkins-01", "deploy", "d3pl0y-Nbl!", "prod deploy over SSH (rotate Q1)"],
+                [2, "registry", "ci-bot", "<rotated>", "moved to vault"],
             ],
-        ),
-        "wp_posts": (
-            ["ID", "post_title", "post_status"],
-            [[1, "Hello world!", "publish"], [2, "Privacy Policy", "draft"]],
         ),
     },
     "mysql": {
@@ -101,11 +98,12 @@ TABLES: dict[str, dict[str, tuple[list[str], list[list]]]] = {
             ["Host", "User", "authentication_string", "plugin"],
             [
                 ["localhost", "root", "*81F5E21E35407D884A6CD4A731AEBFB6AF209E1B", "mysql_native_password"],
-                ["%", "app", "*2470C0C06DEE42FD1618BB99005ADCA2EC9D1E19", "mysql_native_password"],
-                ["%", "backup", "*6BB4837EB74329105EE4568DDA7DC67ED2CA2AD9", "mysql_native_password"],
+                ["10.20.1.%", "app_rw", "*2470C0C06DEE42FD1618BB99005ADCA2EC9D1E19", "mysql_native_password"],
+                ["%", "m.osei", "*6BB4837EB74329105EE4568DDA7DC67ED2CA2AD9", "mysql_native_password"],
+                ["10.20.6.10", "deploy", "*0A8F0BB4F52FC0A8D6CC5DA3B0DC4E4F2C0A7D1E", "mysql_native_password"],
             ],
         ),
-        "db": (["Host", "Db", "User"], [["%", "shop_prod", "app"], ["%", "wordpress", "app"]]),
+        "db": (["Host", "Db", "User"], [["10.20.1.%", "portal_prod", "app_rw"], ["%", "ops", "m.osei"]]),
     },
     "information_schema": {},
     "performance_schema": {},
@@ -149,6 +147,28 @@ def classify_sql(query: str) -> str:
         if pattern.search(query):
             return name
     return "none"
+
+
+def native_password_response(password: str, scramble: bytes) -> bytes:
+    """What a mysql_native_password client sends for `password` (MySQL protocol spec)."""
+    stage1 = hashlib.sha1(password.encode()).digest()
+    stage2 = hashlib.sha1(stage1).digest()
+    mask = hashlib.sha1(scramble + stage2).digest()
+    return bytes(a ^ b for a, b in zip(stage1, mask))
+
+
+def planted_password(username: str, scramble: bytes, response: bytes) -> str:
+    """The decoy password the client used, if it was one of ours."""
+    if infra is None or len(response) != 20:
+        return ""
+    candidates = [b.password for b in infra.BREADCRUMBS if b.username == username]
+    person = infra.STAFF_BY_USER.get(username)
+    if person:
+        candidates.append(person.password)
+    for pw in candidates:
+        if native_password_response(pw, scramble) == response:
+            return pw
+    return ""
 
 
 class QueryResult:
@@ -347,7 +367,10 @@ class MySQLSession:
         self.username = login.username
         auth_hex = login.auth_response.hex()
         accepted = AUTH_MODE != "deny" and bool(login.username)
-        await self.emitter.emit_login(login.username, "", accepted)
+        # MySQL never sends the password, but we can tell whether it was one of
+        # the passwords we planted for this user.
+        known = planted_password(login.username, scramble, login.auth_response)
+        await self.emitter.emit_login(login.username, known or "", accepted)
         await self.emitter.emit(ActionType.AUTHENTICATION, {
             "username": login.username,
             "database": login.database,

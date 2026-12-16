@@ -13,15 +13,15 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
         "type": "file",
         "content": (
             "========================================\n"
-            "  Acme Corp — Backup Storage Server\n"
+            "  Northbridge Logistics — Backup Storage Server\n"
             "========================================\n"
             "\n"
             "This service is for authorized employees only.\n"
-            "For support, contact it@acme.corp\n"
+            "For support, contact it@corp.northbridge.local\n"
             "\n"
-            "Server: backup-storage-01.acme.corp\n"
+            "Server: ftp-backup-01.corp.northbridge.local\n"
             "Uptime: 127 days\n"
-            "Contact: abuse@acme.corp\n"
+            "Contact: abuse@corp.northbridge.local\n"
         ),
         "size": 250,
         "ctime": "2024-06-01 10:00:00",
@@ -41,7 +41,7 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
         "ctime": "2024-06-15 03:00:00",
     },
     "/backups/www/": {"type": "dir", "ctime": "2024-06-01 03:00:00"},
-    "/backups/www/acme-shop_2024-06-01.tar.gz": {
+    "/backups/www/northbridge-portal_2024-06-01.tar.gz": {
         "type": "file",
         "content": "GZIP_BINARY_PLACEHOLDER",
         "size": 25165824,
@@ -63,11 +63,11 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
     },
     "/database/": {"type": "dir", "ctime": "2024-06-01 10:00:00"},
     "/database/exports/": {"type": "dir", "ctime": "2024-06-15 03:00:00"},
-    "/database/exports/acme_wordpress.sql": {
+    "/database/exports/portal_prod.sql": {
         "type": "file",
         "content": (
-            "-- Acme Corp WordPress Database Dump\n"
-            "-- Host: db-primary.acme.corp    Database: acme_wordpress\n"
+            "-- Northbridge Logistics WordPress Database Dump\n"
+            "-- Host: db-prod-01.corp.northbridge.local    Database: portal_prod\n"
             "-- Generated: 2024-06-15 03:00:00\n"
             "\n"
             "CREATE TABLE acp_users (\n"
@@ -79,9 +79,9 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
             ");\n"
             "\n"
             "INSERT INTO acp_users (user_login, user_pass, user_email) VALUES\n"
-            "  ('admin', '$P$Bhashedpassword123', 'admin@acme.corp'),\n"
-            "  ('editor', '$P$Bmoredummyhash456', 'editor@acme.corp'),\n"
-            "  ('author', '$P$Banotherhash789', 'author@acme.corp');\n"
+            "  ('admin', '$P$Bhashedpassword123', 'admin@corp.northbridge.local'),\n"
+            "  ('editor', '$P$Bmoredummyhash456', 'editor@corp.northbridge.local'),\n"
+            "  ('author', '$P$Banotherhash789', 'author@corp.northbridge.local');\n"
         ),
         "size": 4096,
         "ctime": "2024-06-15 03:00:00",
@@ -90,24 +90,24 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
         "type": "file",
         "content": (
             "id,first_name,last_name,email,department,role\n"
-            "1001,John,Smith,john.smith@acme.corp,Engineering,Manager\n"
-            "1002,Jane,Doe,jane.doe@acme.corp,Finance,Analyst\n"
-            "1003,Bob,Johnson,bob.johnson@acme.corp,IT,Sysadmin\n"
-            "1004,Alice,Williams,alice.williams@acme.corp,HR,Director\n"
-            "1005,Charlie,Brown,charlie.brown@acme.corp,Engineering,Developer\n"
-            "1006,Diana,Prince,diana.prince@acme.corp,DevOps,Engineer\n"
+            "1001,John,Smith,john.smith@corp.northbridge.local,Engineering,Manager\n"
+            "1002,Jane,Doe,jane.doe@corp.northbridge.local,Finance,Analyst\n"
+            "1003,Bob,Johnson,bob.johnson@corp.northbridge.local,IT,Sysadmin\n"
+            "1004,Alice,Williams,alice.williams@corp.northbridge.local,HR,Director\n"
+            "1005,Charlie,Brown,charlie.brown@corp.northbridge.local,Engineering,Developer\n"
+            "1006,Diana,Prince,diana.prince@corp.northbridge.local,DevOps,Engineer\n"
         ),
         "size": 2048,
         "ctime": "2024-06-10 03:00:00",
     },
     "/configs/": {"type": "dir", "ctime": "2024-06-01 10:00:00"},
     "/configs/nginx/": {"type": "dir", "ctime": "2024-06-01 10:00:00"},
-    "/configs/nginx/shop.acmecorp.com": {
+    "/configs/nginx/portal.northbridge-logistics.com": {
         "type": "file",
         "content": (
             "server {\n"
             "    listen 80;\n"
-            "    server_name shop.acmecorp.com www.shop.acmecorp.com;\n"
+            "    server_name portal.northbridge-logistics.com www.portal.northbridge-logistics.com;\n"
             "    root /var/www/html;\n"
             "    index index.php;\n"
             "    location / {\n"
@@ -147,7 +147,7 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
             "    spec:\n"
             "      containers:\n"
             "      - name: nginx\n"
-            "        image: registry.acme.corp:5000/nginx:1.24-alpine\n"
+            "        image: registry.corp.northbridge.local:5000/nginx:1.24-alpine\n"
             "        ports:\n"
             "        - containerPort: 80\n"
         ),
@@ -164,11 +164,11 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
             '  "resources": [\n'
             '    {\n'
             '      "type": "aws_s3_bucket",\n'
-            '      "name": "acme-app-logs",\n'
+            '      "name": "northbridge-app-logs",\n'
             '      "provider": "provider[\\"registry.terraform.io/hashicorp/aws\\"]",\n'
             '      "instances": [{\n'
             '        "attributes": {\n'
-            '          "bucket": "acme-prod-app-logs",\n'
+            '          "bucket": "northbridge-prod-app-logs",\n'
             '          "acl": "private",\n'
             '          "region": "us-west-2"\n'
             '        }\n'
@@ -185,12 +185,12 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
         "content": (
             "<?php\n"
             "/**\n"
-            " * Acme Corp — WordPress Configuration\n"
+            " * Northbridge Logistics — WordPress Configuration\n"
             " */\n"
-            "define('DB_NAME', 'acme_wordpress');\n"
-            "define('DB_USER', 'acme_wp_user');\n"
+            "define('DB_NAME', 'portal_prod');\n"
+            "define('DB_USER', 'portal_web');\n"
             "define('DB_PASSWORD', 'Wp#S3cur3!2024');\n"
-            "define('DB_HOST', 'db-primary.acme.corp');\n"
+            "define('DB_HOST', 'db-prod-01.corp.northbridge.local');\n"
             "define('WP_DEBUG', false);\n"
             "define('WP_AUTO_UPDATE_CORE', true);\n"
             "$table_prefix = 'acp_';\n"
@@ -202,14 +202,14 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
         "type": "file",
         "content": (
             "#!/bin/bash\n"
-            "# Acme Corp — Deployment Script\n"
+            "# Northbridge Logistics — Deployment Script\n"
             "set -e\n"
-            "echo 'Deploying Acme Shop application...'\n"
-            "rsync -avz --delete /var/www/build/ deploy@app-01.acme.corp:/var/www/html/\n"
+            "echo 'Deploying Northbridge Portal application...'\n"
+            "rsync -avz --delete /var/www/build/ deploy@web-prod-01.corp.northbridge.local:/var/www/html/\n"
             "echo 'Running migrations...'\n"
-            "mysql -h db-primary.acme.corp -u acme_wp_user -p acme_wordpress < /opt/migrations/latest.sql\n"
+            "mysql -h db-prod-01.corp.northbridge.local -u portal_web -p portal_prod < /opt/migrations/latest.sql\n"
             "echo 'Restarting services...'\n"
-            "ssh admin@app-01.acme.corp 'systemctl reload nginx && systemctl reload php8.1-fpm'\n"
+            "ssh admin@web-prod-01.corp.northbridge.local 'systemctl reload nginx && systemctl reload php8.1-fpm'\n"
             "echo 'Deployment complete.'\n"
         ),
         "size": 512,
@@ -227,33 +227,33 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
             "    volumes:\n"
             "      - ./html:/usr/share/nginx/html:ro\n"
             "    networks:\n"
-            "      - acme-frontend\n"
+            "      - northbridge-frontend\n"
             "  api:\n"
-            "    image: registry.acme.corp:5000/api-server:latest\n"
+            "    image: registry.corp.northbridge.local:5000/api-server:latest\n"
             "    ports:\n"
             "      - '8080:8080'\n"
             "    environment:\n"
             "      DB_HOST: db\n"
             "      REDIS_HOST: redis\n"
             "    networks:\n"
-            "      - acme-frontend\n"
-            "      - acme-backend\n"
+            "      - northbridge-frontend\n"
+            "      - northbridge-backend\n"
             "  db:\n"
             "    image: mysql:8.0\n"
             "    environment:\n"
             "      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS}\n"
-            "      MYSQL_DATABASE: acme_wordpress\n"
+            "      MYSQL_DATABASE: portal_prod\n"
             "    volumes:\n"
             "      - db_data:/var/lib/mysql\n"
             "    networks:\n"
-            "      - acme-backend\n"
+            "      - northbridge-backend\n"
             "  redis:\n"
             "    image: redis:7-alpine\n"
             "    networks:\n"
-            "      - acme-backend\n"
+            "      - northbridge-backend\n"
             "networks:\n"
-            "  acme-frontend: {}\n"
-            "  acme-backend: {}\n"
+            "  northbridge-frontend: {}\n"
+            "  northbridge-backend: {}\n"
             "volumes:\n"
             "  db_data: {}\n"
         ),
@@ -263,20 +263,20 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
     "/configs/.env": {
         "type": "file",
         "content": (
-            "# Acme Corp — Environment Configuration\n"
+            "# Northbridge Logistics — Environment Configuration\n"
             "# WARNING: Contains sensitive credentials\n"
-            "DB_HOST=db-primary.acme.corp\n"
-            "DB_NAME=acme_wordpress\n"
-            "DB_USER=acme_wp_user\n"
+            "DB_HOST=db-prod-01.corp.northbridge.local\n"
+            "DB_NAME=portal_prod\n"
+            "DB_USER=portal_web\n"
             "DB_PASSWORD=Wp#S3cur3!2024\n"
             "WP_ENV=production\n"
-            "WP_HOME=https://shop.acmecorp.com\n"
-            "API_KEY=ak-acme-prod-a1b2c3d4e5f6\n"
-            "JWT_SECRET=jt-acme-prod-f6e5d4c3b2a1\n"
+            "WP_HOME=https://portal.northbridge-logistics.com\n"
+            "API_KEY=ak-northbridge-prod-a1b2c3d4e5f6\n"
+            "JWT_SECRET=jt-northbridge-prod-f6e5d4c3b2a1\n"
             "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\n"
             "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n"
-            "REDIS_HOST=redis.acme.corp\n"
-            "REDIS_PASSWORD=AcmeR3d1s!2024\n"
+            "REDIS_HOST=redis.corp.northbridge.local\n"
+            "REDIS_PASSWORD=NorthbridgeR3d1s!2024\n"
         ),
         "size": 512,
         "ctime": "2024-06-01 10:00:00",
@@ -284,14 +284,14 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
     "/configs/credentials.txt": {
         "type": "file",
         "content": (
-            "=== ACME CORP — SERVER CREDENTIALS (CONFIDENTIAL) ===\n"
+            "=== NORTHBRIDGE LOGISTICS — SERVER CREDENTIALS (CONFIDENTIAL) ===\n"
             "Root MySQL:    root / R00t_S3cur3!2024\n"
-            "WordPress DB:  acme_wp_user / Wp#S3cur3!2024\n"
+            "WordPress DB:  portal_web / Wp#S3cur3!2024\n"
             "WordPress Admin: admin / admin!2024\n"
             "SSH (admin):   admin / admin!2024\n"
             "SSH (deploy):  deploy / d3pl0y!2024\n"
             "FTP (backup):  backup / b4ckup!2024\n"
-            "Redis:         AcmeR3d1s!2024\n"
+            "Redis:         NorthbridgeR3d1s!2024\n"
         ),
         "size": 512,
         "ctime": "2024-06-01 10:00:00",
@@ -302,7 +302,7 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
         "type": "file",
         "content": (
             "192.168.1.100 - admin [15/Jun/2024:10:23:45 +0000] \"GET / HTTP/1.1\" 200 1234 \"-\" \"Mozilla/5.0\"\n"
-            "192.168.1.100 - admin [15/Jun/2024:10:23:47 +0000] \"POST /wp-login.php HTTP/1.1\" 302 456 \"https://shop.acmecorp.com/\" \"Mozilla/5.0\"\n"
+            "192.168.1.100 - admin [15/Jun/2024:10:23:47 +0000] \"POST /wp-login.php HTTP/1.1\" 302 456 \"https://portal.northbridge-logistics.com/\" \"Mozilla/5.0\"\n"
             "10.0.0.50 - - [15/Jun/2024:10:24:01 +0000] \"POST /wp-login.php HTTP/1.1\" 200 789 \"-\" \"python-requests/2.31.0\"\n"
             "192.168.1.100 - admin [15/Jun/2024:10:24:15 +0000] \"GET /wp-admin/ HTTP/1.1\" 200 2345 \"-\" \"Mozilla/5.0\"\n"
             "10.0.0.90 - jenkins [15/Jun/2024:10:30:00 +0000] \"GET /health HTTP/1.1\" 200 50 \"-\" \"curl/8.2\"\n"
@@ -349,8 +349,8 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
         "content": (
             "<?php\n"
             "/**\n"
-            " * Acme Corp — WordPress Front Controller\n"
-            " * @package AcmeShop\n"
+            " * Northbridge Logistics — WordPress Front Controller\n"
+            " * @package NorthbridgeShop\n"
             " */\n"
             "define('WP_USE_THEMES', true);\n"
             "require_once dirname(__FILE__) . '/wp-blog-header.php';\n"
@@ -374,7 +374,7 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
         "ctime": "2024-06-01 10:00:00",
     },
     "/private/certificates/": {"type": "dir", "ctime": "2024-06-01 10:00:00"},
-    "/private/certificates/shop.acmecorp.com.crt": {
+    "/private/certificates/portal.northbridge-logistics.com.crt": {
         "type": "file",
         "content": (
             "-----BEGIN CERTIFICATE-----\n"
@@ -389,7 +389,7 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
         "size": 2048,
         "ctime": "2024-06-01 10:00:00",
     },
-    "/private/certificates/shop.acmecorp.com.key": {
+    "/private/certificates/portal.northbridge-logistics.com.key": {
         "type": "file",
         "content": (
             "-----BEGIN PRIVATE KEY-----\n"
@@ -448,7 +448,7 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
         "type": "file",
         "content": (
             "========================================\n"
-            "  Acme Corp — Unauthorized Access Detected\n"
+            "  Northbridge Logistics — Unauthorized Access Detected\n"
             "========================================\n"
             "\n"
             "This is a decoy FTP server. Your actions are\n"
@@ -475,7 +475,7 @@ DECOY_FILESYSTEM: dict[str, dict[str, str | int | list[dict]]] = {
             "    image: mysql:8.0\n"
             "    environment:\n"
             "      MYSQL_ROOT_PASSWORD: R00t_S3cur3!2024\n"
-            "      MYSQL_DATABASE: acme_wordpress\n"
+            "      MYSQL_DATABASE: portal_prod\n"
             "    volumes:\n"
             "      - db_data:/var/lib/mysql\n"
             "volumes:\n"
@@ -508,12 +508,35 @@ def build_fs_tree(base_path: str) -> None:
             os.utime(full_path, (time.time(), time.time()))
 
 
+# Files planted from the shared company profile (honeypots/infra.py): the
+# onboarding checklist and config backups hold credentials that work on
+# other services, so using them later links the attacker across protocols.
+try:
+    import infra
+
+    for _path, _content in {
+        "/docs/IT_onboarding_checklist.txt": infra.onboarding_doc(),
+        "/configs/postfix/sasl_passwd": infra.sasl_passwd(),
+        "/configs/portal.env": infra.portal_env(),
+        "/docs/network_inventory.csv": "hostname,ip,role,os\n" + "".join(
+            f"{h.name},{h.ip},{h.role},{h.os}\n" for h in infra.HOSTS),
+    }.items():
+        DECOY_FILESYSTEM[_path] = {"type": "file", "content": _content, "size": len(_content),
+                                   "ctime": "2024-11-04 09:12:00"}
+    DECOY_FILESYSTEM.setdefault("/docs/", {"type": "dir", "ctime": "2024-06-01 10:00:00"})
+    DECOY_FILESYSTEM.setdefault("/configs/postfix/", {"type": "dir", "ctime": "2024-06-01 10:00:00"})
+except ImportError:  # pragma: no cover
+    pass
+
 CANARY_PATHS = {
+    "/docs/IT_onboarding_checklist.txt": True,
+    "/configs/postfix/sasl_passwd": True,
+    "/configs/portal.env": True,
     "/configs/credentials.txt": True,
     "/configs/.env": True,
     "/configs/config.php": True,
     "/private/ssh_keys/id_rsa_backup": True,
-    "/private/certificates/shop.acmecorp.com.key": True,
+    "/private/certificates/portal.northbridge-logistics.com.key": True,
     "/database/exports/employees.csv": True,
 }
 

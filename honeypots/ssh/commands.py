@@ -19,13 +19,6 @@ class CommandContext:
 
 Handler = Callable[[List[str], CommandContext], str]
 
-INSULTS = [
-    "Nice try, script kiddie — you'll need more than that.",
-    "Is that the best you've got? My cat writes better exploits.",
-    "Your persistence is admirable. Your technique is not.",
-    "Logging every keystroke. Say hi to the SOC team.",
-    "You're being studied. Feel free to entertain us further.",
-]
 
 
 def _parse(line: str) -> List[str]:
@@ -107,8 +100,10 @@ class CommandProcessor:
             return self._run(command, ctx)
         if action == 'FAKE':
             return self._fake(command, ctx)
-        if action == 'INSULT':
-            return self._insult(ctx) + self._run(command, ctx)
+        if action == 'TARPIT':
+            # Long pause now; the session loop then dribbles the output out slowly.
+            await asyncio.sleep(self.rng.uniform(4.0, 7.0))
+            return self._run(command, ctx)
         if action == 'BLOCK':
             return (
                 f"\n[SECURITY NOTICE] Your IP ({session_info.get('client_ip', 'unknown')}) "
@@ -147,10 +142,6 @@ class CommandProcessor:
         if cmd == 'cat' and len(parts) > 1:
             return self._cat(parts[1:], ctx)
         return self._run(command, ctx)
-
-    def _insult(self, ctx: CommandContext) -> str:
-        line = ctx.rng.choice(INSULTS)
-        return f"# {line}\n"
 
     def _id(self, _args: List[str], ctx: CommandContext) -> str:
         if ctx.username == 'root':

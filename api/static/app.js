@@ -315,6 +315,11 @@
 
         var PAGES = [
             { label: 'Overview', href: '/', icon: 'grid', group: 'Pages' },
+            { label: 'Alerts', href: '/alerts', icon: 'bell', group: 'Pages' },
+            { label: 'Critical alerts', href: '/alerts?severity=critical', icon: 'bell', group: 'Pages' },
+            { label: 'Campaigns', href: '/campaigns', icon: 'link', group: 'Pages' },
+            { label: 'MITRE ATT&CK matrix', href: '/attack', icon: 'matrix', group: 'Pages' },
+            { label: 'Decoy infrastructure', href: '/infrastructure', icon: 'network', group: 'Pages' },
             { label: 'Sessions', href: '/sessions', icon: 'terminal', group: 'Pages' },
             { label: 'Attackers', href: '/attackers', icon: 'crosshair', group: 'Pages' },
             { label: 'Credentials', href: '/credentials', icon: 'key', group: 'Pages' },
@@ -323,7 +328,7 @@
             { label: 'Malicious SQL', href: '/captures#sql', icon: 'database', group: 'Pages' },
             { label: 'RL agent', href: '/rl', icon: 'cpu', group: 'Pages' },
         ];
-        ['ssh', 'telnet', 'ftp', 'http', 'smtp', 'mysql'].forEach(function (p) {
+        ['ssh', 'telnet', 'ftp', 'smtp', 'rdp', 'mysql'].forEach(function (p) {
             PAGES.push({ label: p.toUpperCase() + ' sessions', href: '/sessions?protocol=' + p, icon: 'terminal', group: 'Filters' });
             PAGES.push({ label: p.toUpperCase() + ' credentials', href: '/credentials?protocol=' + p, icon: 'key', group: 'Filters' });
         });

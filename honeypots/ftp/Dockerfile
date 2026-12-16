@@ -5,7 +5,7 @@ RUN pip install --no-cache-dir 'pyftpdlib>=2.0.1,<3' 'redis>=5.0,<6' 'hiredis>=2
 WORKDIR /app
 
 COPY ftp/ .
-COPY session_helper.py .
+COPY session_helper.py infra.py ./
 
 RUN useradd -r -s /bin/false ftpd && \
     mkdir -p /var/ftp /var/ftp/public /var/ftp/uploads && \
