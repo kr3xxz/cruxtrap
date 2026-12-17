@@ -118,6 +118,16 @@ class SMTPSession:
             return None
         return line[:MAX_LINE].decode("utf-8", errors="replace").rstrip("\r\n")
 
+    async def _read_piece(self) -> bytes:
+        """The next line, or the next buffer-sized piece of a line longer than
+        the stream limit, so every byte is counted (b"" at end of stream)."""
+        try:
+            return await self.reader.readuntil(b"\n")
+        except asyncio.IncompleteReadError as e:  # connection closed mid-line
+            return e.partial
+        except asyncio.LimitOverrunError as e:  # data stays buffered: take it
+            return await self.reader.readexactly(max(e.consumed, 1))
+
     def reset(self):
         self.mail_from = None
         self.rcpt_to = []
@@ -214,18 +224,16 @@ class SMTPSession:
         await self.reply("354 End data with <CR><LF>.<CR><LF>")
         chunks: list[bytes] = []
         size = 0
+        line_start = True  # False while reading the rest of an over-long line
         while True:
-            try:
-                line = await asyncio.wait_for(self.reader.readline(), timeout=IDLE_TIMEOUT)
-            except ValueError:  # over-long line: asyncio drops it, keep reading
-                size += STREAM_LIMIT
-                continue
+            line = await asyncio.wait_for(self._read_piece(), timeout=IDLE_TIMEOUT)
             if not line:
                 return False
-            if line in (b".\r\n", b".\n"):
+            if line_start and line in (b".\r\n", b".\n"):
                 break
-            if line.startswith(b".."):
+            if line_start and line.startswith(b".."):
                 line = line[1:]
+            line_start = line.endswith(b"\n")
             size += len(line)
             if size <= MAX_MESSAGE_BYTES:
                 chunks.append(line)
@@ -244,6 +252,7 @@ class SMTPSession:
             "username": self.username,
             "is_malicious": True,
             **summary,
+            "size": size,  # the full size, even past what we keep
         }, f"MAIL FROM:<{self.mail_from}> to {len(self.rcpt_to)} recipient(s): {summary['subject']}")
         queue_id = secrets.token_hex(5).upper()
         await self.reply(f"250 2.0.0 Ok: queued as {queue_id}")

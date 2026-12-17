@@ -26,6 +26,7 @@ except ImportError:  # pragma: no cover
     infra = None
 
 MAX_PASSWORD_TRIES = 3
+_ASKPASS_ERROR = "ssh_askpass: exec(/usr/bin/ssh-askpass): No such file or directory"
 # ssh options that take a value (so the value isn't mistaken for the host)
 _OPTS_WITH_VALUE = set("bcDEeFIiJLlmOoPpQRSWw")
 
@@ -120,8 +121,15 @@ async def connect(
     write: Callable[[str], None],
     read_secret: Callable[[], Awaitable[Optional[str]]],
     report: Callable[[dict], Awaitable[None]],
+    has_tty: bool = True,
 ) -> Optional[CommandProcessor]:
-    """Run the ssh login; return a shell on the new host, or None if it failed."""
+    """Run the ssh login; return a shell on the new host, or None if it failed.
+
+    Like the real client: without a terminal ssh can't ask for a password, and
+    `sshpass` gives its password once and gives up if it's wrong. With a remote
+    command (`ssh host 'id'`) no login banner is shown; the caller runs the
+    command on the returned host and comes back.
+    """
     host = resolve(target.host_arg)
     event = {"from_host": from_host, "to_host": target.host_arg, "username": target.user,
              "success": False, "is_malicious": True}
@@ -145,7 +153,15 @@ async def connect(
         return None
 
     password = target.password
-    for attempt in range(1, MAX_PASSWORD_TRIES + 1):
+    if password is None and not has_tty:
+        for _ in range(MAX_PASSWORD_TRIES - 1):
+            write(f"{_ASKPASS_ERROR}\nPermission denied, please try again.\n")
+        write(f"{_ASKPASS_ERROR}\n{target.user}@{host.name}: Permission denied (publickey,password).\n")
+        event["reason"] = "no_tty"
+        await report(event)
+        return None
+    tries = 1 if password is not None else MAX_PASSWORD_TRIES
+    for attempt in range(1, tries + 1):
         if password is None or attempt > 1:
             write(f"{target.user}@{host.name}'s password: ")
             password = await read_secret()
@@ -157,13 +173,15 @@ async def connect(
             event["success"] = True
             event.update(infra.credential_tags(target.user, password, "ssh"))
             await report(event)
-            write(motd(host, from_ip))
+            if not target.remote_command:
+                write(motd(host, from_ip))
             fs = FakeFileSystem(seed=f"{seed}:{host.name}", hostname=host.name)
             return CommandProcessor(fs, host.name, target.user, rng=random.Random(f"{seed}:{host.name}"))
-        if attempt < MAX_PASSWORD_TRIES:
+        if attempt < tries:
             write("Permission denied, please try again.\n")
     event.update(infra.credential_tags(target.user, password or "", "ssh") if password else {})
     event["reason"] = "bad_password"
-    write(f"{target.user}@{host.name}: Permission denied (publickey,password).\n")
+    if target.password is None:  # sshpass hides ssh's messages and just exits
+        write(f"{target.user}@{host.name}: Permission denied (publickey,password).\n")
     await report(event)
     return None

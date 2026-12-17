@@ -20,7 +20,7 @@ import redis.asyncio as aioredis
 
 import lateral
 from agent import QLearningAgent
-from commands import CommandProcessor
+from commands import CommandProcessor, split_commands
 from fakefs import FakeFileSystem
 from redis_emitter import RedisEmitter
 from state_manager import StateManager
@@ -128,12 +128,12 @@ class SessionRunner:
         tags = await self.emitter.emit_login_success(session_id, client_ip, client_port, username, credential)
         tracker.used_breadcrumb = bool(tags.get('breadcrumb') or tags.get('staff_account'))
 
-        exec_command = (process.command or '').strip()
         try:
-            if exec_command:
+            if process.command is not None:
                 # `ssh host 'cmd'`: run each ;-separated part, no banner or prompt.
-                for part in (c.strip() for c in exec_command.split(';')):
-                    if part and not await self._handle_command(stdin, stdout, tracker, ctx, part):
+                # An empty command just ends, as `bash -c ''` would.
+                for part in split_commands(process.command):
+                    if not await self._handle_command(stdin, stdout, tracker, ctx, part):
                         break
             else:
                 last_login = datetime.now().strftime('%a %b %d %H:%M:%S %Y')
@@ -206,8 +206,7 @@ class SessionRunner:
 
         target = lateral.parse(command, proc.username)
         if target is not None:
-            await self._lateral(stdin, stdout, ctx, target, proc)
-            return True
+            return await self._lateral(stdin, stdout, tracker, ctx, target, proc)
 
         try:
             output = await proc.execute(command, action, {
@@ -231,7 +230,7 @@ class SessionRunner:
             self._write(stdout, has_pty, output)
         return True
 
-    async def _lateral(self, stdin, stdout, ctx, target, proc):
+    async def _lateral(self, stdin, stdout, tracker, ctx, target, proc) -> bool:
         has_pty = ctx['has_pty']
 
         async def read_secret():
@@ -246,10 +245,22 @@ class SessionRunner:
         new_proc = await lateral.connect(
             target, from_host=proc.hostname, from_ip=infra.host_for("ssh").ip if infra else '10.20.1.10',
             seed=ctx['seed'], write=lambda t: self._write(stdout, has_pty, t),
-            read_secret=read_secret, report=report,
+            read_secret=read_secret, report=report, has_tty=has_pty,
         )
-        if new_proc is not None:
-            ctx['stack'].append(new_proc)
+        if new_proc is None:
+            return True
+        depth = len(ctx['stack'])
+        ctx['stack'].append(new_proc)
+        if not target.remote_command:
+            return True
+        # `ssh host 'cmd'`: run it over there, then come straight back.
+        keep_going = True
+        for part in split_commands(target.remote_command):
+            if not await self._handle_command(stdin, stdout, tracker, ctx, part):
+                keep_going = False
+                break
+        del ctx['stack'][depth:]
+        return keep_going
 
 
 class RLHoneypotSSHServer(asyncssh.SSHServer):

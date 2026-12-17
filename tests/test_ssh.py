@@ -109,3 +109,26 @@ async def test_interactive_lateral_movement(ssh_port):
     assert moves[0]["to_host"] == "jenkins-01" and moves[0]["success"] is True
     assert moves[0]["breadcrumb"] == "db-deploy"
     assert moves[1]["reason"] == "timeout"
+
+
+async def test_exec_lateral_without_tty_and_remote_commands(ssh_port):
+    port, redis = ssh_port
+    async with await connect(port) as conn:
+        # a blank command ends at once, like `bash -c ' '` would
+        assert (await asyncio.wait_for(conn.run(" "), 5)).exit_status == 0
+        # no terminal: ssh can't ask for a password, so it fails straight away
+        out = (await asyncio.wait_for(conn.run("ssh deploy@jenkins-01 hostname"), 5)).stdout
+        assert "Permission denied (publickey,password)" in out
+        # sshpass + remote command: runs on jenkins-01, then back on web-prod-01
+        out = (await asyncio.wait_for(conn.run(
+            "sshpass -p 'd3pl0y-Nbl!' ssh deploy@jenkins-01 'hostname; id'; hostname"), 10)).stdout
+        assert out.splitlines()[0] == "jenkins-01" and "uid=" in out
+        assert out.splitlines()[-1] == "web-prod-01" and "Last login" not in out
+        # sshpass with a wrong password: one attempt, no prompt
+        await asyncio.wait_for(conn.run("sshpass -p nope ssh deploy@jenkins-01 id"), 5)
+    await asyncio.sleep(0.05)
+    moves = [d for _, d in events(redis, "lateral_movement")]
+    assert [(m["success"], m.get("reason"), m.get("attempts")) for m in moves] == [
+        (False, "no_tty", None), (True, None, 1), (False, "bad_password", 1)]
+    cmds = [(d["host"], d["command"]) for _, d in events(redis, "cowrie.command.input")]
+    assert ("jenkins-01", "id") in cmds and ("web-prod-01", "hostname") in cmds

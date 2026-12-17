@@ -19,7 +19,7 @@ from typing import Optional
 import lateral
 import redis.asyncio as aioredis
 from agent import QLearningAgent
-from commands import CommandProcessor
+from commands import CommandProcessor, split_commands
 from fakefs import FakeFileSystem
 from session_helper import ActionType, Direction, SessionEmitter, origin_for_ip
 from state_manager import StateManager
@@ -278,9 +278,7 @@ class TelnetHoneypot:
             if line is None:
                 return
             # Bots chain commands with ';' — handle each part like a shell would.
-            for command in (c.strip() for c in line.split(";")):
-                if not command:
-                    continue
+            for command in split_commands(line):
                 if not await self._run_command(stream, emitter, tracker, stack, client_ip, seed, command):
                     return
                 self.agent.answered(tracker)
@@ -324,9 +322,20 @@ class TelnetHoneypot:
                 seed=seed, write=lambda t: stream.write(t.replace("\n", "\r\n")),
                 read_secret=lambda: stream.read_line(echo=False), report=report,
             )
-            if new_proc is not None:
-                stack.append(new_proc)
-            return True
+            if new_proc is None:
+                return True
+            depth = len(stack)
+            stack.append(new_proc)
+            if not target.remote_command:
+                return True
+            # `ssh host 'cmd'`: run it over there, then come straight back.
+            keep_going = True
+            for part in split_commands(target.remote_command):
+                if not await self._run_command(stream, emitter, tracker, stack, client_ip, seed, part):
+                    keep_going = False
+                    break
+            del stack[depth:]
+            return keep_going
 
         output = iot_response(command) if len(stack) == 1 else None
         if output is None:

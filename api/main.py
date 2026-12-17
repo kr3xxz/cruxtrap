@@ -109,6 +109,17 @@ def not_found(request: Request, title: str, message: str, status: int = 404):
     }, status_code=status)
 
 
+@app.middleware("http")
+async def reject_nul_bytes(request: Request, call_next):
+    """PostgreSQL can't store or compare NUL characters, so a URL carrying one
+    (a common scanner probe) is refused here instead of failing in a query."""
+    if "\x00" in request.url.path or any("\x00" in v for v in request.query_params.values()):
+        if request.url.path.startswith("/api/"):
+            return JSONResponse({"detail": "Bad request"}, status_code=400)
+        return not_found(request, "Bad request", "The address contains characters that aren't allowed.", 400)
+    return await call_next(request)
+
+
 _pool = None
 
 

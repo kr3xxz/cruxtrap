@@ -155,3 +155,19 @@ async def test_lateral_movement_with_planted_credentials(events, serve, honeypot
     assert [(m["to_host"], m["success"], m.get("reason")) for m in moves] == [
         ("ts-01", False, "no_ssh"), ("db-prod-01", False, "bad_password"), ("db-prod-01", True, None)]
     assert moves[-1]["breadcrumb"] == "ftp-onboarding" and moves[-1]["breadcrumb_valid"] is True
+
+
+async def test_ssh_with_a_remote_command_returns_to_the_gateway(events, serve, honeypot):
+    port = await serve(honeypot.handle)
+    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+    await login(reader, writer)
+    writer.write(b"ssh j.harper@db-prod-01 'cat /home/m.osei/.my.cnf; hostname'\r\n")
+    await read_until(reader, b"password: ")
+    writer.write(b"Summer2024!\r\n")
+    out = await read_until(reader, b"# ")
+    assert b"password=Osei#DBA2024" in out and b"db-prod-01\r\n" in out
+    assert b"root@iot-gw-01" in out and b"Last login" not in out
+    writer.close()
+    await asyncio.sleep(0.1)
+    cmds = [(e["data"]["host"], e["data"]["command"]) for e in of_type(events, "command")]
+    assert ("db-prod-01", "hostname") in cmds

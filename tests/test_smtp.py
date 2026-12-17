@@ -62,3 +62,42 @@ async def test_rejects_out_of_order_commands(events, serve):
         writer.write(line + b"\r\n")
         assert (await reader.readline()).startswith(expected), line
     writer.close()
+
+
+async def _reply(reader) -> bytes:
+    """One SMTP reply, skipping the continuation lines of a multi-line one."""
+    while True:
+        line = await asyncio.wait_for(reader.readline(), 5)
+        if line[3:4] != b"-":
+            return line
+
+
+async def _send_message(port, body: bytes) -> bytes:
+    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+    await _reply(reader)
+    for line in (b"EHLO x", b"MAIL FROM:<a@b.example>", b"RCPT TO:<c@d.example>", b"DATA"):
+        writer.write(line + b"\r\n")
+        await _reply(reader)
+    writer.write(body + b"\r\n.\r\n")
+    await writer.drain()
+    reply = await _reply(reader)
+    writer.close()
+    return reply
+
+
+async def test_long_lines_count_towards_the_size_limit(events, serve, monkeypatch):
+    # Lines longer than the stream buffer must still be counted in full,
+    # or a sender could slip past the size limit with one huge line.
+    monkeypatch.setattr(smtp, "MAX_MESSAGE_BYTES", 150_000)
+    port = await serve(smtp.handle)
+    assert (await _send_message(port, b"Subject: huge\r\n\r\n" + b"x" * 300_000)).startswith(b"552")
+    assert not of_type(events, "mail_captured")
+
+
+async def test_long_line_message_size_is_exact(events, serve):
+    port = await serve(smtp.handle)
+    body = b"Subject: long\r\n\r\n" + b"y" * 200_000 + b"\r\nsecond line\r\n"
+    assert (await _send_message(port, body)).startswith(b"250")
+    [mail] = of_type(events, "mail_captured")
+    assert mail["data"]["size"] == len(body) + 2  # + the CRLF before the final dot
+    assert mail["data"]["subject"] == "long"

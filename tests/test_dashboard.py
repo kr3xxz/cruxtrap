@@ -147,3 +147,19 @@ def test_correlation_views_show_their_data(client):
     assert "ts-01" in infra_page and "corp.northbridge.local" in infra_page and "app_rw" in infra_page
     rl = client.get("/rl").text
     assert "Learning vs static" in rl and "download" in rl
+
+
+def test_nul_bytes_never_reach_the_database(client, monkeypatch):
+    # PostgreSQL rejects NUL in text; such URLs must get a clean 400, not a 500.
+    def strict(fake):
+        async def call(sql, *args):
+            assert not any("\x00" in str(a) for a in args), "NUL sent to PostgreSQL"
+            return await fake(sql, *args)
+        return call
+    monkeypatch.setattr(main, "fetch_row", strict(fake_row))
+    monkeypatch.setattr(main, "fetch_rows", strict(fake_rows))
+    for path in ("/sessions/%00", "/attackers/%00", "/attackers/1.2.3.4%00", "/sessions?protocol=%00",
+                 "/alerts?severity=%00", "/api/feed?after=%00", "/credentials?protocol=a%00b"):
+        r = client.get(path)
+        assert r.status_code == 400, (path, r.status_code)
+        assert "Traceback" not in r.text

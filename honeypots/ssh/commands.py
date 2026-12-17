@@ -21,6 +21,28 @@ Handler = Callable[[List[str], CommandContext], str]
 
 
 
+def split_commands(line: str) -> List[str]:
+    """Split `a; b 'c; d'` into ['a', "b 'c; d'"]: only ';' outside quotes counts."""
+    parts, buf, quote, escaped = [], [], None, False
+    for ch in line:
+        if escaped:
+            escaped = False
+        elif ch == '\\' and quote != "'":
+            escaped = True
+        elif quote:
+            if ch == quote:
+                quote = None
+        elif ch in ('"', "'"):
+            quote = ch
+        elif ch == ';':
+            parts.append(''.join(buf).strip())
+            buf = []
+            continue
+        buf.append(ch)
+    parts.append(''.join(buf).strip())
+    return [p for p in parts if p]
+
+
 def _parse(line: str) -> List[str]:
     try:
         return shlex.split(line)
