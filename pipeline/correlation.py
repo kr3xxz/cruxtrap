@@ -76,7 +76,8 @@ PATTERN_TECHNIQUE = {
 _MINER = re.compile(r"xmrig|minerd|cpuminer|stratum\+tcp|nicehash|monero", re.I)
 _AUTH_KEYS = re.compile(r">>?\s*\S*authorized_keys", re.I)
 _SHADOW = re.compile(r"/etc/shadow", re.I)
-_NET_DISCOVERY = re.compile(r"\b(ifconfig|ip\s+(a|addr|r|route|neigh)|arp|netstat|ss\s+-\w+|/etc/hosts|route)\b", re.I)
+# `\b` cannot match before "/", so the hosts file is matched outside the word-boundary group.
+_NET_DISCOVERY = re.compile(r"\b(ifconfig|ip\s+(a|addr|r|route|neigh)|arp|netstat|ss\s+-\w+|route)\b|/etc/hosts\b", re.I)
 _SCAN = re.compile(r"\b(nmap|masscan|zmap)\b", re.I)
 _URL = re.compile(r"\b(?:https?|ftp|tftp)://[^\s'\"|;<>]+", re.I)
 

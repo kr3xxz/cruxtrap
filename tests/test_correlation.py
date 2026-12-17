@@ -17,6 +17,8 @@ def test_attack_mapping():
     assert ev("command", command="echo key >> ~/.ssh/authorized_keys", rl_pattern="credential_access")["technique"] == "T1098.004"
     assert ev("command", command="./xmrig -o stratum+tcp://pool:3333", rl_pattern="none")["technique"] == "T1496"
     assert ev("command", command="ip a", rl_pattern="discovery")["technique"] == "T1016"
+    assert ev("command", command="cat /etc/hosts", rl_pattern="discovery")["technique"] == "T1016"
+    assert ev("command", command="uname -a", rl_pattern="discovery")["technique"] == "T1082"
     assert ev("command", command="history -c", rl_pattern="cleanup")["technique"] == "T1070.003"
     assert ev("login_failure", username="root", password="x")["technique"] == "T1110.001"
     assert ev("login_success", username="app_rw", password="p", breadcrumb="app-db-env")["technique"] == "T1078"
