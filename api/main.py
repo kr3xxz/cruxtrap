@@ -195,17 +195,27 @@ async def protocol_counts(table_sql: str) -> dict:
     return {r["protocol"]: r["c"] for r in rows}
 
 
-@app.get("/", response_class=HTMLResponse)
-async def stats_page(request: Request):
-    activity = await fetch_rows("""
-        SELECT h AS hour,
+# Activity chart ranges: bucket size and bucket count. Keys are the only values
+# accepted from the request; anything else falls back to 24h.
+ACTIVITY_RANGES = {"1h": ("5 minutes", 12), "24h": ("1 hour", 24), "7d": ("1 day", 7)}
+
+
+async def activity_buckets(range_key: str) -> list[dict]:
+    step, count = ACTIVITY_RANGES.get(range_key, ACTIVITY_RANGES["24h"])
+    return [dict(r) for r in await fetch_rows("""
+        WITH b AS (SELECT $1::interval AS step, date_bin($1::interval, NOW(), TIMESTAMPTZ '2000-01-01') AS last)
+        SELECT h AS t,
                COUNT(s.id) AS sessions,
                COUNT(s.id) FILTER (WHERE s.malicious_count > 0) AS hostile
-        FROM generate_series(date_trunc('hour', NOW()) - INTERVAL '23 hours',
-                             date_trunc('hour', NOW()), INTERVAL '1 hour') AS h
-        LEFT JOIN sessions s ON s.start_time >= h AND s.start_time < h + INTERVAL '1 hour'
+        FROM b, generate_series(b.last - b.step * ($2::int - 1), b.last, b.step) AS h
+        LEFT JOIN sessions s ON s.start_time >= h AND s.start_time < h + b.step
         GROUP BY h ORDER BY h
-    """)
+    """, step, count)]
+
+
+@app.get("/", response_class=HTMLResponse)
+async def stats_page(request: Request):
+    activity = await activity_buckets("24h")
     hostile_feed = await fetch_rows("""
         SELECT a.session_id, a.action_type, a.command, a.rl_pattern, a.rl_action, a.created_at,
                s.src_ip, s.protocol, s.country
@@ -592,6 +602,53 @@ async def api_feed(after: Optional[str] = None):
         }
         for r in rows
     ]
+
+
+@app.get("/api/activity")
+async def api_activity(range: str = "24h"):  # noqa: A002  the query parameter's public name
+    key = range if range in ACTIVITY_RANGES else "24h"
+    buckets = await activity_buckets(key)
+    return {
+        "range": key,
+        "buckets": [{"t": b["t"].isoformat(), "sessions": b["sessions"], "hostile": b["hostile"]} for b in buckets],
+        "max": max([b["sessions"] for b in buckets] + [1]),
+    }
+
+
+@app.get("/api/map")
+async def api_map(minutes: int = 15):
+    """Live network map: which decoy hosts were hit recently, and lateral hops between them."""
+    since = datetime.now(timezone.utc) - timedelta(minutes=min(max(minutes, 1), 1440))
+    host_of = {h.honeypot: h.name for h in infra.HOSTS if h.honeypot}
+    hits = {r["protocol"]: r for r in await fetch_rows("""
+        SELECT protocol, COUNT(*) AS sessions, COUNT(*) FILTER (WHERE malicious_count > 0) AS hostile
+        FROM sessions WHERE start_time > $1 GROUP BY protocol
+    """, since)}
+    lateral = await fetch_rows("""
+        SELECT details->>'from_host' AS from_host, details->>'to_host' AS to_host, COUNT(*) AS c,
+               BOOL_OR(details->>'success' = 'true') AS success
+        FROM session_actions WHERE action_type = 'lateral_movement' AND timestamp > $1 GROUP BY 1, 2
+    """, since)
+    recent = await fetch_rows("""
+        SELECT protocol, src_ip, malicious_count > 0 AS hostile, start_time
+        FROM sessions WHERE start_time > $1 ORDER BY start_time DESC LIMIT 20
+    """, since)
+    hosts = []
+    for h in infra.HOSTS:
+        r = hits.get(h.honeypot) if h.honeypot else None
+        hosts.append({"name": h.name, "ip": h.ip, "honeypot": h.honeypot,
+                      "hits": r["sessions"] if r else 0, "hostile": r["hostile"] if r else 0})
+    links = [{"from": "internet", "to": host_of[p], "count": r["sessions"], "success": True}
+             for p, r in hits.items() if p in host_of]
+    links += [{"from": r["from_host"], "to": r["to_host"], "count": r["c"], "success": bool(r["success"])}
+              for r in lateral if r["from_host"] and r["to_host"]]
+    return {
+        "hosts": hosts,
+        "links": links,
+        "recent": [{"protocol": r["protocol"], "host": host_of.get(r["protocol"]), "src_ip": r["src_ip"],
+                    "hostile": bool(r["hostile"]), "at": r["start_time"].isoformat() if r["start_time"] else None}
+                   for r in recent],
+    }
 
 
 @app.get("/api/stats")

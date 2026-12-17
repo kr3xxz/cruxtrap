@@ -101,12 +101,12 @@
                 {% for b in activity %}
                 <div class="bar{{ ' is-empty' if not b.sessions }}" tabindex="-1" style="--n:{{ loop.index0 }};--v:{{ b.sessions or 0 }};--max:{{ activity_max }};--h:{{ b.hostile or 0 }}">
                     <div class="bar-fill" style="{{ '' if b.sessions else '--v:0' }}">{% if b.hostile %}<i></i>{% endif %}</div>
-                    <span class="tip">{{ b.hour.strftime('%H:00') }} · {{ b.sessions }} session{{ '' if b.sessions == 1 else 's' }}{% if b.hostile %}, {{ b.hostile }} hostile{% endif %}</span>
+                    <span class="tip">{{ b.t.strftime('%H:00') }} · {{ b.sessions }} session{{ '' if b.sessions == 1 else 's' }}{% if b.hostile %}, {{ b.hostile }} hostile{% endif %}</span>
                 </div>
                 {% endfor %}
             </div>
             <div class="axis">
-                {% for i in [0, 6, 12, 18] %}<span>{{ activity[i].hour.strftime('%H:00') }}</span>{% endfor %}
+                {% for i in [0, 6, 12, 18] %}<span>{{ activity[i].t.strftime('%H:00') }}</span>{% endfor %}
             </div>
         </div>
     </div>

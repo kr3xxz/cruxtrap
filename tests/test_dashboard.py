@@ -47,6 +47,7 @@ GENERIC = {**SESSION, **ATTACKER, "session_id": SESSION["id"], "severity": "crit
            "last_used": NOW, "ip_count": 2, "session_count": 3, "indicators": [{"type": "url", "value": "http://x"}],
            "first_seen": NOW, "policy": "learning", "avg_commands": 4, "avg_duration": 30, "avg_intel": 6, "pct_long": 40, "action_type": "query", "command": "SELECT 1",
            "rl_action": "ALLOW", "rl_pattern": "none", "is_malicious": True, "created_at": NOW, "c": 3,
+           "sessions": 3, "hostile": 1,
            "value": "root", "password": "admin", "attempts": 2, "sources": 1, "accepted": True,
            "details": {"filename": "bot.sh", "size": 12, "mail_from": "a@b", "rcpt_to": ["x@y"], "subject": "s"}}
 
@@ -55,12 +56,13 @@ async def fake_rows(query, *args):
     if "FROM campaigns" in query:
         return [CAMPAIGN]
     if "generate_series" in query:
-        return [{"hour": NOW - timedelta(hours=23 - i), "sessions": i % 4, "hostile": i % 2} for i in range(24)]
+        n = args[1]  # bucket count
+        return [{"t": NOW - timedelta(hours=n - 1 - i), "sessions": i % 4, "hostile": i % 2} for i in range(n)]
     if "FROM session_actions WHERE session_id" in query:
         return ACTIONS
     if "GROUP BY protocol" in query or "GROUP BY s.protocol" in query and "rl_action" not in query:
         return [{"protocol": "ssh", "c": 5, "sessions": 5, "attackers": 2, "commands": 9, "logins": 4,
-                 "malicious": 2, "last_seen": NOW}]
+                 "malicious": 2, "hostile": 1, "last_seen": NOW}]
     if "s.protocol, a.rl_action" in query:
         return [{"protocol": "ssh", "rl_action": "FAKE", "c": 3}, {"protocol": "ssh", "rl_action": "BLOCK", "c": 1}]
     if "country" in query and "GROUP BY 1" in query:
@@ -163,3 +165,19 @@ def test_nul_bytes_never_reach_the_database(client, monkeypatch):
         r = client.get(path)
         assert r.status_code == 400, (path, r.status_code)
         assert "Traceback" not in r.text
+
+
+def test_activity_api_ranges(client):
+    assert len(client.get("/api/activity?range=7d").json()["buckets"]) == 7
+    assert len(client.get("/api/activity?range=1h").json()["buckets"]) == 12
+    bad = client.get("/api/activity?range=bogus").json()
+    assert bad["range"] == "24h" and len(bad["buckets"]) == 24
+    assert set(bad["buckets"][0]) == {"t", "sessions", "hostile"} and bad["max"] >= 1
+
+
+def test_map_api_lists_company_hosts(client):
+    data = client.get("/api/map").json()
+    names = {h["name"] for h in data["hosts"]}
+    assert {"web-prod-01", "db-prod-01", "ts-01", "jenkins-01"} <= names and len(names) == 10
+    assert any(link["from"] == "internet" for link in data["links"])
+    assert all({"protocol", "host", "src_ip", "hostile", "at"} <= set(r) for r in data["recent"])
