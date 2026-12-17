@@ -59,7 +59,7 @@ event.
 |---|---|
 | **SSH** | credentials, interactive and `ssh host 'cmd'` commands, lateral movement |
 | **Telnet** | credentials, shell commands, IoT-bot probes (`/bin/busybox XYZ`, `enable`, `shell`) |
-| **FTP** | credentials, commands, uploads (hashed) and downloads, path traversal, canary files |
+| **FTP** | credentials, commands, uploads (name and size, 20 MB cap) and downloads, path traversal, canary files |
 | **SMTP** | AUTH credentials, sender, recipients, subject, URLs, body preview (nothing is delivered) |
 | **MySQL** | usernames, challenge-response hash (hashcat mode 11200), every query; flags file read/write, UDF exec, credential dumps; recognises planted passwords |
 | **RDP** | TLS + CredSSP (NLA) + NTLM logon: username, domain, workstation, and whether a planted password was used. No crackable hash is stored |

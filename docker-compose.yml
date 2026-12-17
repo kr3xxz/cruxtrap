@@ -156,7 +156,7 @@ services:
     tmpfs:
       - /tmp:size=16m
       # The decoy file tree is rebuilt on every start; uploads live in memory
-      # and vanish on restart (they are hashed and logged when received).
+      # and vanish on restart (each upload is logged with its name and size).
       - /var/ftp:size=64m,mode=1777
 
   # ------------------------------------------------------------ backend + UI
