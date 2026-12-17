@@ -252,6 +252,7 @@ async def stats_page(request: Request):
         "countries_max": max([r["attackers"] for r in countries] + [1]),
         "recent_sessions": recent_sessions,
         "top_attackers": top_attackers,
+        "map_hosts": infra.internal_hosts_table(),
     })
 
 

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, badge, reltime, n, ip, sid, empty, threat %}
+{% from "_macros.html" import icon, badge, reltime, n, ip, sid, empty, threat, spark, donut %}
 {% block title %}Overview{% endblock %}
 {% block content %}
 <div class="page-head hero">
     <div>
+        <div class="eyebrow"><span class="live-dot" aria-hidden="true"></span>{{ COMPANY }} · decoy network</div>
         <h1 class="page-title">Overview</h1>
         <p class="page-sub">Live activity across all six honeypots.</p>
     </div>
@@ -13,7 +14,7 @@
 </div>
 
 <section class="grid grid-kpi" aria-label="Key figures">
-    <div class="card kpi">
+    <div class="card kpi is-info">
         <div class="kpi-top"><span>Attackers</span><span class="kpi-icon">{{ icon('users') }}</span></div>
         <div class="kpi-value" data-count data-stat="total_attackers">{{ t.attackers|num }}</div>
         <div class="kpi-foot"><b data-stat="attackers_24h">{{ t.attackers_24h|num }}</b> active in the last 24h</div>
@@ -22,8 +23,9 @@
         <div class="kpi-top"><span>Sessions</span><span class="kpi-icon">{{ icon('activity') }}</span></div>
         <div class="kpi-value" data-count data-stat="total_sessions">{{ t.sessions|num }}</div>
         <div class="kpi-foot"><b data-stat="sessions_24h">{{ t.sessions_24h|num }}</b> in the last 24h</div>
+        {{ spark(activity|map(attribute='sessions')|list) }}
     </div>
-    <div class="card kpi">
+    <div class="card kpi is-violet">
         <div class="kpi-top"><span>Commands &amp; queries</span><span class="kpi-icon">{{ icon('terminal') }}</span></div>
         <div class="kpi-value" data-count data-stat="total_commands">{{ t.commands|num }}</div>
         <div class="kpi-foot"><b data-stat="commands_24h">{{ t.commands_24h|num }}</b> in the last 24h</div>
@@ -32,6 +34,26 @@
         <div class="kpi-top"><span>Malicious actions</span><span class="kpi-icon">{{ icon('alert') }}</span></div>
         <div class="kpi-value" data-count data-stat="total_malicious">{{ t.malicious|num }}</div>
         <div class="kpi-foot">across <b data-stat="hostile_sessions">{{ t.hostile_sessions|num }}</b> hostile sessions</div>
+        {{ spark(activity|map(attribute='hostile')|list) }}
+    </div>
+</section>
+
+<section class="section grid grid-2-1" aria-label="Network and threat level">
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('network') }} Live network map</h2>
+            <div class="legend"><span><i class="lg-ok"></i>Session</span><span><i class="lg-bad"></i>Hostile</span><span><i class="lg-lat"></i>Lateral move</span></div></div>
+        {% include "_netmap.html" %}
+    </div>
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('crosshair') }} Threat picture</h2><a href="/attackers" class="text-2" style="font-size:13px">Attackers</a></div>
+        <div class="card-body threat-card">
+            {{ donut(threat_counts) }}
+            <ul class="threat-legend">
+                {% for lvl in THREAT_LEVELS %}
+                <li><a class="threat-{{ lvl }}" href="/attackers"><i></i><span>{{ lvl|capitalize }}</span><b class="num">{{ (threat_counts.get(lvl) or 0)|num }}</b></a></li>
+                {% endfor %}
+            </ul>
+        </div>
     </div>
 </section>
 
@@ -60,18 +82,30 @@
     </div>
 </section>
 
-<section class="section grid grid-1-2">
+
+<section class="section grid grid-2-1">
     <div class="card">
-        <div class="card-head"><h2>{{ icon('crosshair') }} Threat picture</h2><a href="/attackers" class="text-2" style="font-size:13px">Attackers</a></div>
-        <div class="card-body threat-grid">
-            {% set total = threat_counts.values()|sum or 1 %}
-            {% for lvl in THREAT_LEVELS %}
-            <a class="threat-tile threat-{{ lvl }}" href="/attackers">
-                <span class="threat-n num">{{ (threat_counts.get(lvl) or 0)|num }}</span>
-                <span class="threat-l">{{ lvl|capitalize }}</span>
-                <span class="track"><i style="--v:{{ threat_counts.get(lvl) or 0 }};--max:{{ total }};--c:var(--th-{{ lvl }});--n:{{ loop.index0 }}"></i></span>
-            </a>
-            {% endfor %}
+        <div class="card-head">
+            <h2>{{ icon('activity') }} <span>Sessions, <span data-range-label>last 24 hours</span></span></h2>
+            <div class="seg" role="group" aria-label="Time range">
+                <button type="button" data-range="1h" aria-pressed="false">1h</button>
+                <button type="button" data-range="24h" aria-pressed="true">24h</button>
+                <button type="button" data-range="7d" aria-pressed="false">7d</button>
+            </div>
+        </div>
+        <div class="card-body chart" data-chart>
+            <div class="legend"><span><i style="background:color-mix(in srgb,var(--accent) 55%,transparent)"></i>Sessions</span><span><i style="background:var(--danger)"></i>Hostile</span></div>
+            <div class="bars" data-bars style="--cols:{{ activity|length }}" role="img" aria-label="Bar chart of sessions over time">
+                {% for b in activity %}
+                <div class="bar{{ ' is-empty' if not b.sessions }}" tabindex="-1" style="--n:{{ loop.index0 }};--v:{{ b.sessions or 0 }};--max:{{ activity_max }};--h:{{ b.hostile or 0 }}">
+                    <div class="bar-fill" style="{{ '' if b.sessions else '--v:0' }}">{% if b.hostile %}<i></i>{% endif %}</div>
+                    <span class="tip">{{ b.t.strftime('%H:00') }} · {{ b.sessions }} session{{ '' if b.sessions == 1 else 's' }}{% if b.hostile %}, {{ b.hostile }} hostile{% endif %}</span>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="axis" data-axis>
+                {% for i in [0, 6, 12, 18] %}<span>{{ activity[i].t.strftime('%H:00') }}</span>{% endfor %}
+            </div>
         </div>
     </div>
     <div class="card">
@@ -87,43 +121,6 @@
             {% endfor %}
         </div>
         {% else %}<div class="empty compact">{{ icon('bell') }}<strong>No alerts yet</strong></div>{% endif %}
-    </div>
-</section>
-
-<section class="section grid grid-2-1">
-    <div class="card">
-        <div class="card-head">
-            <h2>{{ icon('activity') }} Sessions, last 24 hours</h2>
-            <div class="legend"><span><i style="background:color-mix(in srgb,var(--accent) 55%,transparent)"></i>Sessions</span><span><i style="background:var(--danger)"></i>Hostile</span></div>
-        </div>
-        <div class="card-body chart">
-            <div class="bars" role="img" aria-label="Bar chart of sessions per hour over the last 24 hours">
-                {% for b in activity %}
-                <div class="bar{{ ' is-empty' if not b.sessions }}" tabindex="-1" style="--n:{{ loop.index0 }};--v:{{ b.sessions or 0 }};--max:{{ activity_max }};--h:{{ b.hostile or 0 }}">
-                    <div class="bar-fill" style="{{ '' if b.sessions else '--v:0' }}">{% if b.hostile %}<i></i>{% endif %}</div>
-                    <span class="tip">{{ b.t.strftime('%H:00') }} · {{ b.sessions }} session{{ '' if b.sessions == 1 else 's' }}{% if b.hostile %}, {{ b.hostile }} hostile{% endif %}</span>
-                </div>
-                {% endfor %}
-            </div>
-            <div class="axis">
-                {% for i in [0, 6, 12, 18] %}<span>{{ activity[i].t.strftime('%H:00') }}</span>{% endfor %}
-            </div>
-        </div>
-    </div>
-    <div class="card">
-        <div class="card-head"><h2>{{ icon('globe') }} Top origins</h2></div>
-        <div class="card-body">
-            {% if countries %}
-            <div class="hlist">
-                {% for c in countries %}
-                <div class="hrow">
-                    <div class="hrow-top"><span>{{ c.country }}</span><span>{{ c.attackers|num }}</span></div>
-                    <div class="track"><i style="--v:{{ c.attackers }};--max:{{ countries_max }};--n:{{ loop.index0 }}"></i></div>
-                </div>
-                {% endfor %}
-            </div>
-            {% else %}{{ empty('globe', 'No attackers yet') }}{% endif %}
-        </div>
     </div>
 </section>
 
@@ -168,7 +165,8 @@
     </div>
 </section>
 
-<section class="section card">
+<section class="section grid grid-2-1">
+<div class="card">
     <div class="card-head"><h2>{{ icon('crosshair') }} Most active attackers</h2><a href="/attackers" class="text-2" style="font-size:13px">View all</a></div>
     {% if top_attackers %}
     <div class="table-wrap">
@@ -190,5 +188,21 @@
     </table>
     </div>
     {% else %}{{ empty('crosshair', 'No attackers yet') }}{% endif %}
+</div>
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('globe') }} Top origins</h2></div>
+        <div class="card-body">
+            {% if countries %}
+            <div class="hlist">
+                {% for c in countries %}
+                <div class="hrow">
+                    <div class="hrow-top"><span>{{ c.country }}</span><span>{{ c.attackers|num }}</span></div>
+                    <div class="track"><i style="--v:{{ c.attackers }};--max:{{ countries_max }};--n:{{ loop.index0 }}"></i></div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}{{ empty('globe', 'No attackers yet') }}{% endif %}
+        </div>
+    </div>
 </section>
 {% endblock %}

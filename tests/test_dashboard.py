@@ -182,3 +182,13 @@ def test_map_api_lists_company_hosts(client):
     assert {"web-prod-01", "db-prod-01", "ts-01", "jenkins-01"} <= names and len(names) == 10
     assert any(link["from"] == "internet" for link in data["links"])
     assert all({"protocol", "host", "src_ip", "hostile", "at"} <= set(r) for r in data["recent"])
+
+
+def test_overview_has_map_and_range_chart(client):
+    html = client.get("/").text
+    assert "data-netmap" in html
+    for host in ("web-prod-01", "db-prod-01", "ts-01", "jenkins-01", "iot-gw-01", "dc-01"):
+        assert html.count(f'data-node="{host}"') == 1, host
+    assert 'data-node="internet"' in html
+    assert 'data-range="1h"' in html and 'data-range="7d"' in html
+    assert 'class="donut"' in html

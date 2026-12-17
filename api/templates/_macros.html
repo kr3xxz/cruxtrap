@@ -66,3 +66,32 @@
 {% macro labels(items) -%}
 {% for l in items or [] %}<span class="label label-{{ l }}">{{ l|replace('_', ' ') }}</span>{% endfor %}
 {%- endmacro %}
+
+
+{# Tiny line chart for KPI cards; values is a list of numbers. #}
+{% macro spark(values, w=120, h=28) -%}
+{% set n = values|length %}{% set top = ([1] + values)|max %}
+{% if n > 1 %}
+{% set ns = namespace(d='') %}
+{% for v in values %}{% set ns.d = ns.d ~ ('M' if loop.first else ' L') ~ '%.1f'|format(loop.index0 * w / (n - 1)) ~ ' ' ~ '%.1f'|format(h - 2 - (v / top) * (h - 6)) %}{% endfor %}
+<svg class="kpi-spark" viewBox="0 0 {{ w }} {{ h }}" preserveAspectRatio="none" aria-hidden="true">
+    <path class="area" d="{{ ns.d }} L{{ w }} {{ h }} L0 {{ h }} Z"/><path d="{{ ns.d }}" pathLength="1"/>
+</svg>
+{% endif %}
+{%- endmacro %}
+
+{# Threat-level donut: one ring segment per level, total in the middle. #}
+{% macro donut(counts) -%}
+{% set total = counts.values()|sum %}{% set ns = namespace(off=0) %}
+<div class="donut-wrap">
+<svg class="donut" viewBox="0 0 120 120" role="img" aria-label="{% for l in THREAT_LEVELS %}{{ counts.get(l) or 0 }} {{ l }}{{ ', ' if not loop.last }}{% endfor %}">
+    <circle class="donut-track" cx="60" cy="60" r="46" pathLength="100"/>
+    {% for l in THREAT_LEVELS %}{% set v = counts.get(l) or 0 %}{% if v %}{% set pct = v / total * 100 %}
+    <circle class="donut-seg threat-{{ l }}" cx="60" cy="60" r="46" pathLength="100"
+            style="--pct:{{ '%.2f'|format(pct) }};--off:{{ '%.2f'|format(ns.off) }};--i:{{ loop.index0 }}"/>
+    {% set ns.off = ns.off + pct %}{% endif %}{% endfor %}
+    <text x="60" y="58" text-anchor="middle" class="donut-n">{{ total }}</text>
+    <text x="60" y="75" text-anchor="middle" class="donut-l">attackers</text>
+</svg>
+</div>
+{%- endmacro %}

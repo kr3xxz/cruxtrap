@@ -1,0 +1,53 @@
+{% from "_macros.html" import icon %}
+{# Live network map of the decoy company. Node positions are presentation only;
+   app.js draws links and animated traffic on top from /api/map. #}
+{% set POS = {
+    'internet': (70, 190),
+    'gw-edge-01': (260, 190),
+    'web-prod-01': (490, 55), 'mail-01': (490, 145), 'ftp-backup-01': (490, 235), 'iot-gw-01': (490, 325),
+    'web-prod-02': (760, 40), 'db-prod-01': (760, 115), 'jenkins-01': (760, 190), 'ts-01': (760, 265), 'dc-01': (760, 340),
+} %}
+<div class="netmap" data-netmap>
+    <svg viewBox="0 0 900 380" role="img" aria-labelledby="netmap-title netmap-desc" preserveAspectRatio="xMidYMid meet">
+        <title id="netmap-title">{{ COMPANY }} decoy network</title>
+        <desc id="netmap-desc">Attackers on the internet reach the company's servers through the edge gateway. Lit servers had sessions in the last 15 minutes; dashed red lines are lateral movement between servers.</desc>
+        <defs>
+            <radialGradient id="nm-glow"><stop offset="0" stop-color="currentColor" stop-opacity=".55"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
+        </defs>
+        <g class="nm-zones" aria-hidden="true">
+            <rect x="380" y="8" width="220" height="364" rx="16"/><text x="490" y="372" text-anchor="middle">Exposed services</text>
+            <rect x="650" y="8" width="220" height="364" rx="16"/><text x="760" y="372" text-anchor="middle">Internal network</text>
+            <text x="70" y="372" text-anchor="middle">Internet</text><text x="260" y="372" text-anchor="middle">Edge</text>
+        </g>
+        <g class="nm-base" aria-hidden="true">
+            {% for h in map_hosts if h.name != 'gw-edge-01' and h.name in POS %}
+            {% set a = POS['gw-edge-01'] %}{% set b = POS[h.name] %}
+            <path d="M{{ a[0] }} {{ a[1] }} C{{ (a[0] + b[0]) / 2 }} {{ a[1] }} {{ (a[0] + b[0]) / 2 }} {{ b[1] }} {{ b[0] }} {{ b[1] }}"/>
+            {% endfor %}
+            <path d="M70 190 L260 190"/>
+        </g>
+        <g class="nm-links" data-links aria-hidden="true"></g>
+        <g class="nm-packets" data-packets aria-hidden="true"></g>
+        <g class="nm-node is-internet" data-node="internet" data-x="70" data-y="190" transform="translate(70 190)">
+            <circle class="nm-halo" r="44"/>
+            <circle class="nm-core" r="30"/>
+            <svg class="icon" x="-11" y="-11" width="22" height="22" aria-hidden="true"><use href="#i-globe"/></svg>
+            <text class="nm-ip" y="50" text-anchor="middle" data-count-label>attackers</text>
+        </g>
+        {% for h in map_hosts if h.name in POS %}
+        {% set p = POS[h.name] %}
+        <g class="nm-node {{ h.honeypot or 'is-internal' }}{{ ' is-honeypot' if h.honeypot }}" data-node="{{ h.name }}" data-x="{{ p[0] }}" data-y="{{ p[1] }}"
+           transform="translate({{ p[0] }} {{ p[1] }})" tabindex="0">
+            <title>{{ h.name }} · {{ h.ip }} · {{ h.role }}{% if h.honeypot %} · {{ h.honeypot|upper }} honeypot{% endif %}</title>
+            <rect class="nm-halo" x="-88" y="-29" width="176" height="58" rx="17"/>
+            <rect class="nm-box" x="-80" y="-21" width="160" height="42" rx="11"/>
+            <rect class="nm-badge" x="-72" y="-13" width="26" height="26" rx="7"/>
+            <svg class="icon" x="-67" y="-8" width="16" height="16" aria-hidden="true"><use href="#i-{{ 'router' if h.name == 'gw-edge-01' else 'server' }}"/></svg>
+            <text class="nm-name" x="-38" y="-2">{{ h.name }}</text>
+            <text class="nm-ip" x="-38" y="12">{{ h.ip }}{% if h.honeypot %} <tspan class="nm-proto">{{ h.honeypot|upper }}</tspan>{% endif %}</text>
+            <g class="nm-count" transform="translate(80 -21)"><circle r="10"/><text y="3.5" text-anchor="middle" data-hits></text></g>
+        </g>
+        {% endfor %}
+    </svg>
+    <div class="nm-quiet" data-quiet hidden>{{ icon('shield', 'icon-sm') }} Quiet — no attacks in the last 15 minutes</div>
+</div>

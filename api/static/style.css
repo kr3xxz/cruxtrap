@@ -328,7 +328,7 @@ dl { margin: 0; }
 
 /* Activity chart */
 .chart { display: grid; gap: 8px; }
-.bars { display: grid; grid-template-columns: repeat(24, 1fr); align-items: end; gap: 4px; height: 150px; padding-top: 8px; border-bottom: 1px solid var(--border); }
+.bars { display: grid; grid-template-columns: repeat(var(--cols, 24), 1fr); align-items: end; gap: 4px; height: 150px; padding-top: 8px; border-bottom: 1px solid var(--border); }
 .bar { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 4px 4px 0 0; }
 .bar-fill { height: calc(var(--v) / var(--max) * 100%); min-height: 2px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--accent) 55%, transparent); transition: background 0.15s var(--ease); display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
 .bar-fill i { display: block; height: calc(var(--h) / var(--v) * 100%); background: var(--danger); opacity: 0.85; }
@@ -987,3 +987,83 @@ a.card:hover, .card.is-link:hover { box-shadow: var(--shadow-lift); }
 ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
 
 @media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
+
+/* -- Live network map ------------------------------------------------------ */
+.netmap { position: relative; padding: 6px 10px 10px; }
+.netmap > svg { display: block; width: 100%; height: auto; overflow: visible; }
+.nm-zones rect { fill: color-mix(in srgb, var(--text-3) 5%, transparent); stroke: var(--glass-border); stroke-dasharray: 4 6; }
+.nm-zones text { fill: var(--text-3); font-size: 10.5px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; }
+.nm-base path { fill: none; stroke: var(--border-strong); stroke-width: 1.2; opacity: 0.55; }
+.nm-links path { fill: none; stroke-width: 2; stroke-linecap: round; stroke: color-mix(in srgb, var(--accent) 70%, transparent);
+  stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 900ms var(--ease-out), opacity var(--dur-3); }
+.nm-links path.is-drawn { stroke-dashoffset: 0; }
+.nm-links path.is-hostile { stroke: color-mix(in srgb, var(--danger) 75%, transparent); }
+.nm-links path.is-lateral { stroke: var(--th-critical); stroke-width: 2.5; stroke-dasharray: 0.02 0.016; stroke-dashoffset: 0; animation: march 1.2s linear infinite; }
+.nm-links path.is-lateral.is-failed { stroke: var(--text-3); animation: none; }
+@keyframes march { to { stroke-dashoffset: -0.072; } }
+.nm-packets circle { fill: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
+.nm-packets circle.is-hostile { fill: var(--danger); filter: drop-shadow(0 0 6px var(--danger)); }
+.nm-node { --c: var(--text-3); cursor: default; outline: none; }
+.nm-node .nm-box { fill: var(--glass-strong); stroke: var(--glass-border); stroke-width: 1; transition: stroke var(--dur-2), fill var(--dur-2); }
+.nm-node.is-honeypot .nm-box { stroke: color-mix(in srgb, var(--c) 55%, transparent); }
+.nm-node .nm-badge { fill: color-mix(in srgb, var(--c) 16%, transparent); }
+.nm-node .icon { color: var(--c); stroke: var(--c); }
+.nm-node .nm-name { fill: var(--text); font-family: var(--font-mono); font-size: 11.5px; font-weight: 650; }
+.nm-node .nm-ip { fill: var(--text-3); font-family: var(--font-mono); font-size: 9.5px; }
+.nm-node .nm-count { opacity: 0; transition: opacity var(--dur-2); }
+.nm-node.is-hit .nm-count { opacity: 1; }
+.nm-node .nm-count circle { fill: var(--c); }
+.nm-node .nm-count text { fill: #fff; font-size: 10px; font-weight: 750; }
+.nm-node .nm-proto { fill: var(--c); font-weight: 700; }
+.nm-node .nm-halo { fill: none; stroke: var(--c); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.nm-node.is-hit .nm-halo { opacity: 0.35; }
+.nm-node.is-hostile { --c: var(--danger); }
+.nm-node.is-hostile .nm-box { stroke: var(--danger); }
+.nm-node.is-ping .nm-halo { animation: nm-ping 900ms var(--ease-out); }
+@keyframes nm-ping { from { opacity: 0.9; transform: scale(0.92); } to { opacity: 0; transform: scale(1.25); } }
+.nm-node:hover .nm-box, .nm-node:focus-visible .nm-box { stroke: var(--accent); }
+.nm-node.is-internet { --c: var(--info); }
+.nm-node.is-internet .nm-core { fill: color-mix(in srgb, var(--info) 16%, var(--surface)); stroke: color-mix(in srgb, var(--info) 45%, transparent); }
+.nm-node.is-internet .nm-halo { fill: var(--c); stroke: none; opacity: 0.12; }
+.motion .nm-node.is-internet .nm-halo { animation: breathe 3.6s var(--ease-in-out) infinite; }
+@keyframes breathe { 50% { transform: scale(1.18); opacity: 0.04; } }
+.motion .nm-node:not(.is-internet) { animation: pop 480ms var(--ease-out) both; animation-delay: calc(200ms + var(--k, 0) * 40ms); }
+.nm-quiet { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px; font-size: 12px; color: var(--text-3); background: var(--glass-strong); border: 1px solid var(--glass-border); }
+.legend .lg-ok { background: var(--accent); } .legend .lg-bad { background: var(--danger); }
+.legend .lg-lat { background: repeating-linear-gradient(90deg, var(--th-critical) 0 3px, transparent 3px 5px); height: 3px !important; width: 14px !important; vertical-align: 2px !important; }
+
+/* -- Threat donut ------------------------------------------------------------ */
+.threat-card { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: center; }
+.donut { width: 150px; height: 150px; display: block; transform: rotate(-90deg); overflow: visible; }
+.donut circle { fill: none; stroke-width: 13; }
+.donut-track { stroke: var(--surface-2); }
+.donut-seg { stroke: var(--c); stroke-dasharray: var(--pct) calc(100 - var(--pct)); stroke-dashoffset: calc(-1 * var(--off)); stroke-linecap: butt;
+  transition: stroke-width var(--dur-2) var(--ease-out); }
+.donut-seg:hover { stroke-width: 16; }
+.motion .donut-seg { animation: donut-in 1.1s var(--ease-out) both; animation-delay: calc(250ms + var(--i) * 120ms); }
+@keyframes donut-in { from { stroke-dasharray: 0 100; } }
+.donut text { transform: rotate(90deg); transform-origin: 60px 60px; }
+.donut-n { fill: var(--text); font-size: 26px; font-weight: 750; letter-spacing: -0.02em; }
+.donut-l { fill: var(--text-3); font-size: 8.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+.threat-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.threat-legend a { --c: var(--th-low); display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; color: var(--text-2);
+  border: 1px solid transparent; transition: background var(--dur-2), border-color var(--dur-2), transform var(--dur-2) var(--ease-out); }
+.threat-legend a:hover { text-decoration: none; background: var(--surface-hover); border-color: var(--glass-border); transform: translateX(2px); }
+.threat-legend a.threat-critical { --c: var(--th-critical); } .threat-legend a.threat-high { --c: var(--th-high); }
+.threat-legend a.threat-medium { --c: var(--th-medium); } .threat-legend a.threat-low { --c: var(--th-low); }
+.threat-legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); box-shadow: 0 0 10px -2px var(--c); }
+.threat-legend span { flex: 1; font-weight: 600; font-size: 13px; }
+.threat-legend b { color: var(--text); font-size: 15px; }
+@media (max-width: 520px) { .threat-card { grid-template-columns: 1fr; justify-items: center; } .threat-legend { width: 100%; } }
+
+/* -- Range chart --------------------------------------------------------------- */
+.chart .legend { justify-content: flex-end; margin-bottom: 2px; }
+.bars.is-loading { opacity: 0.45; transition: opacity var(--dur-2); }
+.axis { grid-template-columns: repeat(var(--ticks, 4), 1fr); }
+.card:has(> [data-chart]) { display: flex; flex-direction: column; }
+[data-chart] { flex: 1; display: flex; flex-direction: column; min-height: 230px; }
+[data-chart] .bars { flex: 1; height: auto; min-height: 150px; }
+.bar:nth-child(-n+2) .tip { left: 0; transform: translate(0, 4px); }
+.bar:nth-last-child(-n+2) .tip { left: auto; right: 0; transform: translate(0, 4px); }
+.bar:nth-child(-n+2):hover .tip, .bar:nth-last-child(-n+2):hover .tip { transform: none; }

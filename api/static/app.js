@@ -443,6 +443,151 @@
         if (e.key === 'Escape') document.body.classList.remove('nav-open');
     });
 
+
+    // ------------------------------------------------------- live network map
+    var netmap = $('[data-netmap]');
+    if (netmap) {
+        var SVGNS = 'http://www.w3.org/2000/svg';
+        var linksG = $('[data-links]', netmap), packetsG = $('[data-packets]', netmap), quiet = $('[data-quiet]', netmap);
+        var nodes = {};
+        $$('[data-node]', netmap).forEach(function (n, i) {
+            nodes[n.dataset.node] = { el: n, x: +n.dataset.x, y: +n.dataset.y };
+            n.style.setProperty('--k', i);
+        });
+        var gw = nodes['gw-edge-01'];
+        var paths = {}, seen = {}, firstLoad = true;
+
+        function curve(a, b) {
+            var mx = (a.x + b.x) / 2;
+            return 'M' + a.x + ' ' + a.y + ' C' + mx + ' ' + a.y + ' ' + mx + ' ' + b.y + ' ' + b.x + ' ' + b.y;
+        }
+        function routeD(from, to) {
+            var a = nodes[from], b = nodes[to];
+            if (!a || !b) return null;
+            // Internet traffic always enters through the edge gateway.
+            if (from === 'internet' && gw && to !== 'gw-edge-01') return curve(a, gw) + ' ' + curve(gw, b).replace(/^M[^C]+/, '');
+            return curve(a, b);
+        }
+        function linkPath(key, d, cls) {
+            var p = paths[key];
+            if (!p) {
+                p = document.createElementNS(SVGNS, 'path');
+                p.setAttribute('d', d);
+                p.setAttribute('pathLength', '1');
+                linksG.appendChild(p);
+                paths[key] = p;
+                requestAnimationFrame(function () { requestAnimationFrame(function () { p.classList.add('is-drawn'); }); });
+            }
+            p.setAttribute('class', cls + (p.classList.contains('is-drawn') ? ' is-drawn' : ''));
+            return p;
+        }
+        function ping(name) {
+            var n = nodes[name];
+            if (!n || !animate()) return;
+            n.el.classList.remove('is-ping'); void n.el.getBoundingClientRect(); n.el.classList.add('is-ping');
+        }
+        function packet(fromKey, toKey, hostile, delay) {
+            var d = routeD(fromKey, toKey);
+            if (!d || !animate()) { ping(toKey); return; }
+            var guide = document.createElementNS(SVGNS, 'path');
+            guide.setAttribute('d', d);
+            var len = guide.getTotalLength();
+            var dot = document.createElementNS(SVGNS, 'circle');
+            dot.setAttribute('r', 4.5);
+            if (hostile) dot.setAttribute('class', 'is-hostile');
+            setTimeout(function () {
+                packetsG.appendChild(dot);
+                var start = null, dur = 1500;
+                (function step(ts) {
+                    if (start === null) start = ts;
+                    var t = Math.min(1, (ts - start) / dur), pt = guide.getPointAtLength(len * easeOut(t));
+                    dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y);
+                    dot.setAttribute('opacity', t > 0.9 ? (1 - t) * 10 : 1);
+                    if (t < 1) requestAnimationFrame(step); else { dot.remove(); ping(toKey); }
+                })(performance.now());
+            }, delay || 0);
+        }
+        function renderMap(data) {
+            var active = 0;
+            data.hosts.forEach(function (h) {
+                var n = nodes[h.name];
+                if (!n) return;
+                n.el.classList.toggle('is-hit', h.hits > 0);
+                n.el.classList.toggle('is-hostile', h.hostile > 0);
+                var label = $('[data-hits]', n.el);
+                if (label) label.textContent = h.hits > 99 ? "99+" : String(h.hits || "");
+                active += h.hits;
+            });
+            var label = $('[data-count-label]', netmap);
+            if (label) label.textContent = data.recent.length ? new Set(data.recent.map(function (r) { return r.src_ip; })).size + ' attacker' + (data.recent.length === 1 ? '' : 's') : 'attackers';
+            var keep = {};
+            data.links.forEach(function (l) {
+                var key = l.from + '>' + l.to, d = routeD(l.from, l.to);
+                if (!d) return;
+                keep[key] = true;
+                var lateral = l.from !== 'internet';
+                var hostile = !lateral && data.hosts.some(function (h) { return h.name === l.to && h.hostile > 0; });
+                linkPath(key, d, lateral ? 'is-lateral' + (l.success ? '' : ' is-failed') : (hostile ? 'is-hostile' : ''));
+            });
+            Object.keys(paths).forEach(function (k) { if (!keep[k]) { paths[k].remove(); delete paths[k]; } });
+            if (quiet) quiet.hidden = active > 0 || data.links.length > 0;
+            // New sessions travel across the map; on first load replay the latest few.
+            var fresh = data.recent.filter(function (r) { var k = r.at + r.src_ip + r.protocol; if (seen[k]) return false; seen[k] = 1; return true; });
+            if (firstLoad) fresh = fresh.slice(0, 6);
+            fresh.reverse().forEach(function (r, i) { if (r.host) packet('internet', r.host, r.hostile, i * 280); });
+            firstLoad = false;
+        }
+        function pollMap() {
+            return fetch('/api/map?minutes=15').then(function (r) { return r.json(); }).then(renderMap).catch(function () {});
+        }
+        pollMap();
+        setInterval(function () { if (!document.hidden) pollMap(); }, 5000);
+    }
+
+    // ------------------------------------------------------ activity ranges
+    var chart = $('[data-chart]');
+    if (chart) {
+        var bars = $('[data-bars]', chart), axis = $('[data-axis]', chart);
+        var rangeLabel = $('[data-range-label]');
+        var LABELS = { '1h': 'last hour', '24h': 'last 24 hours', '7d': 'last 7 days' };
+        var tick = function (iso, range) {
+            var d = new Date(iso);
+            if (range === '7d') return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
+            return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+        };
+        function drawBars(data) {
+            bars.textContent = '';
+            bars.style.setProperty('--cols', data.buckets.length);
+            data.buckets.forEach(function (b, i) {
+                var fill = el('div', { class: 'bar-fill' });
+                if (b.hostile) fill.appendChild(el('i'));
+                var bar = el('div', { class: 'bar' + (b.sessions ? '' : ' is-empty'), tabindex: '-1' }, [
+                    fill,
+                    el('span', { class: 'tip', text: tick(b.t, data.range) + ' · ' + b.sessions + ' session' + (b.sessions === 1 ? '' : 's') + (b.hostile ? ', ' + b.hostile + ' hostile' : '') }),
+                ]);
+                bar.style.cssText = '--n:' + i + ';--v:' + b.sessions + ';--max:' + data.max + ';--h:' + b.hostile;
+                if (!b.sessions) fill.style.setProperty('--v', 0);
+                bars.appendChild(bar);
+            });
+            axis.textContent = '';
+            var n = data.buckets.length, step = Math.max(1, Math.floor(n / 4));
+            for (var i = 0; i < n; i += step) axis.appendChild(el('span', { text: tick(data.buckets[i].t, data.range) }));
+            axis.style.setProperty('--ticks', axis.children.length);
+            if (rangeLabel) rangeLabel.textContent = LABELS[data.range];
+        }
+        $$('[data-range]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                $$('[data-range]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+                bars.classList.add('is-loading');
+                fetch('/api/activity?range=' + encodeURIComponent(btn.dataset.range))
+                    .then(function (r) { return r.json(); })
+                    .then(drawBars)
+                    .catch(function () { toast('Could not load activity', 'alert'); })
+                    .then(function () { bars.classList.remove('is-loading'); });
+            });
+        });
+    }
+
     // --------------------------------------------------------- session replay
     var replayBtn = $('[data-replay]');
     var timeline = $('[data-timeline]');
