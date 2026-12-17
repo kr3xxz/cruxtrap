@@ -129,13 +129,6 @@ class EventSchema:
     mitre_technique_id: str = ""
     mitre_technique_name: str = ""
     mitre_tactic: str = ""
-    country: str = ""
-    city: str = ""
-    is_tor: bool = False
-    is_scanner: bool = False
-    is_proxy: bool = False
-    asn: str = ""
-    as_org: str = ""
     anomaly_score: float = 0.0
     tool_name: str = ""
 
@@ -173,7 +166,7 @@ class EventSchema:
                     parsed[k] = float(v) if v else 0.0
                 except (ValueError, TypeError):
                     parsed[k] = 0.0
-            elif k in ("is_demo", "is_tor", "is_scanner", "is_proxy"):
+            elif k == "is_demo":
                 parsed[k] = v.lower() in ("true", "1", "yes") if isinstance(v, str) else bool(v)
             else:
                 parsed[k] = v

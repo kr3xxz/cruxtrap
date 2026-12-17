@@ -34,7 +34,7 @@
                 <div class="nav-label" style="padding:0 0 6px">Members</div>
                 <div class="members">
                     {% for m in members.get(c.id, []) %}
-                    <a class="member" href="/attackers/{{ m.src_ip }}">{{ threat(m.threat_level) }} <span class="ip">{{ m.src_ip }}</span><span class="muted">{{ m.country or '' }}</span></a>
+                    <a class="member" href="/attackers/{{ m.src_ip }}">{{ threat(m.threat_level) }} <span class="ip">{{ m.src_ip }}</span></a>
                     {% endfor %}
                 </div>
             </div>

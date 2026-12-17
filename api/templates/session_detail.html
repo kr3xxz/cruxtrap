@@ -29,7 +29,6 @@
 </div>
 
 <dl class="meta">
-    <div><dt>Origin</dt><dd>{{ session.country or 'Unknown' }}{% if session.city %}<span class="muted" style="font-weight:500">, {{ session.city }}</span>{% endif %}</dd></div>
     <div><dt>User</dt><dd class="mono">{{ session.username or '—' }}</dd></div>
     <div><dt>Login</dt><dd>{% if session.login_success %}<span class="pill pill-success">Accepted</span>{% elif session.login_attempts %}<span class="pill pill-warning">Rejected</span>{% else %}<span class="muted">None</span>{% endif %}
         <span class="muted" style="font-weight:500;font-size:12px">{{ session.login_attempts }} attempt{{ '' if session.login_attempts == 1 else 's' }}</span></dd></div>

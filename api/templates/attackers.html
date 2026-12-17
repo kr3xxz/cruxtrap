@@ -7,20 +7,19 @@
         <h1 class="page-title">Attackers</h1>
         <p class="page-sub">{{ attackers|length|num }} source address{{ '' if attackers|length == 1 else 'es' }}, most recently active first.</p>
     </div>
-    <div class="page-actions">{{ search('Filter by IP, country, user…', 'attackers-table') }}</div>
+    <div class="page-actions">{{ search('Filter by IP, user, protocol…', 'attackers-table') }}</div>
 </div>
 
 <div class="card">
     {% if attackers %}
     <div class="table-wrap">
     <table class="table" id="attackers-table">
-        <thead><tr><th>Threat</th><th>Address</th><th>Origin</th><th>Last user</th><th>Protocols</th><th class="r">Connections</th><th class="r">Commands</th><th class="r">Hostile</th><th>First seen</th><th>Last seen</th></tr></thead>
+        <thead><tr><th>Threat</th><th>Address</th><th>Last user</th><th>Protocols</th><th class="r">Connections</th><th class="r">Commands</th><th class="r">Hostile</th><th>First seen</th><th>Last seen</th></tr></thead>
         <tbody>
         {% for a in attackers %}
         <tr class="{{ 'is-hostile' if a.malicious }}" data-href="/attackers/{{ a.src_ip }}">
             <td>{{ threat(a.threat_level) }}</td>
             <td>{{ ip(a.src_ip) }}{% if a.campaign_id %}<div class="mono muted" style="font-size:11px">{{ a.campaign_id }}</div>{% endif %}</td>
-            <td>{{ a.country or '—' }}{% if a.city %}<div class="muted" style="font-size:12px">{{ a.city }}</div>{% endif %}</td>
             <td><span class="trunc mono" style="max-width:160px;font-size:12px">{{ a.username or '—' }}</span></td>
             <td><span style="display:inline-flex;gap:4px;flex-wrap:wrap">{% for p in a.protocols or [] %}{{ badge(p) }}{% endfor %}</span></td>
             <td class="r">{{ n(a.total_connections) }}</td>

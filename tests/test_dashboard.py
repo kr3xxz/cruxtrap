@@ -1,5 +1,6 @@
 """Render every dashboard page against canned rows (no database needed)."""
 
+import re
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -10,13 +11,13 @@ from api import main
 NOW = datetime.now(timezone.utc)
 SESSION = {
     "id": "6907f590-c3cb-535d-ada3-dc3df9cfb1d2", "src_ip": "203.0.113.7", "username": "root",
-    "protocol": "mysql", "country": "Brazil", "city": "São Paulo", "commands_count": 3,
+    "protocol": "mysql", "commands_count": 3,
     "malicious_count": 1, "login_attempts": 1, "login_success": True, "start_time": NOW,
     "end_time": NOW, "duration_seconds": 75,
 }
-ATTACKER = {"src_ip": "203.0.113.7", "username": "root", "country": "Brazil", "city": None,
+ATTACKER = {"src_ip": "203.0.113.7", "username": "root",
             "protocols": ["mysql", "ssh"], "total_connections": 4, "total_commands": 9,
-            "first_seen": NOW, "last_seen": NOW, "is_tor": False, "is_scanner": False, "malicious": 1,
+            "first_seen": NOW, "last_seen": NOW, "malicious": 1,
             "threat_level": "critical", "labels": ["lateral_movement", "used_breadcrumb"],
             "kill_chain": ["Initial Access", "Lateral Movement"], "campaign_id": "CMP-1"}
 CAMPAIGN = {"id": "CMP-1", "first_seen": NOW, "last_seen": NOW, "ip_count": 2, "session_count": 3,
@@ -66,8 +67,6 @@ async def fake_rows(query, *args):
                  "malicious": 2, "hostile": 1, "last_seen": NOW}]
     if "s.protocol, a.rl_action" in query:
         return [{"protocol": "ssh", "rl_action": "FAKE", "c": 3}, {"protocol": "ssh", "rl_action": "BLOCK", "c": 1}]
-    if "country" in query and "GROUP BY 1" in query:
-        return [{"country": "Brazil", "attackers": 3}]
     return [GENERIC]
 
 
@@ -256,3 +255,19 @@ def test_clock_times_are_left_to_the_browser(client):
     attacker = client.get("/attackers/203.0.113.7").text
     story = attacker[attacker.index('class="story"'):attacker.index('</ol>', attacker.index('class="story"'))]
     assert 'data-clock="hms"' in story
+
+
+def test_no_geolocation_left_in_the_dashboard(client, monkeypatch):
+    # GeoIP was removed from the project: no page may query or show a location.
+    def strict(fake):
+        async def call(sql, *args):
+            assert not re.search(r"\b(country|city)\b", sql), sql[:120]
+            return await fake(sql, *args)
+        return call
+    monkeypatch.setattr(main, "fetch_row", strict(fake_row))
+    monkeypatch.setattr(main, "fetch_rows", strict(fake_rows))
+    for path in ("/", "/sessions", f"/sessions/{SESSION['id']}", "/attackers", "/attackers/203.0.113.7",
+                 "/campaigns", "/captures", "/api/stats"):
+        r = client.get(path)
+        assert r.status_code == 200, path
+        assert "Top origins" not in r.text and ">Origin<" not in r.text and "country" not in r.text.lower(), path

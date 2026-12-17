@@ -136,7 +136,7 @@
             <tr class="{{ 'is-hostile' if s.malicious_count }}" data-href="/sessions/{{ s.id }}">
                 <td>{{ sid(s.id) }}</td>
                 <td>{{ badge(s.protocol) }}</td>
-                <td>{{ ip(s.src_ip) }}{% if s.country %}<div class="muted" style="font-size:12px">{{ s.country }}</div>{% endif %}</td>
+                <td>{{ ip(s.src_ip) }}</td>
                 <td><span class="trunc" style="max-width:110px" title="{{ s.username or '' }}">{{ s.username or '—' }}</span></td>
                 <td class="r">{{ n(s.commands_count) }}</td>
                 <td class="r">{{ n(s.malicious_count, hostile=True) }}</td>
@@ -165,19 +165,17 @@
     </div>
 </section>
 
-<section class="section grid grid-2-1">
-<div class="card">
+<section class="section card">
     <div class="card-head"><h2>{{ icon('crosshair') }} Most active attackers</h2><a href="/attackers" class="text-2" style="font-size:13px">View all</a></div>
     {% if top_attackers %}
     <div class="table-wrap">
     <table class="table">
-        <thead><tr><th>Threat</th><th>Address</th><th>Origin</th><th>Protocols</th><th class="r">Connections</th><th class="r">Commands</th><th>Last seen</th></tr></thead>
+        <thead><tr><th>Threat</th><th>Address</th><th>Protocols</th><th class="r">Connections</th><th class="r">Commands</th><th>Last seen</th></tr></thead>
         <tbody>
         {% for a in top_attackers %}
         <tr data-href="/attackers/{{ a.src_ip }}">
             <td>{{ threat(a.threat_level) }}</td>
             <td>{{ ip(a.src_ip) }}{% if a.campaign_id %}<div class="mono muted" style="font-size:11px">{{ a.campaign_id }}</div>{% endif %}</td>
-            <td>{{ a.country or '—' }}</td>
             <td><span style="display:inline-flex;gap:4px;flex-wrap:wrap">{% for p in a.protocols or [] %}{{ badge(p) }}{% endfor %}</span></td>
             <td class="r">{{ n(a.total_connections) }}</td>
             <td class="r">{{ n(a.total_commands) }}</td>
@@ -188,21 +186,5 @@
     </table>
     </div>
     {% else %}{{ empty('crosshair', 'No attackers yet') }}{% endif %}
-</div>
-    <div class="card">
-        <div class="card-head"><h2>{{ icon('globe') }} Top origins</h2></div>
-        <div class="card-body">
-            {% if countries %}
-            <div class="hlist">
-                {% for c in countries %}
-                <div class="hrow">
-                    <div class="hrow-top"><span>{{ c.country }}</span><span>{{ c.attackers|num }}</span></div>
-                    <div class="track"><i style="--v:{{ c.attackers }};--max:{{ countries_max }};--n:{{ loop.index0 }}"></i></div>
-                </div>
-                {% endfor %}
-            </div>
-            {% else %}{{ empty('globe', 'No attackers yet') }}{% endif %}
-        </div>
-    </div>
 </section>
 {% endblock %}

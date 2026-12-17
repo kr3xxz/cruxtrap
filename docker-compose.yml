@@ -174,9 +174,6 @@ services:
         condition: service_healthy
     environment:
       <<: [*postgres-env, *redis-env]
-      GEOIP_DB: /var/lib/GeoIP/GeoLite2-City.mmdb
-    volumes:
-      - ./geoip/GeoLite2-City.mmdb:/var/lib/GeoIP/GeoLite2-City.mmdb:ro
     networks:
       - ingest
       - storage

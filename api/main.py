@@ -219,21 +219,17 @@ async def stats_page(request: Request):
     activity = await activity_buckets("24h")
     hostile_feed = await fetch_rows("""
         SELECT a.session_id, a.action_type, a.command, a.rl_pattern, a.rl_action, a.created_at,
-               s.src_ip, s.protocol, s.country
+               s.src_ip, s.protocol
         FROM session_actions a JOIN sessions s ON s.id = a.session_id
         WHERE a.is_malicious
         ORDER BY a.created_at DESC LIMIT 8
     """)
-    countries = await fetch_rows("""
-        SELECT COALESCE(country, 'Unknown') AS country, COUNT(*) AS attackers
-        FROM attackers GROUP BY 1 ORDER BY attackers DESC, country LIMIT 6
-    """)
     recent_sessions = await fetch_rows(
-        "SELECT id, src_ip, username, protocol, country, commands_count, malicious_count, start_time, duration_seconds "
+        "SELECT id, src_ip, username, protocol, commands_count, malicious_count, start_time, duration_seconds "
         "FROM sessions ORDER BY start_time DESC NULLS LAST LIMIT 10"
     )
     top_attackers = await fetch_rows(
-        "SELECT src_ip, country, protocols, total_connections, total_commands, last_seen, threat_level, campaign_id "
+        "SELECT src_ip, protocols, total_connections, total_commands, last_seen, threat_level, campaign_id "
         "FROM attackers ORDER BY array_position(ARRAY['critical','high','medium','low'], threat_level), "
         "total_connections DESC LIMIT 8"
     )
@@ -249,8 +245,6 @@ async def stats_page(request: Request):
         "activity": activity,
         "activity_max": max([r["sessions"] for r in activity] + [1]),
         "hostile_feed": hostile_feed,
-        "countries": countries,
-        "countries_max": max([r["attackers"] for r in countries] + [1]),
         "recent_sessions": recent_sessions,
         "top_attackers": top_attackers,
         "map_hosts": infra.internal_hosts_table(),
@@ -261,7 +255,7 @@ async def stats_page(request: Request):
 async def sessions_page(request: Request, protocol: Optional[str] = None):
     proto = _protocol_filter(protocol)
     sessions = await fetch_rows(
-        "SELECT id, src_ip, username, protocol, country, commands_count, malicious_count, login_attempts, "
+        "SELECT id, src_ip, username, protocol, commands_count, malicious_count, login_attempts, "
         "login_success, start_time, end_time, duration_seconds FROM sessions "
         "WHERE ($1::text IS NULL OR protocol = $1) "
         "ORDER BY start_time DESC NULLS LAST LIMIT 200", proto
@@ -296,7 +290,7 @@ async def session_detail_page(request: Request, session_id: str):
 @app.get("/attackers", response_class=HTMLResponse)
 async def attackers_page(request: Request):
     attackers = await fetch_rows("""
-        SELECT a.id, a.src_ip, a.username, a.country, a.city, a.protocols, a.total_connections,
+        SELECT a.id, a.src_ip, a.username, a.protocols, a.total_connections,
                a.total_commands, a.first_seen, a.last_seen, a.threat_level, a.labels, a.campaign_id,
                COALESCE((SELECT SUM(malicious_count) FROM sessions s WHERE s.src_ip = a.src_ip), 0) AS malicious
         FROM attackers a ORDER BY a.last_seen DESC NULLS LAST LIMIT 200
@@ -353,7 +347,7 @@ async def attacker_profile_page(request: Request, ip: str):
     campaign = await fetch_row("SELECT * FROM campaigns WHERE id = $1", attacker["campaign_id"]) \
         if attacker["campaign_id"] else None
     peers = await fetch_rows(
-        "SELECT src_ip, country, threat_level FROM attackers WHERE campaign_id = $1 AND src_ip <> $2 LIMIT 20",
+        "SELECT src_ip, threat_level FROM attackers WHERE campaign_id = $1 AND src_ip <> $2 LIMIT 20",
         attacker["campaign_id"], ip) if attacker["campaign_id"] else []
     timeline = [dict(r) for r in timeline]
     groups: dict = {}
@@ -416,7 +410,7 @@ async def credentials_page(request: Request, protocol: Optional[str] = None):
 async def captures_page(request: Request):
     """Things attackers handed us: emails (SMTP), SQL (MySQL), file transfers (FTP)."""
     mails = await fetch_rows("""
-        SELECT a.session_id, s.src_ip, s.country, a.details, a.created_at
+        SELECT a.session_id, s.src_ip, a.details, a.created_at
         FROM session_actions a JOIN sessions s ON s.id = a.session_id
         WHERE a.action_type = 'mail_captured'
         ORDER BY a.created_at DESC LIMIT 50
@@ -529,7 +523,7 @@ async def alerts_page(request: Request, severity: Optional[str] = None):
 async def campaigns_page(request: Request):
     campaigns = await fetch_rows("SELECT * FROM campaigns ORDER BY last_seen DESC NULLS LAST LIMIT 100")
     members = await fetch_rows("""
-        SELECT campaign_id, src_ip, country, threat_level, protocols, total_connections
+        SELECT campaign_id, src_ip, threat_level, protocols, total_connections
         FROM attackers WHERE campaign_id IS NOT NULL ORDER BY campaign_id, total_connections DESC
     """)
     by_campaign: dict[str, list] = {}
@@ -676,7 +670,7 @@ async def api_map(minutes: int = 15):
 async def api_stats():
     t = await totals()
     recent = await fetch_rows(
-        "SELECT id, src_ip, username, protocol, country, commands_count, start_time, duration_seconds "
+        "SELECT id, src_ip, username, protocol, commands_count, start_time, duration_seconds "
         "FROM sessions ORDER BY start_time DESC NULLS LAST LIMIT 5"
     )
     return {
@@ -698,7 +692,6 @@ async def api_stats():
                 "src_ip": r["src_ip"],
                 "username": r["username"],
                 "protocol": r["protocol"],
-                "country": r["country"],
                 "commands_count": r["commands_count"],
                 "start_time": r["start_time"].isoformat() if r["start_time"] else None,
                 "duration_seconds": r["duration_seconds"],

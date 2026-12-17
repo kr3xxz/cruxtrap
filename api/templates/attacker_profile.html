@@ -7,11 +7,8 @@
     <div>
         <h1 class="page-title"><span class="mono" style="font-size:22px">{{ attacker.src_ip }}</span> {{ copy(attacker.src_ip, 'Copy IP address') }}
             {{ threat(attacker.threat_level) }}
-            {% if attacker.is_tor %}<span class="pill pill-warning">Tor exit</span>{% endif %}
-            {% if attacker.is_scanner %}<span class="pill pill-info">Scanner</span>{% endif %}
         </h1>
-        <p class="page-sub">{{ attacker.country or 'Unknown origin' }}{% if attacker.city %}, {{ attacker.city }}{% endif %}
-            {% if attacker.protocols %} · <span style="display:inline-flex;gap:4px;vertical-align:middle">{% for p in attacker.protocols %}{{ badge(p) }}{% endfor %}</span>{% endif %}</p>
+        <p class="page-sub">{% if attacker.protocols %}Seen on {{ attacker.protocols|length }} protocol{{ '' if attacker.protocols|length == 1 else 's' }} · <span style="display:inline-flex;gap:4px;vertical-align:middle">{% for p in attacker.protocols %}{{ badge(p) }}{% endfor %}</span>{% else %}No protocol activity yet{% endif %}</p>
         {% if attacker.labels %}<div class="label-row">{{ labels(attacker.labels) }}</div>{% endif %}
     </div>
 </div>

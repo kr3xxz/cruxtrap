@@ -10,7 +10,7 @@ learns how to keep attackers talking, and turns their actions into an attack sto
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-92%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/tests-94%20passing-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 <img src="assets/screenshots/overview.png" alt="CruxTrap dashboard overview" width="100%">
@@ -51,8 +51,8 @@ what they downloaded and where they tried to go next.
 
 ## Highlights
 
-- **Six real protocols**: SSH, Telnet, FTP, SMTP, MySQL and RDP, convincing
-  enough for real tools such as OpenSSH, FreeRDP, `mysql`, `swaks` and `nmap`.
+- **Six protocols**: SSH, Telnet, FTP, SMTP, MySQL and RDP, each emulated at
+  the protocol level.
 - **One believable company**: 10 hosts on `10.20.x.x`, staff accounts, an
   Active Directory domain, and company files on every server.
 - **Breadcrumbs and lateral movement**: five planted credentials lead from one
@@ -114,7 +114,7 @@ flowchart LR
     H -- events --> R[(Redis stream)]
     SSH <-. shared Q-table .-> R
     TEL <-. shared Q-table .-> R
-    R --> P[Pipeline<br>GeoIP, ATT&CK,<br>alerts, campaigns]
+    R --> P[Pipeline<br>ATT&CK, alerts,<br>campaigns]
     P --> DB[(PostgreSQL)]
     DB --> D[Dashboard<br>FastAPI]
 ```
@@ -123,8 +123,8 @@ flowchart LR
    query, email and file transfer becomes an event on the Redis stream
    `honeypot:events`.
 2. The **pipeline** (`pipeline/enricher.py`) reads the stream as a consumer
-   group. It adds GeoIP data, maps each action to an ATT&CK technique, raises
-   alerts and records indicators, then writes everything to PostgreSQL. Every
+   group. It maps each action to an ATT&CK technique, raises alerts and
+   records indicators, then writes everything to PostgreSQL. Every
    30 seconds it recomputes kill chains, threat levels and campaigns.
 3. The **dashboard** (`api/`) reads PostgreSQL and updates itself live.
 
@@ -181,10 +181,6 @@ Every attempt is logged as a `lateral_movement` event.
 | **SMTP** | Postfix open relay | AUTH credentials, sender, recipients, subject, URLs and body preview; nothing is ever delivered |
 | **MySQL** | MySQL 8.0 wire protocol | usernames, the challenge-response hash, every query; flags file read/write, UDF exec and credential dumps; recognises planted passwords |
 | **RDP** | Windows terminal server | X.224, then TLS, then CredSSP (NLA), then NTLM logon: username, domain, workstation, and whether a planted password was used. No crackable hash is stored |
-
-The RDP service answers scanners as a real server would: `nmap
-rdp-ntlm-info` reports `TS-01 / corp.northbridge.local`, and FreeRDP gets a
-normal "logon failure".
 
 ### Correlation engine
 
@@ -322,9 +318,6 @@ Settings live in `.env`. The main ones:
 | `FTP_MASQUERADE_ADDRESS` | (empty) | Public IP announced for passive FTP when exposed to the internet |
 | `RL_CONTROL_SHARE` | `0.15` | Share of SSH/Telnet sessions in the static control group |
 
-The GeoIP database (`geoip/GeoLite2-City.mmdb`, MaxMind GeoLite2) is mounted
-into the pipeline.
-
 ## Dashboard
 
 | Page | What it shows |
@@ -373,13 +366,13 @@ the collected data, which includes attacker IP addresses, as sensitive.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest          # 92 tests; protocol tests run the honeypots in-process, no Docker needed
+pytest          # 94 tests; protocol tests run the honeypots in-process, no Docker needed
 ruff check .
 ```
 
-The tests drive every honeypot with real client libraries (asyncssh, ftplib,
-smtplib, PyMySQL and a CredSSP/NTLM client). They also cover the Q-learning
-agent, the correlation rules, the attack story and every dashboard page.
+The tests start each honeypot in-process and check what it records. They also
+cover the Q-learning agent, the correlation rules, the attack story and every
+dashboard page.
 
 ## Project structure
 
@@ -398,7 +391,6 @@ cruxtrap/
 ├── api/                    # FastAPI dashboard: templates, static JS/CSS, attack story
 ├── db/schema.sql           # PostgreSQL schema (6 tables)
 ├── tests/                  # pytest suite
-├── geoip/                  # GeoLite2-City database
 ├── assets/screenshots/     # images used in this README
 └── docker-compose.yml
 ```

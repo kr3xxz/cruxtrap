@@ -13,7 +13,6 @@ from pipeline.connection_manager import CONNECTION_ERRORS, get_connection_manage
 
 logger = logging.getLogger("pipeline.enricher")
 
-GEOIP_DB = os.environ.get("GEOIP_DB", "/var/lib/GeoIP/GeoLite2-City.mmdb")
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
 REDIS_PORT = int(os.environ.get("REDIS_PORT", 6379))
 
@@ -37,42 +36,6 @@ SESSION_ACTION_MAP = {
     "cowrie.keystroke.input": "keystroke",
     "cowrie.client.version": "connection",
 }
-
-
-class GeoIP:
-    def __init__(self):
-        self._reader = None
-
-    async def initialize(self):
-        try:
-            import geoip2.database
-            if os.path.exists(GEOIP_DB):
-                self._reader = geoip2.database.Reader(GEOIP_DB)
-                logger.info("GeoIP loaded from %s", GEOIP_DB)
-            else:
-                logger.info("GeoIP db not found at %s", GEOIP_DB)
-        except ImportError:
-            logger.info("geoip2 not installed")
-
-    def lookup(self, ip: str) -> dict:
-        result = {"country": None, "city": None}
-        try:
-            import ipaddress
-            if ipaddress.ip_address(ip).is_private:
-                result["country"] = "Local"
-                result["city"] = "Private Network"
-                return result
-        except ValueError:
-            result["country"] = "Unknown"
-            return result
-        if self._reader:
-            try:
-                r = self._reader.city(ip)
-                result["country"] = r.country.name
-                result["city"] = r.city.name
-            except Exception:
-                pass
-        return result
 
 
 async def ensure_pg_schema(conn):
@@ -104,8 +67,6 @@ async def process_stream(stop: asyncio.Event):
     cm = get_connection_manager()
     redis_conn = await cm.get_redis()
     pg_conn = await cm.get_pg_connection()
-    geoip = GeoIP()
-    await geoip.initialize()
     await ensure_pg_schema(pg_conn)
     await ensure_group(redis_conn)
     logger.info("Consuming %s as %s", STREAM, CONSUMER)
@@ -156,7 +117,7 @@ async def process_stream(stop: asyncio.Event):
                 continue
             # Connection errors propagate: the message stays pending and is
             # retried after main() reconnects. Anything else is a bad event.
-            await process_event(msg_id, msg_data, redis_conn, pg_conn, geoip)
+            await process_event(msg_id, msg_data, redis_conn, pg_conn)
             if stop.is_set():
                 return
 
@@ -272,7 +233,7 @@ def normalize_event(event: dict) -> dict:
     }
 
 
-async def process_event(msg_id, msg_data, redis_conn, pg_conn, geoip):
+async def process_event(msg_id, msg_data, redis_conn, pg_conn):
     event = dict(msg_data)
     ip = event.get("src_ip", "")
     if ip in SKIPPED_SOURCES or event.get("origin", "attacker") in SKIPPED_ORIGINS:
@@ -280,9 +241,6 @@ async def process_event(msg_id, msg_data, redis_conn, pg_conn, geoip):
         return
 
     try:
-        geo = geoip.lookup(ip)
-        event["country"] = geo["country"]
-        event["city"] = geo["city"]
         ev = normalize_event(event)
         event["data"] = ev["data"]
         when = _event_time(event.get("timestamp"), datetime.now(timezone.utc))
@@ -292,9 +250,9 @@ async def process_event(msg_id, msg_data, redis_conn, pg_conn, geoip):
         async with pg_conn.transaction():
             new_session = False
             if ev["session_id"]:
-                new_session = await upsert_session(pg_conn, ev, ip, geo, when)
+                new_session = await upsert_session(pg_conn, ev, ip, when)
                 await insert_action(pg_conn, ev, when)
-            await upsert_attacker(pg_conn, ip, ev, geo, new_session, when)
+            await upsert_attacker(pg_conn, ip, ev, new_session, when)
             await correlation.store_event_correlations(pg_conn, ev, ip, when)
     except CONNECTION_ERRORS:
         raise  # leave it pending; retried after reconnecting
@@ -313,51 +271,46 @@ async def process_event(msg_id, msg_data, redis_conn, pg_conn, geoip):
     await ack(redis_conn, msg_id)
 
 
-async def upsert_attacker(pg_conn, ip, ev, geo, new_session, now):
+async def upsert_attacker(pg_conn, ip, ev, new_session, now):
     """One connection per new session; events without a session only refresh last_seen."""
     await pg_conn.execute("""
-        INSERT INTO attackers (src_ip, username, country, city, total_connections, total_commands,
+        INSERT INTO attackers (src_ip, username, total_connections, total_commands,
                                protocols, first_seen, last_seen)
-        VALUES ($1, $2, $3, $4, $5, $6, ARRAY[$7]::TEXT[], $8, $8)
+        VALUES ($1, $2, $3, $4, ARRAY[$5]::TEXT[], $6, $6)
         ON CONFLICT (src_ip) DO UPDATE SET
             username = COALESCE(NULLIF($2, ''), attackers.username),
-            country = COALESCE($3, attackers.country),
-            city = COALESCE($4, attackers.city),
-            total_connections = attackers.total_connections + $5,
-            total_commands = attackers.total_commands + $6,
-            protocols = CASE WHEN $7 = ANY(attackers.protocols) THEN attackers.protocols
-                             ELSE array_append(attackers.protocols, $7) END,
-            first_seen = LEAST(attackers.first_seen, $8),
-            last_seen = GREATEST(attackers.last_seen, $8)
-    """, ip, ev["username"], geo.get("country"), geo.get("city"),
-       int(new_session), int(ev["is_command"]), ev["protocol"], now)
+            total_connections = attackers.total_connections + $3,
+            total_commands = attackers.total_commands + $4,
+            protocols = CASE WHEN $5 = ANY(attackers.protocols) THEN attackers.protocols
+                             ELSE array_append(attackers.protocols, $5) END,
+            first_seen = LEAST(attackers.first_seen, $6),
+            last_seen = GREATEST(attackers.last_seen, $6)
+    """, ip, ev["username"], int(new_session), int(ev["is_command"]), ev["protocol"], now)
 
 
-async def upsert_session(pg_conn, ev, ip, geo, now) -> bool:
+async def upsert_session(pg_conn, ev, ip, now) -> bool:
     """Create or update the session row; returns True when the session is new."""
     row = await pg_conn.fetchrow("""
-        INSERT INTO sessions (id, src_ip, username, honeypot, protocol, country, city,
+        INSERT INTO sessions (id, src_ip, username, honeypot, protocol,
                               commands_count, login_attempts, login_success,
                               malicious_count, start_time, end_time, policy, profile)
-        VALUES ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, $11, $11, NULLIF($12, ''), NULLIF($13, ''))
+        VALUES ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $9, NULLIF($10, ''), NULLIF($11, ''))
         ON CONFLICT (id) DO UPDATE SET
-            policy = COALESCE(sessions.policy, NULLIF($12, '')),
+            policy = COALESCE(sessions.policy, NULLIF($10, '')),
             -- once the agent has seen a human, the session stays 'human'
-            profile = CASE WHEN sessions.profile = 'human' OR $13 = 'human' THEN 'human'
-                           ELSE COALESCE(NULLIF($13, ''), sessions.profile) END,
+            profile = CASE WHEN sessions.profile = 'human' OR $11 = 'human' THEN 'human'
+                           ELSE COALESCE(NULLIF($11, ''), sessions.profile) END,
             username = COALESCE(NULLIF($3, ''), sessions.username),
-            country = COALESCE($5, sessions.country),
-            city = COALESCE($6, sessions.city),
-            commands_count = sessions.commands_count + $7,
-            login_attempts = sessions.login_attempts + $8,
-            login_success = sessions.login_success OR $9,
-            malicious_count = sessions.malicious_count + $10,
-            start_time = LEAST(sessions.start_time, $11),
-            end_time = GREATEST(sessions.end_time, $11),
-            duration_seconds = EXTRACT(EPOCH FROM (GREATEST(sessions.end_time, $11)
-                                                   - LEAST(sessions.start_time, $11)))::INTEGER
+            commands_count = sessions.commands_count + $5,
+            login_attempts = sessions.login_attempts + $6,
+            login_success = sessions.login_success OR $7,
+            malicious_count = sessions.malicious_count + $8,
+            start_time = LEAST(sessions.start_time, $9),
+            end_time = GREATEST(sessions.end_time, $9),
+            duration_seconds = EXTRACT(EPOCH FROM (GREATEST(sessions.end_time, $9)
+                                                   - LEAST(sessions.start_time, $9)))::INTEGER
         RETURNING (xmax = 0) AS inserted
-    """, ev["session_id"], ip, ev["username"], ev["protocol"], geo.get("country"), geo.get("city"),
+    """, ev["session_id"], ip, ev["username"], ev["protocol"],
        int(ev["is_command"]), int(ev["is_login_attempt"]), ev["is_login_success"],
        int(ev["is_malicious"]), now, ev["policy"], ev["rl_state"].rsplit("|", 1)[-1] if ev["rl_state"].count("|") >= 2 else "")
     return bool(row and row["inserted"])
