@@ -25,6 +25,27 @@
     <div><dt>Last seen</dt><dd style="font-weight:500;font-size:13px">{{ abstime(attacker.last_seen) }}</dd></div>
 </dl>
 
+{% if story %}
+<section class="section card" aria-labelledby="story-title">
+    <div class="card-head"><h2 id="story-title">{{ icon('route') }} How the attack unfolded</h2>
+        <span class="muted" style="font-size:12.5px">{{ story|length }} stage{{ '' if story|length == 1 else 's' }} · first time each tactic appeared</span></div>
+    <ol class="story">
+        {% for st in story %}
+        <li class="story-step" style="--k:{{ loop.index0 }}">
+            <a href="/sessions/{{ st.session_id }}">
+                <span class="story-n">{{ loop.index }}</span>
+                <span class="story-tactic">{{ st.tactic }}</span>
+                <span class="story-title">{{ st.title }}</span>
+                {% if st.detail %}<code class="story-detail" title="{{ st.detail }}">{{ st.detail }}</code>{% endif %}
+                <span class="story-meta">{% if st.protocol %}{{ badge(st.protocol) }}{% endif %}{% if st.host %}<span class="mono">{{ st.host }}</span>{% endif %}
+                    {% if st.time %}<time datetime="{{ st.time.isoformat() }}">{{ st.time.strftime('%H:%M:%S') }}</time>{% endif %}</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ol>
+</section>
+{% endif %}
+
 <section class="section card">
     <div class="card-head"><h2>{{ icon('route') }} Kill chain <span class="muted" style="font-weight:500">{{ (attacker.kill_chain or [])|length }} of {{ TACTICS|length }} ATT&amp;CK tactics reached</span></h2>
         {% if campaign %}<a class="pill pill-accent" href="/campaigns">{{ icon('link', 'icon-sm') }} {{ campaign.id }} · {{ campaign.ip_count }} IPs</a>{% endif %}</div>
@@ -33,63 +54,56 @@
     </div>
 </section>
 
-{% if alerts %}
 <section class="section card">
-    <div class="card-head"><h2>{{ icon('bell') }} Alerts <span class="muted" style="font-weight:500">{{ alerts|length }}</span></h2></div>
-    <div class="feed">
-        {% for a in alerts %}
-        <a class="feed-item alert-item sev-{{ a.severity }}" href="{{ '/sessions/' ~ a.session_id if a.session_id else '/alerts' }}" style="--k:{{ loop.index0 }}">
-            <span class="sev sev-{{ a.severity }}">{{ a.severity|capitalize }}</span>
-            <span class="feed-main"><span class="alert-title">{{ a.title }}</span><span class="feed-meta">{{ a.kind|replace('_', ' ') }} · {{ reltime(a.created_at) }}</span></span>
-        </a>
-        {% endfor %}
+    <div class="tabs" role="tablist" aria-label="Attacker details" style="padding:0 12px;margin:0">
+        <button class="tab" role="tab" id="tab-timeline" aria-controls="panel-timeline" aria-selected="true">{{ icon('activity', 'icon-sm') }} Timeline <span class="n">{{ timeline|length }}</span></button>
+        <button class="tab" role="tab" id="tab-credentials" aria-controls="panel-credentials" aria-selected="false" tabindex="-1">{{ icon('key', 'icon-sm') }} Credentials <span class="n">{{ credentials|length }}</span></button>
+        <button class="tab" role="tab" id="tab-sessions" aria-controls="panel-sessions" aria-selected="false" tabindex="-1">{{ icon('terminal', 'icon-sm') }} Sessions <span class="n">{{ session_count|num }}</span></button>
+        <button class="tab" role="tab" id="tab-alerts" aria-controls="panel-alerts" aria-selected="false" tabindex="-1">{{ icon('bell', 'icon-sm') }} Alerts <span class="n">{{ alerts|length }}</span></button>
+        <span class="tab-ink" aria-hidden="true"></span>
     </div>
-</section>
-{% endif %}
 
-<section class="section card">
-    <div class="card-head"><h2>{{ icon('activity') }} Attack timeline <span class="muted" style="font-weight:500">every action across all protocols</span></h2></div>
-    {% if timeline %}
-    <ol class="xtl">
-        {% for e in timeline %}
-        <li class="xtl-item{{ ' is-hostile' if e.is_malicious }}">
-            <time class="xtl-time mono" datetime="{{ e.timestamp.isoformat() if e.timestamp else '' }}">{{ e.timestamp.strftime('%H:%M:%S') if e.timestamp else '' }}</time>
-            <span class="xtl-dot {{ e.protocol }}"></span>
-            <div class="xtl-body">
-                <div class="xtl-head">{{ badge(e.protocol) }}<span class="xtl-type">{{ e.action_type|replace('_', ' ') }}</span>
-                    {% if e.host %}<span class="muted mono" style="font-size:11.5px">on {{ e.host }}</span>{% endif %}
-                    {{ technique(e.mitre_technique) }}
-                    {% if e.breadcrumb %}<span class="pill pill-danger">breadcrumb: {{ e.breadcrumb }}</span>{% endif %}
-                    <a class="muted" style="margin-left:auto;font-size:12px" href="/sessions/{{ e.session_id }}">session →</a></div>
-                {% if e.action_type == 'lateral_movement' %}<div class="mono" style="font-size:12.5px">ssh {{ e.username }}@{{ e.to_host }} — {{ 'logged in' if e.success == 'true' else 'failed' }}</div>
-                {% elif e.command %}<code class="cmd xtl-cmd">{{ e.command[:200] }}</code>
-                {% elif e.username %}<div class="mono muted" style="font-size:12.5px">user {{ e.username }}</div>{% endif %}
-            </div>
-        </li>
+    <div role="tabpanel" id="panel-timeline" aria-labelledby="tab-timeline">
+        {% if groups %}
+        <div class="panel-bar"><span class="muted">{{ groups|length }} session{{ '' if groups|length == 1 else 's' }} · {{ timeline|length }} actions across every protocol</span>
+            {% if groups|length > 1 %}<button class="btn btn-xs" type="button" data-expand-all>{{ icon('chevron', 'icon-sm') }} <span>Expand all</span></button>{% endif %}</div>
+        <div class="sgroups">
+        {% for g in groups %}
+        <details class="sgroup"{% if loop.first %} open{% endif %}>
+            <summary>
+                <span class="sgroup-chev">{{ icon('chevron', 'icon-sm') }}</span>
+                {{ badge(g.protocol) }}
+                <span class="mono sgroup-id">{{ g.session_id[:8] }}</span>
+                {% if g.hosts %}<span class="muted mono" style="font-size:12px">{{ g.hosts|join(' → ') }}</span>{% endif %}
+                <span class="sgroup-stats"><span>{{ g['items']|length }} action{{ '' if g['items']|length == 1 else 's' }}</span>
+                    {% if g.hostile %}<span class="pill pill-danger">{{ g.hostile }} hostile</span>{% endif %}
+                    {% if g.start %}<time class="muted" datetime="{{ g.start.isoformat() }}">{{ g.start.strftime('%H:%M:%S') }}</time>{% endif %}
+                    <a class="btn btn-xs btn-ghost" href="/sessions/{{ g.session_id }}">Open {{ icon('chevron', 'icon-sm') }}</a></span>
+            </summary>
+            <ol class="xtl">
+                {% for e in g['items'] %}
+                <li class="xtl-item{{ ' is-hostile' if e.is_malicious }}" style="--k:{{ loop.index0 }}">
+                    <time class="xtl-time mono" datetime="{{ e.timestamp.isoformat() if e.timestamp else '' }}">{{ e.timestamp.strftime('%H:%M:%S') if e.timestamp else '' }}</time>
+                    <span class="xtl-dot {{ e.protocol }}"></span>
+                    <div class="xtl-body">
+                        <div class="xtl-head"><span class="xtl-type">{{ e.action_type|replace('_', ' ') }}</span>
+                            {% if e.host %}<span class="muted mono" style="font-size:11.5px">on {{ e.host }}</span>{% endif %}
+                            {{ technique(e.mitre_technique) }}
+                            {% if e.breadcrumb %}<span class="pill pill-danger">breadcrumb: {{ e.breadcrumb }}</span>{% endif %}</div>
+                        {% if e.action_type == 'lateral_movement' %}<div class="mono" style="font-size:12.5px">ssh {{ e.username }}@{{ e.to_host }} — {{ 'logged in' if e.success == 'true' else 'failed' }}</div>
+                        {% elif e.command %}<code class="cmd xtl-cmd">{{ e.command[:200] }}</code>
+                        {% elif e.username %}<div class="mono muted" style="font-size:12.5px">user {{ e.username }}</div>{% endif %}
+                    </div>
+                </li>
+                {% endfor %}
+            </ol>
+        </details>
         {% endfor %}
-    </ol>
-    {% else %}{{ empty('activity', 'No actions recorded') }}{% endif %}
-</section>
-
-<section class="section grid grid-1-1">
-    <div class="card">
-        <div class="card-head"><h2>{{ icon('alert') }} Hostile actions</h2></div>
-        {% if hostile %}
-        <div class="feed">
-            {% for h in hostile %}
-            <a class="feed-item" href="/sessions/{{ h.session_id }}" style="--k:{{ loop.index0 }}">
-                <span class="feed-icon">{{ icon('alert', 'icon-sm') }}</span>
-                <span class="feed-main">
-                    <code class="cmd" title="{{ h.command }}">{{ h.command or h.action_type }}</code>
-                    <span class="feed-meta">{{ badge(h.protocol) }}{% if h.rl_pattern and h.rl_pattern != 'none' %}<span>{{ h.rl_pattern|replace('_', ' ') }}</span>{% endif %}<span>{{ reltime(h.created_at) }}</span></span>
-                </span>
-            </a>
-            {% endfor %}
         </div>
-        {% else %}<div class="empty compact">{{ icon('shield') }}<strong>Nothing hostile from this address</strong></div>{% endif %}
+        {% else %}{{ empty('activity', 'No actions recorded') }}{% endif %}
     </div>
-    <div class="card">
-        <div class="card-head"><h2>{{ icon('key') }} Credentials tried</h2></div>
+
+    <div role="tabpanel" id="panel-credentials" aria-labelledby="tab-credentials" hidden>
         {% if credentials %}
         <div class="table-wrap">
         <table class="table">
@@ -109,30 +123,43 @@
         </div>
         {% else %}<div class="empty compact">{{ icon('key') }}<strong>No login attempts</strong></div>{% endif %}
     </div>
-</section>
 
-<section class="section card">
-    <div class="card-head"><h2>{{ icon('terminal') }} Sessions <span class="muted" style="font-weight:500">{{ session_count|num }}{% if session_count > sessions|length %} · newest {{ sessions|length }} shown{% endif %}</span></h2></div>
-    {% if sessions %}
-    <div class="table-wrap">
-    <table class="table">
-        <thead><tr><th>Session</th><th>Protocol</th><th>User</th><th>Login</th><th class="r">Cmds</th><th class="r">Hostile</th><th class="r">Duration</th><th>Started</th></tr></thead>
-        <tbody>
-        {% for s in sessions %}
-        <tr class="{{ 'is-hostile' if s.malicious_count }}" data-href="/sessions/{{ s.id }}">
-            <td>{{ sid(s.id) }}</td>
-            <td>{{ badge(s.protocol) }}</td>
-            <td><span class="trunc" style="max-width:180px">{{ s.username or '—' }}</span></td>
-            <td>{% if s.login_success %}<span class="pill pill-success">Accepted</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-            <td class="r">{{ n(s.commands_count) }}</td>
-            <td class="r">{{ n(s.malicious_count, hostile=True) }}</td>
-            <td class="r">{{ s.duration_seconds|dur }}</td>
-            <td>{{ reltime(s.start_time) }}</td>
-        </tr>
-        {% endfor %}
-        </tbody>
-    </table>
+    <div role="tabpanel" id="panel-sessions" aria-labelledby="tab-sessions" hidden>
+        {% if sessions %}
+        <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Session</th><th>Protocol</th><th>User</th><th>Login</th><th class="r">Cmds</th><th class="r">Hostile</th><th class="r">Duration</th><th>Started</th></tr></thead>
+            <tbody>
+            {% for s in sessions %}
+            <tr class="{{ 'is-hostile' if s.malicious_count }}" data-href="/sessions/{{ s.id }}">
+                <td>{{ sid(s.id) }}</td>
+                <td>{{ badge(s.protocol) }}</td>
+                <td><span class="trunc" style="max-width:180px">{{ s.username or '—' }}</span></td>
+                <td>{% if s.login_success %}<span class="pill pill-success">Accepted</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+                <td class="r">{{ n(s.commands_count) }}</td>
+                <td class="r">{{ n(s.malicious_count, hostile=True) }}</td>
+                <td class="r">{{ s.duration_seconds|dur }}</td>
+                <td>{{ reltime(s.start_time) }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% if session_count > sessions|length %}<p class="muted" style="padding:10px 20px;font-size:12.5px">Newest {{ sessions|length }} of {{ session_count|num }} shown.</p>{% endif %}
+        {% else %}{{ empty('terminal', 'No sessions') }}{% endif %}
     </div>
-    {% else %}{{ empty('terminal', 'No sessions') }}{% endif %}
+
+    <div role="tabpanel" id="panel-alerts" aria-labelledby="tab-alerts" hidden>
+        {% if alerts %}
+        <div class="feed">
+            {% for a in alerts %}
+            <a class="feed-item alert-item sev-{{ a.severity }}" href="{{ '/sessions/' ~ a.session_id if a.session_id else '/alerts' }}" style="--k:{{ loop.index0 }}">
+                <span class="sev sev-{{ a.severity }}">{{ a.severity|capitalize }}</span>
+                <span class="feed-main"><span class="alert-title">{{ a.title }}</span><span class="feed-meta">{{ a.kind|replace('_', ' ') }} · {{ reltime(a.created_at) }}</span></span>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}<div class="empty compact">{{ icon('bell') }}<strong>No alerts for this address</strong></div>{% endif %}
+    </div>
 </section>
 {% endblock %}

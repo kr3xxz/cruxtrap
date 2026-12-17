@@ -47,7 +47,7 @@ GENERIC = {**SESSION, **ATTACKER, "session_id": SESSION["id"], "severity": "crit
            "last_used": NOW, "ip_count": 2, "session_count": 3, "indicators": [{"type": "url", "value": "http://x"}],
            "first_seen": NOW, "policy": "learning", "avg_commands": 4, "avg_duration": 30, "avg_intel": 6, "pct_long": 40, "action_type": "query", "command": "SELECT 1",
            "rl_action": "ALLOW", "rl_pattern": "none", "is_malicious": True, "created_at": NOW, "c": 3,
-           "sessions": 3, "hostile": 1,
+           "sessions": 3, "hostile": 1, "timestamp": NOW,
            "value": "root", "password": "admin", "attempts": 2, "sources": 1, "accepted": True,
            "details": {"filename": "bot.sh", "size": 12, "mail_from": "a@b", "rcpt_to": ["x@y"], "subject": "s"}}
 
@@ -192,3 +192,19 @@ def test_overview_has_map_and_range_chart(client):
     assert 'data-node="internet"' in html
     assert 'data-range="1h"' in html and 'data-range="7d"' in html
     assert 'class="donut"' in html
+
+
+def test_attacker_story_and_tabs(client):
+    html = client.get("/attackers/203.0.113.7").text
+    assert 'class="story"' in html and "Lateral Movement" in html
+    assert 'role="tablist"' in html
+    for tab in ("timeline", "credentials", "sessions", "alerts"):
+        assert f'id="tab-{tab}"' in html, tab
+    assert "<details" in html  # timeline grouped by session
+    assert "Hostile actions</h2>" not in html
+
+
+def test_only_one_nav_item_is_active(client):
+    # '/attackers' starts with '/attack': the ATT&CK matrix item must not light up too.
+    for path in ("/attackers/203.0.113.7", "/attackers", "/attack", "/sessions/" + SESSION["id"], "/"):
+        assert client.get(path).text.count('aria-current="page"') == 1, path

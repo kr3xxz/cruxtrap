@@ -37,7 +37,7 @@
 
 <div class="app">
     {% macro nav(path, href, icon_name, label) -%}
-    {% set active = (path == href) if href == '/' else path.startswith(href) %}
+    {% set active = (path == href) if href == '/' else (path == href or path.startswith(href ~ '/')) %}
     <a class="nav-link" href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ icon(icon_name) }}<span>{{ label }}</span></a>
     {%- endmacro %}
     <aside class="sidebar" aria-label="Primary">

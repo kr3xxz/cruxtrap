@@ -1067,3 +1067,43 @@ a.card:hover, .card.is-link:hover { box-shadow: var(--shadow-lift); }
 .bar:nth-child(-n+2) .tip { left: 0; transform: translate(0, 4px); }
 .bar:nth-last-child(-n+2) .tip { left: auto; right: 0; transform: translate(0, 4px); }
 .bar:nth-child(-n+2):hover .tip, .bar:nth-last-child(-n+2):hover .tip { transform: none; }
+
+/* -- Attack story ------------------------------------------------------------- */
+.story { list-style: none; margin: 0; padding: 18px 20px 20px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(170px, 1fr);
+  gap: 14px; overflow-x: auto; position: relative; counter-reset: step; }
+.story::before { content: ""; position: absolute; left: 34px; right: 34px; top: 33px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--th-high), var(--th-critical)); opacity: 0.55; transform-origin: left; }
+.motion .story::before { animation: grow-x 1.4s 0.2s var(--ease-out) both; }
+.story-step a { position: relative; display: grid; gap: 6px; align-content: start; height: 100%; padding: 0 2px; color: inherit; }
+.story-step a:hover { text-decoration: none; }
+.story-n { position: relative; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-size: 12.5px; font-weight: 750;
+  color: var(--text); background: var(--glass-strong); border: 2px solid var(--accent); box-shadow: 0 0 0 4px var(--bg), 0 0 18px -4px var(--accent);
+  transition: transform var(--dur-3) var(--ease-spring); }
+.story-step:nth-child(n+3) .story-n { border-color: var(--th-high); box-shadow: 0 0 0 4px var(--bg), 0 0 18px -4px var(--th-high); }
+.story-step:nth-child(n+5) .story-n { border-color: var(--th-critical); box-shadow: 0 0 0 4px var(--bg), 0 0 18px -4px var(--th-critical); }
+.story-step a:hover .story-n { transform: scale(1.15); }
+.story-tactic { margin-top: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-3); }
+.story-title { font-weight: 650; font-size: 13.5px; line-height: 1.3; }
+.story-step a:hover .story-title { color: var(--accent); }
+.story-detail { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-3); }
+.motion .story-step { animation: rise 520ms var(--ease-out) both; animation-delay: calc(300ms + var(--k) * 110ms); }
+
+/* -- Session groups (attacker timeline) ---------------------------------------- */
+.sgroups { display: grid; }
+.sgroup { border-bottom: 1px solid var(--glass-border); }
+.sgroup:last-child { border-bottom: 0; }
+.sgroup > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 12px 20px; cursor: pointer; flex-wrap: wrap;
+  transition: background var(--dur-2); }
+.sgroup > summary::-webkit-details-marker { display: none; }
+.sgroup > summary:hover { background: var(--surface-hover); }
+.sgroup-chev { display: inline-grid; color: var(--text-3); transition: transform var(--dur-3) var(--ease-out); }
+.sgroup[open] > summary .sgroup-chev { transform: rotate(90deg); }
+.sgroup-id { font-size: 12.5px; color: var(--text-2); }
+.sgroup-stats { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-3); }
+.sgroup .xtl { padding: 0 0 10px; }
+.sgroup .xtl::before { left: 95px; }
+.motion .sgroup[open] .xtl-item { animation: rise 360ms var(--ease-out) both; animation-delay: calc(min(var(--k, 0), 14) * 24ms); }
+@media (max-width: 860px) { .story { grid-auto-columns: 74%; } .sgroup-stats { margin-left: 0; width: 100%; } }
+.panel-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; font-size: 12.5px; border-bottom: 1px solid var(--glass-border); }
+.story { grid-auto-columns: minmax(134px, 1fr); }

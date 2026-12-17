@@ -588,6 +588,18 @@
         });
     }
 
+    // Expand / collapse every session group on the attacker page.
+    $$('[data-expand-all]').forEach(function (btn) {
+        var groups = $$('details.sgroup'), label = $('span', btn);
+        function sync() { label.textContent = groups.every(function (g) { return g.open; }) ? 'Collapse all' : 'Expand all'; }
+        btn.addEventListener('click', function () {
+            var open = !groups.every(function (g) { return g.open; });
+            groups.forEach(function (g) { g.open = open; });
+            sync();
+        });
+        groups.forEach(function (g) { g.addEventListener('toggle', sync); });
+    });
+
     // --------------------------------------------------------- session replay
     var replayBtn = $('[data-replay]');
     var timeline = $('[data-timeline]');

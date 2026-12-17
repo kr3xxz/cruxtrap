@@ -9,15 +9,34 @@ from typing import Iterable
 
 MAX_STEPS = 8
 
+# What each tactic looks like from the attacker's chair, in plain words.
+TACTIC_TITLES = {
+    "Reconnaissance": "Scouted the target",
+    "Initial Access": "Got in",
+    "Execution": "Ran code",
+    "Persistence": "Set up persistence",
+    "Privilege Escalation": "Tried to become root",
+    "Defense Evasion": "Covered their tracks",
+    "Credential Access": "Hunted for credentials",
+    "Discovery": "Looked around the system",
+    "Lateral Movement": "Moved to another host",
+    "Collection": "Collected data",
+    "Command and Control": "Downloaded attack tools",
+    "Exfiltration": "Sent data out",
+    "Impact": "Caused damage",
+}
+
 
 def _title(e: dict) -> str:
     kind = e.get("action_type")
     if kind == "login_success":
         return f"Logged in to {(e.get('protocol') or '?').upper()}"
+    if kind == "login_failure":
+        return f"Guessed passwords on {(e.get('protocol') or '?').upper()}"
     if kind == "lateral_movement":
         target = e.get("to_host") or "another host"
         return f"Moved to {target}" if str(e.get("success")).lower() == "true" else f"Tried to reach {target}"
-    return e.get("mitre_tactic") or "Activity"
+    return TACTIC_TITLES.get(e.get("mitre_tactic"), e.get("mitre_tactic") or "Activity")
 
 
 def _detail(e: dict) -> str:

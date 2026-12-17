@@ -20,6 +20,7 @@ BASE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE_DIR.parent / "honeypots"))
 sys.path.insert(0, str(BASE_DIR.parent))
 import infra  # noqa: E402  the fake company (hosts, staff, planted credentials)
+from api.story import attack_story  # noqa: E402
 from pipeline.correlation import T as ATTACK_TECHNIQUES, TACTICS  # noqa: E402
 
 logger = logging.getLogger("api")
@@ -319,11 +320,6 @@ async def attacker_profile_page(request: Request, ip: str):
         WHERE s.src_ip = $1 AND a.action_type IN ('login_success', 'login_failure')
         GROUP BY s.protocol, a.username, a.password ORDER BY attempts DESC LIMIT 50
     """, ip)
-    hostile = await fetch_rows("""
-        SELECT a.session_id, a.command, a.rl_pattern, a.action_type, a.created_at, s.protocol
-        FROM session_actions a JOIN sessions s ON s.id = a.session_id
-        WHERE s.src_ip = $1 AND a.is_malicious ORDER BY a.created_at DESC LIMIT 30
-    """, ip)
     summary = await fetch_row("""
         SELECT COALESCE((SELECT SUM(malicious_count) FROM sessions WHERE src_ip = $1), 0) AS malicious,
                (SELECT COUNT(DISTINCT (a.username, a.password))
@@ -347,10 +343,20 @@ async def attacker_profile_page(request: Request, ip: str):
     peers = await fetch_rows(
         "SELECT src_ip, country, threat_level FROM attackers WHERE campaign_id = $1 AND src_ip <> $2 LIMIT 20",
         attacker["campaign_id"], ip) if attacker["campaign_id"] else []
+    timeline = [dict(r) for r in timeline]
+    groups: dict = {}
+    for e in timeline:  # one collapsible block per session, in the order they started
+        g = groups.setdefault(e["session_id"], {"session_id": e["session_id"], "protocol": e["protocol"],
+                                                "start": e["timestamp"], "hosts": [], "items": [], "hostile": 0})
+        g["items"].append(e)
+        g["hostile"] += 1 if e["is_malicious"] else 0
+        if e.get("host") and e["host"] not in g["hosts"]:
+            g["hosts"].append(e["host"])
     return templates.TemplateResponse(request, "attacker_profile.html", {
-        "timeline": timeline, "alerts": alerts, "campaign": campaign, "peers": peers,
+        "timeline": timeline, "groups": list(groups.values()), "story": attack_story(timeline),
+        "alerts": alerts, "campaign": campaign, "peers": peers,
         "attacker": attacker, "sessions": sessions, "credentials": credentials,
-        "hostile": hostile, "malicious": summary["malicious"],
+        "malicious": summary["malicious"],
         "credential_pairs": summary["credential_pairs"], "session_count": summary["session_count"],
     })
 
