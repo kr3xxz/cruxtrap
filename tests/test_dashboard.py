@@ -208,3 +208,9 @@ def test_only_one_nav_item_is_active(client):
     # '/attackers' starts with '/attack': the ATT&CK matrix item must not light up too.
     for path in ("/attackers/203.0.113.7", "/attackers", "/attack", "/sessions/" + SESSION["id"], "/"):
         assert client.get(path).text.count('aria-current="page"') == 1, path
+
+
+def test_keyboard_shortcuts_help_is_on_every_page(client):
+    for path in ("/", "/alerts", "/attackers/203.0.113.7"):
+        html = client.get(path).text
+        assert "data-shortcuts-dialog" in html and "g then o" in html and "data-shortcuts-open" in html

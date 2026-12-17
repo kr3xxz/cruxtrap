@@ -239,7 +239,7 @@ async def stats_page(request: Request):
     )
     alerts = await fetch_rows(
         "SELECT id, severity, kind, title, src_ip, session_id, protocol, created_at FROM alerts "
-        "ORDER BY array_position(ARRAY['critical','high','medium','low'], severity), created_at DESC LIMIT 6")
+        "ORDER BY array_position(ARRAY['critical','high','medium','low'], severity), created_at DESC LIMIT 4")
     threat_counts = {r["threat_level"]: r["c"] for r in await fetch_rows(
         "SELECT threat_level, COUNT(*) AS c FROM attackers GROUP BY 1")}
     return templates.TemplateResponse(request, "stats.html", {

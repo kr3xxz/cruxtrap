@@ -47,20 +47,25 @@
             localStorage.setItem('cruxtrap-theme', next);
             syncThemeButton();
         };
-        if (!document.startViewTransition || !animate()) { apply(); return; }
+        var notRevealed = 'onpagereveal' in window && !root.hasAttribute('data-revealed');
+        if (!document.startViewTransition || !animate() || notRevealed || root.classList.contains('vt-running')) { apply(); return; }
         // Circular reveal from the button that was pressed.
         var r = originEl ? originEl.getBoundingClientRect() : { left: innerWidth / 2, top: 0, width: 0, height: 0 };
         var x = r.left + r.width / 2, y = r.top + r.height / 2;
         var radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
         root.classList.add('theme-switching');
-        var t = document.startViewTransition(apply);
+        var t;
+        try { t = document.startViewTransition(apply); } catch (err) { root.classList.remove('theme-switching'); apply(); return; }
+        // A page-to-page transition still running can abort this one: the theme
+        // still changes (apply runs regardless), only the reveal animation is skipped.
+        t.updateCallbackDone.catch(function () {});
         t.ready.then(function () {
             root.animate(
                 { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'] },
                 { duration: 560, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', pseudoElement: '::view-transition-new(root)' }
             );
-        });
-        t.finished.then(function () { root.classList.remove('theme-switching'); });
+        }).catch(function () {});
+        t.finished.catch(function () {}).then(function () { root.classList.remove('theme-switching'); });
     }
     $$('[data-theme-toggle]').forEach(function (btn) {
         btn.addEventListener('click', function () { toggleTheme(btn); });
@@ -599,6 +604,55 @@
         });
         groups.forEach(function (g) { g.addEventListener('toggle', sync); });
     });
+
+    // ------------------------------------------------------ keyboard shortcuts
+    var help = $('[data-shortcuts-dialog]');
+    function openHelp() {
+        if (!help || help.open) return;
+        if (palette && palette.open) palette.close();
+        help.showModal();
+    }
+    function closeHelp() {
+        if (!help || !help.open) return;
+        if (!animate()) { help.close(); return; }
+        help.classList.add('is-closing');
+        setTimeout(function () { help.classList.remove('is-closing'); help.close(); }, 120);
+    }
+    if (help) {
+        help.addEventListener('cancel', function (e) { e.preventDefault(); closeHelp(); });
+        help.addEventListener('click', function (e) { if (e.target === help) closeHelp(); });
+        $$('[data-shortcuts-open]').forEach(function (b) { b.addEventListener('click', openHelp); });
+    }
+    var GO = { o: '/', a: '/alerts', s: '/sessions', t: '/attackers', c: '/campaigns', m: '/attack', i: '/infrastructure', r: '/rl' };
+    var pendingG = 0;
+    document.addEventListener('keydown', function (e) {
+        var typing = /input|textarea|select/i.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
+        if (typing || e.metaKey || e.ctrlKey || e.altKey || (palette && palette.open)) return;
+        if (e.key === '?') { e.preventDefault(); help && help.open ? closeHelp() : openHelp(); return; }
+        if (help && help.open) return;
+        if (e.key === 'T' && e.shiftKey) { e.preventDefault(); toggleTheme(); return; }
+        if (e.key === 'g') { pendingG = Date.now(); return; }
+        if (pendingG && Date.now() - pendingG < 1200 && GO[e.key]) {
+            e.preventDefault();
+            pendingG = 0;
+            if (location.pathname !== GO[e.key]) { startProgress(); window.location = GO[e.key]; }
+            return;
+        }
+        pendingG = 0;
+    });
+
+    // ----------------------------------------------------------- scroll reveal
+    // Sections below the fold fade up as they scroll into view (not all at load).
+    if (animate() && 'IntersectionObserver' in window && !root.classList.contains('vt')) {
+        var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (en) {
+                if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+            });
+        }, { rootMargin: '0px 0px -8% 0px' });
+        $$('.main > .section, .main > section').forEach(function (sec) {
+            if (sec.getBoundingClientRect().top > innerHeight) { sec.classList.add('reveal'); io.observe(sec); }
+        });
+    }
 
     // --------------------------------------------------------- session replay
     var replayBtn = $('[data-replay]');

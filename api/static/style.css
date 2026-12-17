@@ -1107,3 +1107,27 @@ a.card:hover, .card.is-link:hover { box-shadow: var(--shadow-lift); }
 @media (max-width: 860px) { .story { grid-auto-columns: 74%; } .sgroup-stats { margin-left: 0; width: 100%; } }
 .panel-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; font-size: 12.5px; border-bottom: 1px solid var(--glass-border); }
 .story { grid-auto-columns: minmax(134px, 1fr); }
+
+/* -- Shortcuts dialog ------------------------------------------------------------ */
+.shortcuts { width: min(620px, calc(100vw - 32px)); }
+.shortcuts[open] .palette-box { animation: palette-in var(--dur-3) var(--ease-out) both; }
+.shortcuts.is-closing .palette-box { animation: palette-out var(--dur-1) var(--ease-in-out) both; }
+.shortcuts-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--glass-border); }
+.shortcuts-head h2 { font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+.shortcuts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; padding: 14px 18px 18px; }
+.shortcuts-grid h3 { font-size: 11px; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-3); margin: 4px 0 8px; }
+.shortcuts-grid dl > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--glass-border); font-size: 13px; }
+.shortcuts-grid dd { margin: 0; color: var(--text-3); font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.shortcuts-grid kbd { font-size: 11px; min-width: 20px; text-align: center; }
+@media (max-width: 560px) { .shortcuts-grid { grid-template-columns: 1fr; } }
+
+/* -- Scroll reveal ------------------------------------------------------------------ */
+.motion .main > .reveal { animation: none; opacity: 0; transform: translateY(18px); transition: opacity 600ms var(--ease-out), transform 700ms var(--ease-out); }
+.motion .main > .reveal.in { opacity: 1; transform: none; }
+.motion .main > .reveal:not(.in) .grid > *, .motion .main > .reveal:not(.in) .table tbody tr { animation-play-state: paused; }
+@media print { .motion .main > .reveal { opacity: 1 !important; transform: none !important; } }
+@media (max-width: 560px) {
+  .card-head { flex-wrap: wrap; }
+  .card-head h2, .card-head h3 { flex-wrap: wrap; row-gap: 2px; }
+  .card-head h2 .muted { flex-basis: 100%; padding-left: 36px; font-size: 12px; }
+}

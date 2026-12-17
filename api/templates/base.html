@@ -18,7 +18,13 @@
             // Arrived through a cross-document view transition: it already
             // animates the page in, so skip the CSS entrance cascade.
             window.addEventListener('pagereveal', function (e) {
-                if (e.viewTransition) document.documentElement.classList.add('vt');
+                var html = document.documentElement;
+                // app.js only starts its own transitions after this point: one started
+                // earlier makes the browser abort the arrival transition with an error.
+                html.setAttribute('data-revealed', '');
+                if (!e.viewTransition) return;
+                html.classList.add('vt', 'vt-running');
+                e.viewTransition.finished.catch(function () {}).then(function () { html.classList.remove('vt-running'); });
             });
         })();
     </script>
@@ -65,6 +71,7 @@
         </nav>
         <div class="sidebar-foot">
             <div class="status-line"><span class="live-dot" aria-hidden="true"></span><span>6 honeypots · live</span></div>
+            <button class="btn" type="button" data-shortcuts-open aria-haspopup="dialog">{{ icon('keyboard') }} Shortcuts <kbd style="margin-left:auto">?</kbd></button>
             <button class="btn" type="button" data-theme-toggle>
                 <span class="theme-dark">{{ icon('sun') }} Light theme</span>
                 <span class="theme-light" hidden>{{ icon('moon') }} Dark theme</span>
@@ -87,6 +94,30 @@
         </label>
         <ul class="palette-list" id="palette-list" role="listbox" data-palette-list></ul>
         <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
+    </div>
+</dialog>
+<dialog class="palette shortcuts" data-shortcuts-dialog aria-labelledby="shortcuts-title">
+    <div class="palette-box">
+        <div class="shortcuts-head"><h2 id="shortcuts-title">{{ icon('keyboard') }} Keyboard shortcuts</h2><kbd>Esc</kbd></div>
+        <div class="shortcuts-grid">
+            <section><h3>Go to</h3><dl>
+                <div><dt>Overview</dt><dd aria-label="g then o"><kbd>g</kbd> then <kbd>o</kbd></dd></div>
+                <div><dt>Alerts</dt><dd aria-label="g then a"><kbd>g</kbd> then <kbd>a</kbd></dd></div>
+                <div><dt>Sessions</dt><dd aria-label="g then s"><kbd>g</kbd> then <kbd>s</kbd></dd></div>
+                <div><dt>Attackers</dt><dd aria-label="g then t"><kbd>g</kbd> then <kbd>t</kbd></dd></div>
+                <div><dt>Campaigns</dt><dd aria-label="g then c"><kbd>g</kbd> then <kbd>c</kbd></dd></div>
+                <div><dt>ATT&amp;CK matrix</dt><dd aria-label="g then m"><kbd>g</kbd> then <kbd>m</kbd></dd></div>
+                <div><dt>Infrastructure</dt><dd aria-label="g then i"><kbd>g</kbd> then <kbd>i</kbd></dd></div>
+                <div><dt>RL agent</dt><dd aria-label="g then r"><kbd>g</kbd> then <kbd>r</kbd></dd></div>
+            </dl></section>
+            <section><h3>Anywhere</h3><dl>
+                <div><dt>Search / jump to</dt><dd><kbd data-shortcut>Ctrl K</kbd></dd></div>
+                <div><dt>Filter the table</dt><dd><kbd>/</kbd></dd></div>
+                <div><dt>Light / dark theme</dt><dd><kbd>Shift</kbd> + <kbd>T</kbd></dd></div>
+                <div><dt>This help</dt><dd><kbd>?</kbd></dd></div>
+                <div><dt>Close dialogs</dt><dd><kbd>Esc</kbd></dd></div>
+            </dl></section>
+        </div>
     </div>
 </dialog>
 <script src="/static/app.js"></script>
