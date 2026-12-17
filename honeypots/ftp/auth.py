@@ -15,7 +15,9 @@ _B = HOME_DIR
 # Company accounts (honeypots/infra.py): svc_backup's password is planted in a
 # cron script on web-prod-01, j.harper's in this server's onboarding document.
 USERS: dict[str, dict] = {
-    "svc_backup": {"password": "B4ckup#Nbl2024", "home": os.path.join(_B, "backups"), "perm": "elradfmw"},
+    # The backup service account can read the whole server (as backup accounts
+    # usually can): that is how the IT checklist and the relay password are found.
+    "svc_backup": {"password": "B4ckup#Nbl2024", "home": _B, "perm": "elradfmw"},
     "j.harper": {"password": "Summer2024!", "home": _B, "perm": "elradfmw"},
     "r.patel": {"password": "Warehouse1", "home": os.path.join(_B, "public"), "perm": "elr"},
     "ftpuser": {"password": "ftpuser", "home": os.path.join(_B, "public"), "perm": "elr"},

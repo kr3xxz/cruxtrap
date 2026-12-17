@@ -82,3 +82,26 @@ def test_sessions_close_their_emitter(ftp_server):
     time.sleep(0.5)
     assert "SessionEmitter.emit_disconnection" in sent
     assert sent[-1] == "SessionEmitter.close"  # released after the last event
+
+
+def test_ftp_breadcrumbs_are_reachable_without_already_owning_them(monkeypatch, tmp_path):
+    # The breadcrumb trail must connect: every credential planted on the FTP
+    # server has to be readable by an FTP account whose own password is
+    # planted somewhere other than FTP (otherwise nobody could ever find it).
+    monkeypatch.setenv("FTP_HOME_DIR", str(tmp_path))
+    sys.path.insert(0, str(FTP_DIR))
+    sys.path.insert(0, str(HONEYPOTS))
+    sys.modules.pop("auth", None)
+    import auth
+    import infra
+    try:
+        entry_accounts = {b.username for b in infra.BREADCRUMBS if b.planted_in != "ftp" and "ftp" in b.works_on}
+        assert entry_accounts, "some credential found outside FTP must open FTP"
+        for crumb in (b for b in infra.BREADCRUMBS if b.planted_in == "ftp"):
+            target = os.path.join(str(tmp_path), crumb.location.lstrip("/"))
+            readers = [u for u in entry_accounts
+                       if os.path.commonpath([auth.USERS[u]["home"], target]) == os.path.normpath(auth.USERS[u]["home"])]
+            assert readers, f"{crumb.id} at {crumb.location} is not readable by {sorted(entry_accounts)}"
+    finally:
+        sys.path.remove(str(FTP_DIR))
+        sys.path.remove(str(HONEYPOTS))

@@ -87,6 +87,7 @@ services:
       SSH_PORT: 2222
       STATE_DIR: /data
       SEED_SALT: ${SEED_SALT:-cruxtrap-rl-2024}
+      RL_CONTROL_SHARE: ${RL_CONTROL_SHARE:-0.15}
     volumes:
       - rl_state_data:/data
 
@@ -102,6 +103,7 @@ services:
       TELNET_PORT: 2323
       STATE_DIR: /data
       SEED_SALT: ${SEED_SALT:-cruxtrap-rl-2024}
+      RL_CONTROL_SHARE: ${RL_CONTROL_SHARE:-0.15}
     volumes:
       - telnet_state_data:/data
 
