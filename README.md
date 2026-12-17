@@ -33,7 +33,6 @@ learns how to keep attackers talking, and turns their actions into an attack sto
 - [Development](#development)
 - [Project structure](#project-structure)
 - [Limitations and roadmap](#limitations-and-roadmap)
-- [Team](#team)
 - [License](#license)
 
 ## Why CruxTrap
