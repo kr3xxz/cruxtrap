@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from redis.exceptions import ResponseError
 
 from pipeline import correlation
+from pipeline.geoip import GeoIP, store_geo
 from pipeline.connection_manager import CONNECTION_ERRORS, get_connection_manager
 
 logger = logging.getLogger("pipeline.enricher")
@@ -67,6 +68,8 @@ async def process_stream(stop: asyncio.Event):
     cm = get_connection_manager()
     redis_conn = await cm.get_redis()
     pg_conn = await cm.get_pg_connection()
+    geoip = GeoIP()
+    geo_seen: set = set()
     await ensure_pg_schema(pg_conn)
     await ensure_group(redis_conn)
     logger.info("Consuming %s as %s", STREAM, CONSUMER)
@@ -117,7 +120,7 @@ async def process_stream(stop: asyncio.Event):
                 continue
             # Connection errors propagate: the message stays pending and is
             # retried after main() reconnects. Anything else is a bad event.
-            await process_event(msg_id, msg_data, redis_conn, pg_conn)
+            await process_event(msg_id, msg_data, redis_conn, pg_conn, geoip, geo_seen)
             if stop.is_set():
                 return
 
@@ -233,7 +236,7 @@ def normalize_event(event: dict) -> dict:
     }
 
 
-async def process_event(msg_id, msg_data, redis_conn, pg_conn):
+async def process_event(msg_id, msg_data, redis_conn, pg_conn, geoip=None, geo_seen=None):
     event = dict(msg_data)
     ip = event.get("src_ip", "")
     if ip in SKIPPED_SOURCES or event.get("origin", "attacker") in SKIPPED_ORIGINS:
@@ -254,6 +257,8 @@ async def process_event(msg_id, msg_data, redis_conn, pg_conn):
                 await insert_action(pg_conn, ev, when)
             await upsert_attacker(pg_conn, ip, ev, new_session, when)
             await correlation.store_event_correlations(pg_conn, ev, ip, when)
+        # After the commit, so a rolled-back event can't mark the address as done.
+        await store_geo(pg_conn, geoip, ip, geo_seen if geo_seen is not None else set())
     except CONNECTION_ERRORS:
         raise  # leave it pending; retried after reconnecting
     except Exception as e:

@@ -257,8 +257,8 @@ def test_clock_times_are_left_to_the_browser(client):
     assert 'data-clock="hms"' in story
 
 
-def test_no_geolocation_left_in_the_dashboard(client, monkeypatch):
-    # GeoIP was removed from the project: no page may query or show a location.
+def test_location_appears_only_on_the_origins_tab(client, monkeypatch):
+    # GeoIP lives on its own tab (/geo); every other page stays location-free.
     def strict(fake):
         async def call(sql, *args):
             assert not re.search(r"\b(country|city)\b", sql), sql[:120]
@@ -271,3 +271,34 @@ def test_no_geolocation_left_in_the_dashboard(client, monkeypatch):
         r = client.get(path)
         assert r.status_code == 200, path
         assert "Top origins" not in r.text and ">Origin<" not in r.text and "country" not in r.text.lower(), path
+
+
+GEO_POINT = {"src_ip": "203.0.113.7", "country": "Germany", "country_code": "DE", "city": "Berlin",
+             "latitude": 52.52, "longitude": 13.40, "scope": "public", "threat_level": "critical",
+             "total_connections": 4, "protocols": ["ssh"], "last_seen": NOW}
+
+
+def test_origins_tab(client, monkeypatch):
+    async def rows(query, *args):
+        if "attacker_geo" in query and "GROUP BY g.country" in query:
+            return [{"country": "Germany", "country_code": "DE", "attackers": 2, "connections": 9}]
+        if "attacker_geo" in query and "GROUP BY g.scope" in query:
+            return [{"scope": "public", "c": 2}, {"scope": "private", "c": 3}]
+        if "attacker_geo" in query:
+            return [GEO_POINT, {**GEO_POINT, "src_ip": "192.0.2.2", "scope": "private", "country": None,
+                                "country_code": None, "city": None, "latitude": None, "longitude": None}]
+        return await fake_rows(query, *args)
+    monkeypatch.setattr(main, "fetch_rows", rows)
+    html = client.get("/geo").text
+    assert "Origins" in html and 'aria-current="page"' in html[html.index('href="/geo"') - 40:html.index('href="/geo"') + 80]
+    assert "data-worldmap" in html and html.count('class="geo-dot') == 1    # only located attackers get a dot
+    assert "\U0001F1E9\U0001F1EA" in html and "Germany" in html and "Berlin" in html   # flag + names
+    assert "Private network" in html                                       # the unlocated one is explained
+
+
+def test_origins_tab_with_no_data(client, monkeypatch):
+    async def rows(query, *args):
+        return [] if "attacker_geo" in query else await fake_rows(query, *args)
+    monkeypatch.setattr(main, "fetch_rows", rows)
+    r = client.get("/geo")
+    assert r.status_code == 200 and "No located attackers yet" in r.text

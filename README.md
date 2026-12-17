@@ -10,7 +10,7 @@ learns how to keep attackers talking, and turns their actions into an attack sto
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-99%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/tests-105%20passing-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 <img src="assets/screenshots/overview.png" alt="CruxTrap dashboard overview" width="100%">
@@ -63,6 +63,8 @@ what they downloaded and where they tried to go next.
 - **Attack correlation**: every action is mapped to MITRE ATT&CK. Each attacker
   gets a kill chain, labels and a threat level. Attackers who share evidence
   are grouped into campaigns, and important events raise alerts.
+- **Attacker origins**: a GeoIP tab places every public attacking address on a
+  world map (MaxMind GeoLite2), with top countries and cities.
 - **Live dashboard**: an animated network map, an attack story for every
   attacker, session replay, an ATT&CK heat map, and dark and light themes.
 - **Safe by design**: nothing an attacker types is executed, mail is never
@@ -113,7 +115,7 @@ flowchart LR
     H -- events --> R[(Redis stream)]
     SSH <-. shared Q-table .-> R
     TEL <-. shared Q-table .-> R
-    R --> P[Pipeline<br>ATT&CK, alerts,<br>campaigns]
+    R --> P[Pipeline<br>ATT&CK, GeoIP,<br>alerts, campaigns]
     P --> DB[(PostgreSQL)]
     DB --> D[Dashboard<br>FastAPI]
 ```
@@ -123,7 +125,8 @@ flowchart LR
    `honeypot:events`.
 2. The **pipeline** (`pipeline/enricher.py`) reads the stream as a consumer
    group. It maps each action to an ATT&CK technique, raises alerts and
-   records indicators, then writes everything to PostgreSQL. Every
+   records indicators, then writes everything to PostgreSQL. Each new source
+   address is also looked up once in GeoLite2 for the Origins tab. Every
    30 seconds it recomputes kill chains, threat levels and campaigns.
 3. The **dashboard** (`api/`) reads PostgreSQL and updates itself live.
 
@@ -317,6 +320,15 @@ Settings live in `.env`. The main ones:
 | `FTP_MASQUERADE_ADDRESS` | (empty) | Public IP announced for passive FTP when exposed to the internet |
 | `RL_CONTROL_SHARE` | `0.15` | Share of SSH/Telnet sessions in the static control group |
 
+### GeoIP
+
+The pipeline reads `geoip/GeoLite2-City.mmdb` (mounted into its container).
+Private, loopback and documentation addresses are never located: they show as
+"Private network". Without the file, GeoIP is simply switched off. To refresh
+the database, download GeoLite2 City from MaxMind (free account) and replace
+the file. This product includes GeoLite2 data created by MaxMind, available
+from https://www.maxmind.com.
+
 ## Dashboard
 
 | Page | What it shows |
@@ -325,6 +337,7 @@ Settings live in `.env`. The main ones:
 | **Alerts** | Every alert, filterable by severity |
 | **Sessions** | Every connection; the session page has a terminal-style timeline with replay |
 | **Attackers** | Per IP: attack story, kill chain, campaign peers, timeline grouped by session, credentials, sessions and alerts |
+| **Origins** | GeoIP world map of attacking addresses, top countries and cities, and every address looked up |
 | **Campaigns** | Groups of attackers and the evidence that links them |
 | **ATT&CK matrix** | Heat map of techniques seen, with example commands |
 | **Credentials / Captures** | Top usernames and passwords; captured emails, malicious SQL and file transfers |
@@ -334,7 +347,7 @@ Settings live in `.env`. The main ones:
 Keyboard shortcuts:
 - <kbd>Ctrl</kbd>+<kbd>K</kbd> opens search.
 - <kbd>?</kbd> lists all shortcuts.
-- <kbd>g</kbd> then a letter jumps to a page (for example <kbd>g</kbd> <kbd>t</kbd> for Attackers).
+- <kbd>g</kbd> then a letter jumps to a page (for example <kbd>g</kbd> <kbd>t</kbd> for Attackers, <kbd>g</kbd> <kbd>w</kbd> for Origins).
 - <kbd>Shift</kbd>+<kbd>T</kbd> switches theme.
 - <kbd>/</kbd> filters the current table.
 
@@ -365,7 +378,7 @@ the collected data, which includes attacker IP addresses, as sensitive.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest          # 99 tests; protocol tests run the honeypots in-process, no Docker needed
+pytest          # 105 tests; protocol tests run the honeypots in-process, no Docker needed
 ruff check .
 ```
 
@@ -386,10 +399,11 @@ cruxtrap/
 │   ├── smtp/               # Postfix-like SMTP honeypot
 │   ├── mysql/              # MySQL wire-protocol honeypot
 │   └── rdp/                # RDP honeypot (X.224, TLS, CredSSP, NTLM)
-├── pipeline/               # event enricher + correlation (ATT&CK, alerts, campaigns)
+├── pipeline/               # event enricher, GeoIP lookup, correlation (ATT&CK, alerts, campaigns)
 ├── api/                    # FastAPI dashboard: templates, static JS/CSS, attack story
 ├── db/schema.sql           # PostgreSQL schema (6 tables)
 ├── tests/                  # pytest suite
+├── geoip/                  # GeoLite2-City database for the Origins tab
 ├── assets/screenshots/     # images used in this README
 └── docker-compose.yml
 ```

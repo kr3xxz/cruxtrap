@@ -79,6 +79,15 @@ def _duration(seconds) -> str:
 
 app = FastAPI(title="CRUXTRAP Dashboard")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+def flag(code) -> str:
+    """ISO country code -> flag emoji (two regional-indicator letters)."""
+    code = (code or "").upper()
+    if len(code) != 2 or not code.isalpha():
+        return ""
+    return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in code)
+
+
+templates.env.filters["flag"] = flag
 templates.env.globals.update(PROTOCOLS=PROTOCOLS, PROTOCOL_INFO=PROTOCOL_INFO, RL_ACTIONS=RL_ACTIONS,
                              TACTICS=TACTICS, ATTACK=ATTACK_TECHNIQUES, THREAT_LEVELS=THREAT_LEVELS,
                              COMPANY=infra.COMPANY, AD_DOMAIN=infra.AD_DOMAIN)
@@ -557,6 +566,32 @@ async def attack_page(request: Request):
         "matrix": matrix, "max_hits": max([r["hits"] for r in rows] + [1]),
         "examples": {e["mitre_technique"]: e for e in examples},
         "observed": len(rows),
+    })
+
+
+@app.get("/geo", response_class=HTMLResponse)
+async def geo_page(request: Request):
+    """Attacker origins from GeoLite2: a world map, top countries and every located address."""
+    located = await fetch_rows("""
+        SELECT g.src_ip, g.country, g.country_code, g.city, g.latitude, g.longitude, g.scope,
+               a.threat_level, a.total_connections, a.protocols, a.last_seen
+        FROM attacker_geo g JOIN attackers a ON a.src_ip = g.src_ip
+        ORDER BY a.last_seen DESC NULLS LAST LIMIT 500
+    """)
+    countries = await fetch_rows("""
+        SELECT g.country, g.country_code, COUNT(*) AS attackers, COALESCE(SUM(a.total_connections), 0) AS connections
+        FROM attacker_geo g JOIN attackers a ON a.src_ip = g.src_ip
+        WHERE g.country IS NOT NULL
+        GROUP BY g.country, g.country_code ORDER BY attackers DESC, connections DESC LIMIT 12
+    """)
+    scopes = {r["scope"]: r["c"] for r in await fetch_rows(
+        "SELECT g.scope, COUNT(*) AS c FROM attacker_geo g GROUP BY g.scope")}
+    points = [r for r in located if r["latitude"] is not None and r["longitude"] is not None]
+    return templates.TemplateResponse(request, "geo.html", {
+        "located": located, "points": points, "countries": countries,
+        "countries_max": max([r["attackers"] for r in countries] + [1]),
+        "cities": len({(r["country"], r["city"]) for r in located if r["city"]}),
+        "scopes": scopes,
     })
 
 

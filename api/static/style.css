@@ -1141,3 +1141,24 @@ a.card:hover, .card.is-link:hover { box-shadow: var(--shadow-lift); }
 [data-theme="light"] .nm-base path { stroke: #94a3b8; opacity: 0.6; }
 .nm-base path { stroke-dasharray: none; }
 .nm-quiet { left: 16px; right: auto; top: auto; bottom: 44px; transform: none; max-width: 150px; white-space: normal; line-height: 1.35; border-radius: 10px; align-items: flex-start; }
+
+/* -- Origins (GeoIP) ------------------------------------------------------------ */
+.geo-map { position: relative; padding: 10px 14px 4px; }
+.geo-map > svg { display: block; width: 100%; height: auto; }
+.geo-land { fill: color-mix(in srgb, var(--text-3) 22%, var(--surface)); stroke: color-mix(in srgb, var(--text-3) 35%, transparent); stroke-width: 0.25; }
+[data-theme="light"] .geo-land { fill: #dbe3ee; stroke: #b8c4d4; }
+.geo-grid line { stroke: var(--glass-border); stroke-width: 0.3; }
+.geo-dot { --c: var(--th-low); fill: color-mix(in srgb, var(--c) 75%, transparent); stroke: var(--c); stroke-width: 0.6;
+  transition: r var(--dur-2) var(--ease-out); cursor: pointer; transform-box: fill-box; transform-origin: center; }
+.geo-dot.threat-critical { --c: var(--th-critical); } .geo-dot.threat-high { --c: var(--th-high); }
+.geo-dot.threat-medium { --c: var(--th-medium); } .geo-dot.threat-low { --c: var(--th-low); }
+.geo-map a:hover .geo-dot, .geo-map a:focus .geo-dot { stroke-width: 1.4; filter: drop-shadow(0 0 3px var(--c)); }
+.motion .geo-dot { animation: pop 500ms var(--ease-spring) both; animation-delay: calc(300ms + min(var(--k, 0), 30) * 35ms); }
+.motion .geo-dot.threat-critical { animation: pop 500ms var(--ease-spring) both, geo-pulse 2.4s 1s ease-in-out infinite; }
+@keyframes geo-pulse { 50% { filter: drop-shadow(0 0 4px var(--c)); } }
+.geo-empty { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px; font-size: 12.5px; color: var(--text-2); background: var(--glass-strong); border: 1px solid var(--glass-border); }
+.geo-credit { margin: 0; padding: 4px 20px 14px; font-size: 11px; color: var(--text-3); }
+.flag { font-size: 15px; line-height: 1; vertical-align: -1px; margin-right: 2px; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.card:has(> [data-worldmap]) { display: flex; flex-direction: column; }
+[data-worldmap] { flex: 1; display: flex; flex-direction: column; justify-content: center; }

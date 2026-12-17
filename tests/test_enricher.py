@@ -59,10 +59,3 @@ def test_event_time_uses_honeypot_timestamp():
     assert _event_time(earlier.isoformat(), now) == earlier
     assert _event_time("garbage", now) == now
     assert _event_time((now + timedelta(days=1)).isoformat(), now) == now  # clock ahead: ignore
-
-
-def test_pipeline_has_no_geoip():
-    import inspect
-    from pipeline import enricher
-    src = inspect.getsource(enricher)
-    assert "geoip" not in src.lower() and not hasattr(enricher, "GeoIP")

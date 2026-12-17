@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, reltime, n, ip, empty, threat %}
+{% block title %}Origins{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <div class="eyebrow">{{ icon('globe', 'icon-sm') }} GeoIP · MaxMind GeoLite2</div>
+        <h1 class="page-title">Attacker origins</h1>
+        <p class="page-sub">Where each attacking address is registered. Private and reserved addresses (like a lab network) can't be located.</p>
+    </div>
+</div>
+
+<section class="grid grid-kpi" aria-label="Origin figures">
+    <div class="card kpi is-info">
+        <div class="kpi-top"><span>Countries</span><span class="kpi-icon">{{ icon('globe') }}</span></div>
+        <div class="kpi-value" data-count>{{ countries|length|num }}</div>
+        <div class="kpi-foot">with at least one attacker</div>
+    </div>
+    <div class="card kpi is-accent">
+        <div class="kpi-top"><span>Cities</span><span class="kpi-icon">{{ icon('crosshair') }}</span></div>
+        <div class="kpi-value" data-count>{{ cities|num }}</div>
+        <div class="kpi-foot">known to the database</div>
+    </div>
+    <div class="card kpi is-violet">
+        <div class="kpi-top"><span>Located attackers</span><span class="kpi-icon">{{ icon('users') }}</span></div>
+        <div class="kpi-value" data-count>{{ points|length|num }}</div>
+        <div class="kpi-foot">of <b>{{ located|length|num }}</b> addresses looked up</div>
+    </div>
+    <div class="card kpi">
+        <div class="kpi-top"><span>Private / unknown</span><span class="kpi-icon">{{ icon('shield') }}</span></div>
+        <div class="kpi-value" data-count>{{ ((scopes.get('private') or 0) + (scopes.get('unknown') or 0))|num }}</div>
+        <div class="kpi-foot">lab, LAN or reserved addresses</div>
+    </div>
+</section>
+
+<section class="section grid grid-2-1">
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('globe') }} World map</h2>
+            <div class="legend"><span><i style="background:var(--th-critical)"></i>Critical</span><span><i style="background:var(--th-high)"></i>High</span><span><i style="background:var(--th-medium)"></i>Medium</span><span><i style="background:var(--th-low)"></i>Low</span></div></div>
+        <div class="geo-map" data-worldmap>
+            <svg viewBox="0 0 360 150" role="img" aria-label="World map with one dot per located attacker">
+                <g class="geo-grid" aria-hidden="true">
+                    {% for x in range(30, 360, 30) %}<line x1="{{ x }}" y1="0" x2="{{ x }}" y2="150"/>{% endfor %}
+                    {% for y in [24, 54, 84, 114, 144] %}<line x1="0" y1="{{ y }}" x2="360" y2="{{ y }}"/>{% endfor %}
+                </g>
+                {% include "_world_land.html" %}
+                {% for p in points %}
+                {% set r = [1.6 + (p.total_connections or 1) ** 0.5 * 0.7, 5.5]|min %}
+                <a href="/attackers/{{ p.src_ip }}">
+                    <circle class="geo-dot threat-{{ p.threat_level or 'low' }}" cx="{{ '%.1f'|format(p.longitude + 180) }}" cy="{{ '%.1f'|format([[84 - p.latitude, 0]|max, 150]|min) }}" r="{{ '%.1f'|format(r) }}" style="--k:{{ loop.index0 }}">
+                        <title>{{ p.src_ip }} · {{ p.city ~ ', ' if p.city }}{{ p.country }} · {{ (p.threat_level or 'low')|capitalize }} · {{ p.total_connections or 0 }} connection{{ '' if p.total_connections == 1 else 's' }}</title>
+                    </circle>
+                </a>
+                {% endfor %}
+            </svg>
+            {% if not points %}<div class="geo-empty">{{ icon('globe', 'icon-sm') }} No located attackers yet: lab and private addresses can't be placed on the map.</div>{% endif %}
+        </div>
+        <p class="geo-credit">Geolocation: GeoLite2 data created by MaxMind. Map outline: Natural Earth.</p>
+    </div>
+    <div class="card">
+        <div class="card-head"><h2>{{ icon('activity') }} Top countries</h2></div>
+        <div class="card-body">
+            {% if countries %}
+            <div class="hlist">
+                {% for c in countries %}
+                <div class="hrow">
+                    <div class="hrow-top"><span><span class="flag" aria-hidden="true">{{ c.country_code|flag }}</span> {{ c.country }}</span><span>{{ c.attackers|num }} · {{ c.connections|num }} conn.</span></div>
+                    <div class="track"><i style="--v:{{ c.attackers }};--max:{{ countries_max }};--n:{{ loop.index0 }}"></i></div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}{{ empty('globe', 'No countries yet') }}{% endif %}
+        </div>
+    </div>
+</section>
+
+<section class="section card">
+    <div class="card-head"><h2>{{ icon('crosshair') }} Every address looked up <span class="muted" style="font-weight:500">{{ located|length|num }}</span></h2></div>
+    {% if located %}
+    <div class="table-wrap">
+    <table class="table">
+        <thead><tr><th>Threat</th><th>Address</th><th>Location</th><th>Coordinates</th><th>Protocols</th><th class="r">Connections</th><th>Last seen</th></tr></thead>
+        <tbody>
+        {% for g in located %}
+        <tr data-href="/attackers/{{ g.src_ip }}">
+            <td>{{ threat(g.threat_level) }}</td>
+            <td>{{ ip(g.src_ip) }}</td>
+            <td>{% if g.scope == 'private' %}<span class="muted">Private network</span>
+                {% elif g.scope == 'unknown' %}<span class="muted">Not an IP address</span>
+                {% elif g.country %}<span class="flag" aria-hidden="true">{{ g.country_code|flag }}</span> {{ g.city ~ ', ' if g.city }}{{ g.country }}
+                {% else %}<span class="muted">Not in the database</span>{% endif %}</td>
+            <td class="mono muted" style="font-size:12px">{% if g.latitude is not none %}{{ '%.2f'|format(g.latitude) }}, {{ '%.2f'|format(g.longitude) }}{% else %}—{% endif %}</td>
+            <td><span style="display:inline-flex;gap:4px;flex-wrap:wrap">{% for p in g.protocols or [] %}{{ badge(p) }}{% endfor %}</span></td>
+            <td class="r">{{ n(g.total_connections) }}</td>
+            <td>{{ reltime(g.last_seen) }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}{{ empty('globe', 'No located attackers yet', 'Addresses are looked up as attacks arrive.') }}{% endif %}
+</section>
+{% endblock %}

@@ -340,6 +340,7 @@
             { label: 'Alerts', href: '/alerts', icon: 'bell', group: 'Pages' },
             { label: 'Critical alerts', href: '/alerts?severity=critical', icon: 'bell', group: 'Pages' },
             { label: 'Campaigns', href: '/campaigns', icon: 'link', group: 'Pages' },
+            { label: 'Attacker origins (GeoIP)', href: '/geo', icon: 'globe', group: 'Pages' },
             { label: 'MITRE ATT&CK matrix', href: '/attack', icon: 'matrix', group: 'Pages' },
             { label: 'Decoy infrastructure', href: '/infrastructure', icon: 'network', group: 'Pages' },
             { label: 'Sessions', href: '/sessions', icon: 'terminal', group: 'Pages' },
@@ -636,7 +637,7 @@
         help.addEventListener('click', function (e) { if (e.target === help) closeHelp(); });
         $$('[data-shortcuts-open]').forEach(function (b) { b.addEventListener('click', openHelp); });
     }
-    var GO = { o: '/', a: '/alerts', s: '/sessions', t: '/attackers', c: '/campaigns', m: '/attack', i: '/infrastructure', r: '/rl' };
+    var GO = { o: '/', a: '/alerts', s: '/sessions', t: '/attackers', c: '/campaigns', w: '/geo', m: '/attack', i: '/infrastructure', r: '/rl' };
     var pendingG = 0;
     document.addEventListener('keydown', function (e) {
         var typing = /input|textarea|select/i.test(document.activeElement.tagName) || document.activeElement.isContentEditable;

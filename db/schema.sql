@@ -111,3 +111,16 @@ CREATE INDEX IF NOT EXISTS idx_alerts_created ON alerts(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_indicators_value ON indicators(type, value);
 CREATE INDEX IF NOT EXISTS idx_actions_technique ON session_actions(mitre_technique);
 CREATE INDEX IF NOT EXISTS idx_attackers_campaign ON attackers(campaign_id);
+
+-- Where each attacker's address is (GeoLite2), for the dashboard's Origins tab.
+CREATE TABLE IF NOT EXISTS attacker_geo (
+    src_ip VARCHAR(45) PRIMARY KEY,
+    country VARCHAR(100),
+    country_code CHAR(2),
+    city VARCHAR(100),
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    scope VARCHAR(16) NOT NULL DEFAULT 'public',   -- public | private | unknown
+    looked_up_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_attacker_geo_country ON attacker_geo(country);
