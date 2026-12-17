@@ -120,6 +120,23 @@
     refreshTimes();
     setInterval(refreshTimes, 30000);
 
+    // Clock times (chart axes, timelines) in the visitor's local time zone, with
+    // the day added when it isn't today. Daily buckets are UTC days: label in UTC.
+    function clock(d, kind) {
+        if (kind === 'day') return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+        var opts = { hour: '2-digit', minute: '2-digit' };
+        if (kind === 'hms') opts.second = '2-digit';
+        var t = d.toLocaleTimeString(undefined, opts);
+        return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + t;
+    }
+    function localizeClocks(scope) {
+        $$('time[data-clock][datetime]', scope).forEach(function (n) {
+            var d = new Date(n.getAttribute('datetime'));
+            if (!isNaN(d)) n.textContent = clock(d, n.getAttribute('data-clock'));
+        });
+    }
+    localizeClocks();
+
     // ----------------------------------------------------------------- tables
     $$('tr[data-href]').forEach(function (row) {
         row.addEventListener('click', function (e) {
@@ -555,11 +572,7 @@
         var bars = $('[data-bars]', chart), axis = $('[data-axis]', chart);
         var rangeLabel = $('[data-range-label]');
         var LABELS = { '1h': 'last hour', '24h': 'last 24 hours', '7d': 'last 7 days' };
-        var tick = function (iso, range) {
-            var d = new Date(iso);
-            if (range === '7d') return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
-            return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-        };
+        var tick = function (iso, range) { return clock(new Date(iso), range === '7d' ? 'day' : 'hm'); };
         function drawBars(data) {
             bars.textContent = '';
             bars.style.setProperty('--cols', data.buckets.length);

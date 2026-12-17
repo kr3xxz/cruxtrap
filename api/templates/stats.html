@@ -104,7 +104,7 @@
                 {% endfor %}
             </div>
             <div class="axis" data-axis>
-                {% for i in [0, 6, 12, 18] %}<span>{{ activity[i].t.strftime('%H:00') }}</span>{% endfor %}
+                {% for i in [0, 6, 12, 18] %}<span><time datetime="{{ activity[i].t.isoformat() }}" data-clock="hm">{{ activity[i].t.strftime('%H:%M') }} UTC</time></span>{% endfor %}
             </div>
         </div>
     </div>

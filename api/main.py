@@ -325,15 +325,27 @@ async def attacker_profile_page(request: Request, ip: str):
                (SELECT COUNT(DISTINCT (a.username, a.password))
                 FROM session_actions a JOIN sessions s ON s.id = a.session_id
                 WHERE s.src_ip = $1 AND a.action_type IN ('login_success', 'login_failure')) AS credential_pairs,
-               (SELECT COUNT(*) FROM sessions WHERE src_ip = $1) AS session_count
+               (SELECT COUNT(*) FROM sessions WHERE src_ip = $1) AS session_count,
+               (SELECT COUNT(*) FROM session_actions a JOIN sessions s ON s.id = a.session_id
+                WHERE s.src_ip = $1 AND a.action_type NOT IN ('connection', 'disconnection')) AS action_count
     """, ip)
-    timeline = await fetch_rows("""
-        SELECT a.session_id, a.action_type, a.command, a.username, a.mitre_technique, a.mitre_tactic,
+    columns = """a.session_id, a.action_type, a.command, a.username, a.mitre_technique, a.mitre_tactic,
                a.host, a.is_malicious, a.timestamp, s.protocol, a.details->>'breadcrumb' AS breadcrumb,
-               a.details->>'to_host' AS to_host, a.details->>'success' AS success
+               a.details->>'to_host' AS to_host, a.details->>'success' AS success"""
+    # Newest 300 actions, shown oldest first: a long brute-force run can't push
+    # the attack that followed it off the page.
+    timeline = list(reversed(await fetch_rows(f"""
+        SELECT {columns}
         FROM session_actions a JOIN sessions s ON s.id = a.session_id
         WHERE s.src_ip = $1 AND a.action_type NOT IN ('connection', 'disconnection')
-        ORDER BY a.timestamp, a.id LIMIT 300
+        ORDER BY a.timestamp DESC, a.id DESC LIMIT 300
+    """, ip)))
+    # The story needs the first action of each tactic across *all* actions (13 rows at most).
+    tactic_firsts = await fetch_rows(f"""
+        SELECT DISTINCT ON (a.mitre_tactic) {columns}
+        FROM session_actions a JOIN sessions s ON s.id = a.session_id
+        WHERE s.src_ip = $1 AND a.mitre_tactic IS NOT NULL
+        ORDER BY a.mitre_tactic, a.timestamp, a.id
     """, ip)
     alerts = await fetch_rows(
         "SELECT severity, kind, title, created_at, session_id FROM alerts WHERE src_ip = $1 "
@@ -353,7 +365,9 @@ async def attacker_profile_page(request: Request, ip: str):
         if e.get("host") and e["host"] not in g["hosts"]:
             g["hosts"].append(e["host"])
     return templates.TemplateResponse(request, "attacker_profile.html", {
-        "timeline": timeline, "groups": list(groups.values()), "story": attack_story(timeline),
+        "timeline": timeline, "groups": list(groups.values()),
+        "story": attack_story(sorted((dict(r) for r in tactic_firsts), key=lambda e: e["timestamp"])),
+        "action_count": summary["action_count"],
         "alerts": alerts, "campaign": campaign, "peers": peers,
         "attacker": attacker, "sessions": sessions, "credentials": credentials,
         "malicious": summary["malicious"],

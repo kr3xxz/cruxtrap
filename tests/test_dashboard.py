@@ -79,7 +79,7 @@ async def fake_row(query, *args):
     if "FROM campaigns WHERE id" in query:
         return CAMPAIGN
     if "credential_pairs" in query:
-        return {"malicious": 1, "credential_pairs": 2, "session_count": 4}
+        return {"malicious": 1, "credential_pairs": 2, "session_count": 4, "action_count": 6}
     return {"attackers": 3, "attackers_24h": 1, "sessions": 5, "sessions_24h": 2, "commands": 9,
             "commands_24h": 4, "malicious": 2, "hostile_sessions": 1}
 
@@ -214,3 +214,45 @@ def test_keyboard_shortcuts_help_is_on_every_page(client):
     for path in ("/", "/alerts", "/attackers/203.0.113.7"):
         html = client.get(path).text
         assert "data-shortcuts-dialog" in html and "g then o" in html and "data-shortcuts-open" in html
+
+
+def test_attacker_page_keeps_late_activity_when_actions_are_many(client, monkeypatch):
+    # A brute-forcer: hundreds of failed logins first, the real attack much later.
+    fails = [{**GENERIC, "action_type": "login_failure", "mitre_tactic": "Credential Access",
+              "mitre_technique": "T1110.001", "command": "", "is_malicious": False,
+              "session_id": f"s{i}", "timestamp": NOW - timedelta(hours=5) + timedelta(seconds=i)} for i in range(300)]
+    firsts = [{**GENERIC, "action_type": "login_failure", "mitre_tactic": "Credential Access", "command": "",
+               "session_id": "s0", "timestamp": NOW - timedelta(hours=5)},
+              {**GENERIC, "action_type": "command", "mitre_tactic": "Persistence", "command": "crontab -l",
+               "session_id": "late", "timestamp": NOW}]
+
+    async def rows(query, *args):
+        if "DISTINCT ON (a.mitre_tactic)" in query:
+            return firsts
+        if "ORDER BY a.timestamp DESC" in query and "LIMIT 300" in query:
+            return list(reversed(fails))
+        return await fake_rows(query, *args)
+
+    async def row(query, *args):
+        if "credential_pairs" in query:
+            return {"malicious": 1, "credential_pairs": 2, "session_count": 4, "action_count": 1000}
+        return await fake_row(query, *args)
+
+    monkeypatch.setattr(main, "fetch_rows", rows)
+    monkeypatch.setattr(main, "fetch_row", row)
+    html = client.get("/attackers/203.0.113.7").text
+    assert "Set up persistence" in html  # the story sees every action, not just the first 300
+    assert "newest 300 of 1,000 actions" in html.replace("Showing the ", "")
+
+
+def test_clock_times_are_left_to_the_browser(client):
+    # One timezone everywhere: the page marks times and app.js shows them in local time,
+    # so the chart axis reads the same before and after switching ranges.
+    import re
+    overview = client.get("/").text
+    axis = overview[overview.index("data-axis"):]
+    axis = axis[:axis.index("</div>")]
+    assert len(re.findall(r'<time datetime="[^"]+" data-clock="hm">', axis)) == 4
+    attacker = client.get("/attackers/203.0.113.7").text
+    story = attacker[attacker.index('class="story"'):attacker.index('</ol>', attacker.index('class="story"'))]
+    assert 'data-clock="hms"' in story

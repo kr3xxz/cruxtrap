@@ -38,7 +38,7 @@
                 <span class="story-title">{{ st.title }}</span>
                 {% if st.detail %}<code class="story-detail" title="{{ st.detail }}">{{ st.detail }}</code>{% endif %}
                 <span class="story-meta">{% if st.protocol %}{{ badge(st.protocol) }}{% endif %}{% if st.host %}<span class="mono">{{ st.host }}</span>{% endif %}
-                    {% if st.time %}<time datetime="{{ st.time.isoformat() }}">{{ st.time.strftime('%H:%M:%S') }}</time>{% endif %}</span>
+                    {% if st.time %}<time datetime="{{ st.time.isoformat() }}" data-clock="hms">{{ st.time.strftime('%H:%M:%S') }} UTC</time>{% endif %}</span>
             </a>
         </li>
         {% endfor %}
@@ -56,7 +56,7 @@
 
 <section class="section card">
     <div class="tabs" role="tablist" aria-label="Attacker details" style="padding:0 12px;margin:0">
-        <button class="tab" role="tab" id="tab-timeline" aria-controls="panel-timeline" aria-selected="true">{{ icon('activity', 'icon-sm') }} Timeline <span class="n">{{ timeline|length }}</span></button>
+        <button class="tab" role="tab" id="tab-timeline" aria-controls="panel-timeline" aria-selected="true">{{ icon('activity', 'icon-sm') }} Timeline <span class="n">{{ action_count|num }}</span></button>
         <button class="tab" role="tab" id="tab-credentials" aria-controls="panel-credentials" aria-selected="false" tabindex="-1">{{ icon('key', 'icon-sm') }} Credentials <span class="n">{{ credentials|length }}</span></button>
         <button class="tab" role="tab" id="tab-sessions" aria-controls="panel-sessions" aria-selected="false" tabindex="-1">{{ icon('terminal', 'icon-sm') }} Sessions <span class="n">{{ session_count|num }}</span></button>
         <button class="tab" role="tab" id="tab-alerts" aria-controls="panel-alerts" aria-selected="false" tabindex="-1">{{ icon('bell', 'icon-sm') }} Alerts <span class="n">{{ alerts|length }}</span></button>
@@ -65,7 +65,7 @@
 
     <div role="tabpanel" id="panel-timeline" aria-labelledby="tab-timeline">
         {% if groups %}
-        <div class="panel-bar"><span class="muted">{{ groups|length }} session{{ '' if groups|length == 1 else 's' }} · {{ timeline|length }} actions across every protocol</span>
+        <div class="panel-bar"><span class="muted">{% if action_count > timeline|length %}Showing the newest {{ timeline|length|num }} of {{ action_count|num }} actions · {{ groups|length }} session{{ '' if groups|length == 1 else 's' }}{% else %}{{ groups|length }} session{{ '' if groups|length == 1 else 's' }} · {{ timeline|length }} actions across every protocol{% endif %}</span>
             {% if groups|length > 1 %}<button class="btn btn-xs" type="button" data-expand-all>{{ icon('chevron', 'icon-sm') }} <span>Expand all</span></button>{% endif %}</div>
         <div class="sgroups">
         {% for g in groups %}
@@ -77,13 +77,13 @@
                 {% if g.hosts %}<span class="muted mono" style="font-size:12px">{{ g.hosts|join(' → ') }}</span>{% endif %}
                 <span class="sgroup-stats"><span>{{ g['items']|length }} action{{ '' if g['items']|length == 1 else 's' }}</span>
                     {% if g.hostile %}<span class="pill pill-danger">{{ g.hostile }} hostile</span>{% endif %}
-                    {% if g.start %}<time class="muted" datetime="{{ g.start.isoformat() }}">{{ g.start.strftime('%H:%M:%S') }}</time>{% endif %}
+                    {% if g.start %}<time class="muted" datetime="{{ g.start.isoformat() }}" data-clock="hms">{{ g.start.strftime('%H:%M:%S') }} UTC</time>{% endif %}
                     <a class="btn btn-xs btn-ghost" href="/sessions/{{ g.session_id }}">Open {{ icon('chevron', 'icon-sm') }}</a></span>
             </summary>
             <ol class="xtl">
                 {% for e in g['items'] %}
                 <li class="xtl-item{{ ' is-hostile' if e.is_malicious }}" style="--k:{{ loop.index0 }}">
-                    <time class="xtl-time mono" datetime="{{ e.timestamp.isoformat() if e.timestamp else '' }}">{{ e.timestamp.strftime('%H:%M:%S') if e.timestamp else '' }}</time>
+                    <time class="xtl-time mono" datetime="{{ e.timestamp.isoformat() if e.timestamp else '' }}" data-clock="hms">{{ e.timestamp.strftime('%H:%M:%S') if e.timestamp else '' }}</time>
                     <span class="xtl-dot {{ e.protocol }}"></span>
                     <div class="xtl-body">
                         <div class="xtl-head"><span class="xtl-type">{{ e.action_type|replace('_', ' ') }}</span>

@@ -1003,7 +1003,8 @@ a.card:hover, .card.is-link:hover { box-shadow: var(--shadow-lift); }
 @keyframes march { to { stroke-dashoffset: -0.072; } }
 .nm-packets circle { fill: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
 .nm-packets circle.is-hostile { fill: var(--danger); filter: drop-shadow(0 0 6px var(--danger)); }
-.nm-node { --c: var(--text-3); cursor: default; outline: none; }
+.nm-node { cursor: default; outline: none; }
+.nm-node:not(.is-honeypot) { --c: var(--text-3); }  /* honeypots keep their protocol colour */
 .nm-node .nm-box { fill: var(--glass-strong); stroke: var(--glass-border); stroke-width: 1; transition: stroke var(--dur-2), fill var(--dur-2); }
 .nm-node.is-honeypot .nm-box { stroke: color-mix(in srgb, var(--c) 55%, transparent); }
 .nm-node .nm-badge { fill: color-mix(in srgb, var(--c) 16%, transparent); }
@@ -1131,3 +1132,12 @@ a.card:hover, .card.is-link:hover { box-shadow: var(--shadow-lift); }
   .card-head h2, .card-head h3 { flex-wrap: wrap; row-gap: 2px; }
   .card-head h2 .muted { flex-basis: 100%; padding-left: 36px; font-size: 12px; }
 }
+/* Grid cells may shrink below their content's width; wide tables then scroll inside their card. */
+.grid > * { min-width: 0; }
+@media (max-width: 1080px) { .grid-2-1, .grid-1-1, .grid-1-2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* Light theme: the donut ring and the network skeleton need real contrast (projectors). */
+[data-theme="light"] .donut-track { stroke: var(--border-strong); }
+[data-theme="light"] .nm-base path { stroke: #94a3b8; opacity: 0.6; }
+.nm-base path { stroke-dasharray: none; }
+.nm-quiet { left: 16px; right: auto; top: auto; bottom: 44px; transform: none; max-width: 150px; white-space: normal; line-height: 1.35; border-radius: 10px; align-items: flex-start; }
