@@ -56,6 +56,7 @@ async def fake_rows(query, *args):
     if "FROM campaigns" in query:
         return [CAMPAIGN]
     if "generate_series" in query:
+        assert isinstance(args[0], timedelta), "asyncpg needs a timedelta for an interval"
         n = args[1]  # bucket count
         return [{"t": NOW - timedelta(hours=n - 1 - i), "sessions": i % 4, "hostile": i % 2} for i in range(n)]
     if "FROM session_actions WHERE session_id" in query:

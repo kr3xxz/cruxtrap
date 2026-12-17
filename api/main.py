@@ -197,7 +197,7 @@ async def protocol_counts(table_sql: str) -> dict:
 
 # Activity chart ranges: bucket size and bucket count. Keys are the only values
 # accepted from the request; anything else falls back to 24h.
-ACTIVITY_RANGES = {"1h": ("5 minutes", 12), "24h": ("1 hour", 24), "7d": ("1 day", 7)}
+ACTIVITY_RANGES = {"1h": (timedelta(minutes=5), 12), "24h": (timedelta(hours=1), 24), "7d": (timedelta(days=1), 7)}
 
 
 async def activity_buckets(range_key: str) -> list[dict]:
@@ -207,7 +207,7 @@ async def activity_buckets(range_key: str) -> list[dict]:
         SELECT h AS t,
                COUNT(s.id) AS sessions,
                COUNT(s.id) FILTER (WHERE s.malicious_count > 0) AS hostile
-        FROM b, generate_series(b.last - b.step * ($2::int - 1), b.last, b.step) AS h
+        FROM b CROSS JOIN generate_series(b.last - b.step * ($2::int - 1), b.last, b.step) AS h
         LEFT JOIN sessions s ON s.start_time >= h AND s.start_time < h + b.step
         GROUP BY h ORDER BY h
     """, step, count)]
