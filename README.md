@@ -423,16 +423,7 @@ cruxtrap/
   - STIX/TAXII export of indicators;
   - several sensors feeding one dashboard.
 
-## Team
 
-B.Tech Mathematics and Computing, Department of Applied Mathematics,
-Delhi Technological University.
-
-- **Krish**
-- **Mohd Kalam**
-- **Mayank Jha**
-
-Supervised by **Prof. L. N. Das**.
 
 ## License
 
