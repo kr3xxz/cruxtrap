@@ -845,3 +845,145 @@ html.theme-switching::view-transition-new(root) { z-index: 2; }
 .ab-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
 .ab-row { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 8px; font-size: 12.5px; }
 .qtable td.qcell.is-best { color: var(--accent); font-weight: 700; background: var(--accent-soft); }
+
+/* ==========================================================================
+   v3 — glass surfaces, ambient background, stronger hierarchy
+   Layered last so it refines the components above without rewriting them.
+   ========================================================================== */
+:root {
+  --bg: #060910;
+  --bg-subtle: #0a0e16;
+  --glass: rgba(17, 22, 31, 0.66);
+  --glass-strong: rgba(19, 25, 35, 0.86);
+  --glass-border: rgba(148, 163, 184, 0.10);
+  --glass-highlight: rgba(255, 255, 255, 0.045);
+  --radius-xl: 18px;
+  --fs-display: 28px;
+  --shadow: 0 1px 0 var(--glass-highlight) inset, 0 1px 2px rgba(0, 0, 0, 0.35), 0 18px 40px -24px rgba(0, 0, 0, 0.7);
+  --shadow-lift: 0 1px 0 var(--glass-highlight) inset, 0 24px 48px -22px rgba(0, 0, 0, 0.8);
+  --aurora-1: rgba(45, 212, 191, 0.13);
+  --aurora-2: rgba(56, 189, 248, 0.10);
+  --aurora-3: rgba(168, 85, 247, 0.07);
+  --grid-line: rgba(148, 163, 184, 0.055);
+}
+[data-theme="light"] {
+  --bg: #f3f5f9;
+  --bg-subtle: #eef1f6;
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-strong: rgba(255, 255, 255, 0.92);
+  --glass-border: rgba(15, 23, 42, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.9);
+  --shadow: 0 1px 0 var(--glass-highlight) inset, 0 1px 2px rgba(15, 23, 42, 0.05), 0 16px 36px -24px rgba(15, 23, 42, 0.25);
+  --shadow-lift: 0 1px 0 var(--glass-highlight) inset, 0 22px 44px -22px rgba(15, 23, 42, 0.32);
+  --aurora-1: rgba(13, 148, 136, 0.10);
+  --aurora-2: rgba(37, 99, 235, 0.07);
+  --aurora-3: rgba(147, 51, 234, 0.05);
+  --grid-line: rgba(15, 23, 42, 0.045);
+}
+
+/* Ambient background: slow aurora + fine grid, fixed behind everything. */
+body { background: var(--bg); }
+body::before, body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1; }
+body::before {
+  background:
+    radial-gradient(42% 38% at 12% 0%, var(--aurora-1), transparent 70%),
+    radial-gradient(38% 34% at 88% 6%, var(--aurora-2), transparent 70%),
+    radial-gradient(40% 40% at 70% 100%, var(--aurora-3), transparent 70%);
+}
+.motion body::before { animation: aurora 26s var(--ease-in-out) infinite alternate; }
+@keyframes aurora { to { transform: translate3d(0, -2%, 0) scale(1.06); filter: hue-rotate(-12deg); } }
+body::after {
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(90% 70% at 50% 0%, #000 30%, transparent 85%);
+}
+.main::before, .hero::before { display: none; }
+
+/* Sidebar: frosted, with a hairline glow on its edge. */
+.sidebar {
+  background: color-mix(in srgb, var(--bg-subtle) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border-right: 1px solid var(--glass-border);
+}
+.sidebar::after {
+  content: ""; position: absolute; top: 0; right: -1px; width: 1px; height: 40%; pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 60%, transparent), transparent);
+}
+.nav-link { border-radius: 8px; }
+.nav-link[aria-current="page"] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent) 4%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.nav-count { margin-left: auto; font-size: 10.5px; font-weight: 700; padding: 0 6px; border-radius: 999px; line-height: 17px;
+  color: var(--th-critical); background: color-mix(in srgb, var(--th-critical) 14%, transparent); }
+
+/* Glass cards. */
+.card, .meta {
+  background: var(--glass);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow);
+}
+.meta { gap: 0; }
+.meta > div { background: transparent; border-right: 1px solid var(--glass-border); }
+.meta > div:last-child { border-right: 0; }
+.card-head { border-bottom-color: var(--glass-border); padding: 15px 20px; }
+.card-head h2, .card-head h3 { font-size: 14px; font-weight: 650; letter-spacing: -0.005em; }
+.card-head h2 > .icon:first-child, .card-head h3 > .icon:first-child {
+  width: 28px; height: 28px; padding: 6px; border-radius: 8px;
+  color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.table th { background: var(--glass-strong); border-bottom-color: var(--glass-border); }
+.table td { border-bottom-color: var(--glass-border); }
+.feed-item, .mail { border-bottom-color: var(--glass-border); }
+a.card:hover, .card.is-link:hover { box-shadow: var(--shadow-lift); }
+
+/* Page header: bigger, tighter, gradient ink in the dark theme. */
+.page-title { font-size: var(--fs-display); font-weight: 720; letter-spacing: -0.025em; }
+.page-sub { font-size: 14px; }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 650; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+
+/* KPI cards: coloured glow in the corner, big numbers. */
+.kpi { --kc: var(--text-3); padding: 20px 22px; }
+.kpi::before {
+  content: ""; position: absolute; inset: -40% -30% auto auto; width: 70%; height: 120%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--kc) 22%, transparent), transparent);
+  opacity: 0.7; transition: opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out);
+}
+.kpi:hover::before { opacity: 1; transform: scale(1.1); }
+.kpi.is-accent { --kc: var(--accent); } .kpi.is-danger { --kc: var(--danger); } .kpi.is-info { --kc: var(--info); }
+.kpi.is-violet { --kc: var(--p-telnet); }
+.kpi-value { font-size: 34px; font-weight: 720; letter-spacing: -0.03em; }
+.kpi-icon { border-radius: 10px; background: color-mix(in srgb, var(--kc) 14%, transparent); color: var(--kc); border: 0; }
+.kpi-spark { height: 28px; margin-top: -2px; }
+.kpi-spark path { fill: none; stroke: var(--kc); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.kpi-spark path.area { fill: color-mix(in srgb, var(--kc) 16%, transparent); stroke: none; }
+.motion .kpi-spark path:not(.area) { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.4s 0.35s var(--ease-out) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+
+/* Buttons, chips and inputs: softer corners, glass. */
+.btn { border-radius: 9px; background: var(--glass); border-color: var(--glass-border); }
+.btn:hover { background: var(--surface-hover); }
+.chip { background: var(--glass); border-color: var(--glass-border); }
+.palette-trigger, .search input { background: var(--glass); border-color: var(--glass-border); border-radius: 9px; }
+.palette-box { background: var(--glass-strong); backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%); }
+
+/* Segmented control (chart ranges). */
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--glass-border); position: relative; }
+.seg button { position: relative; z-index: 1; border: 0; background: none; color: var(--text-3); font: inherit; font-size: 12px; font-weight: 600;
+  padding: 4px 10px; border-radius: 7px; cursor: pointer; transition: color var(--dur-2); }
+.seg button:hover { color: var(--text); }
+.seg button[aria-pressed="true"] { color: var(--text); background: var(--glass-strong); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 0 0 1px var(--glass-border); }
+
+/* Thin scrollbars. */
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+
+@media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
