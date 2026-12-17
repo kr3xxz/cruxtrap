@@ -10,7 +10,7 @@ learns how to keep attackers talking, and turns their actions into an attack sto
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-94%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/tests-99%20passing-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 <img src="assets/screenshots/overview.png" alt="CruxTrap dashboard overview" width="100%">
@@ -365,7 +365,7 @@ the collected data, which includes attacker IP addresses, as sensitive.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest          # 94 tests; protocol tests run the honeypots in-process, no Docker needed
+pytest          # 99 tests; protocol tests run the honeypots in-process, no Docker needed
 ruff check .
 ```
 
