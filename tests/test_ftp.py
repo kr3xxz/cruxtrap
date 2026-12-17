@@ -1,6 +1,7 @@
 """FTP honeypot driven by a real ftplib client against an in-process server."""
 
 import ftplib
+import io
 import os
 import sys
 import threading
@@ -105,3 +106,20 @@ def test_ftp_breadcrumbs_are_reachable_without_already_owning_them(monkeypatch, 
     finally:
         sys.path.remove(str(FTP_DIR))
         sys.path.remove(str(HONEYPOTS))
+
+
+def test_logs_show_the_path_the_attacker_saw_not_the_servers_disk(ftp_server, monkeypatch):
+    port, home, _ = ftp_server
+    import emitter
+    seen = []
+    monkeypatch.setattr(emitter.FTPEventEmitter, "emit_enumeration", lambda self, kind, text: seen.append(text))
+    monkeypatch.setattr(emitter.FTPEventEmitter, "publish_event",
+                        lambda self, kind, data, direction="inbound": seen.append(str(data.get("path", ""))))
+    f = login(port)
+    f.retrbinary("RETR /docs/IT_onboarding_checklist.txt", lambda b: None)
+    f.storbinary("STOR /uploads/x.sh", io.BytesIO(b"echo hi\n"))
+    f.quit()
+    time.sleep(0.2)
+    joined = " | ".join(seen)
+    assert "/docs/IT_onboarding_checklist.txt" in joined and "/uploads/x.sh" in joined, joined
+    assert str(home) not in joined, joined

@@ -176,6 +176,7 @@ async def connect(
             if not target.remote_command:
                 write(motd(host, from_ip))
             fs = FakeFileSystem(seed=f"{seed}:{host.name}", hostname=host.name)
+            fs.login(target.user)
             return CommandProcessor(fs, host.name, target.user, rng=random.Random(f"{seed}:{host.name}"))
         if attempt < tries:
             write("Permission denied, please try again.\n")

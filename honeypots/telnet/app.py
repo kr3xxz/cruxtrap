@@ -268,6 +268,7 @@ class TelnetHoneypot:
     async def _shell(self, stream, emitter, tracker, username, client_ip):
         seed = f"{self.seed_salt}:{client_ip}:{emitter.session_id}"
         fs = FakeFileSystem(seed=seed, hostname=HOSTNAME)
+        fs.login(username)
         stack = [CommandProcessor(fs, HOSTNAME, username, rng=random.Random(seed))]
         while True:
             proc = stack[-1]

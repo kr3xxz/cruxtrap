@@ -100,6 +100,13 @@ class CruxTrapFTPHandler(FTPHandler):
             "username": username, "password": password,
         }, direction="inbound")
 
+    def _virtual(self, file: str) -> str:
+        """The path as the attacker sees it (e.g. /docs/x), never the server's disk path."""
+        try:
+            return self.fs.fs2ftp(file)
+        except Exception:
+            return os.path.basename(file)
+
     def on_file_sent(self, file):
         if not self._ftp_session or not self._emitter:
             return
@@ -115,12 +122,12 @@ class CruxTrapFTPHandler(FTPHandler):
         if self._is_sensitive_download(file):
             self._emitter.emit_enumeration(
                 "sensitive_file_access",
-                f"Sensitive file downloaded: {file}",
+                f"Sensitive file downloaded: {self._virtual(file)}",
             )
             self._emitter.publish_event("sensitive_file_download", {
                 "filename": filename,
                 "size": size,
-                "path": file,
+                "path": self._virtual(file),
                 "src_ip": self.remote_ip,
             }, direction="outbound")
         self._emitter.emit_file_download(filename, size)
@@ -141,7 +148,7 @@ class CruxTrapFTPHandler(FTPHandler):
         self._emitter.publish_event("file_upload", {
             "filename": filename,
             "size": size,
-            "path": file,
+            "path": self._virtual(file),
             "src_ip": self.remote_ip,
         }, direction="inbound")
 

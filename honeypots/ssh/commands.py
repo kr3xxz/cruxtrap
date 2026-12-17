@@ -1,5 +1,6 @@
 import asyncio
 import random
+import re
 import shlex
 from dataclasses import dataclass
 from datetime import datetime
@@ -142,6 +143,8 @@ class CommandProcessor:
         handler = self.handlers.get(cmd)
         if handler is None:
             if '/' in cmd or cmd.startswith('./'):
+                if ctx.fs.exists(cmd):  # e.g. a payload the attacker just downloaded
+                    return ''
                 return f"bash: {cmd}: No such file or directory\n"
             return f"{cmd}: command not found\n"
         return handler(args, ctx)
@@ -313,8 +316,13 @@ class CommandProcessor:
             f"root      tty1                         {datetime.now().strftime('%a %b %d')}  08:12 - 08:45 (00:33)\n"
         )
 
-    def _history(self, _args: List[str], ctx: CommandContext) -> str:
-        content = ctx.fs.read(f"/home/{ctx.username}/.bash_history")
+    def _history(self, args: List[str], ctx: CommandContext) -> str:
+        path = ('/root' if ctx.username == 'root' else f"/home/{ctx.username}") + "/.bash_history"
+        if '-c' in args:  # clear: silent, like bash
+            if ctx.fs.exists(path):
+                ctx.fs.write(path, '', owner=ctx.username)
+            return ''
+        content = ctx.fs.read(path)
         if content.startswith('cat:'):
             return ''
         return '\n'.join(f"  {i+1}  {line}" for i, line in enumerate(content.splitlines())) + '\n'
@@ -348,13 +356,20 @@ class CommandProcessor:
             return "usage: wget URL\n"
         host = url.split('/')[2] if '//' in url else 'host'
         filename = url.rsplit('/', 1)[-1] or 'index.html'
-        ip = f"93.184.{ctx.rng.randint(0, 255)}.{ctx.rng.randint(0, 255)}"
+        if '-O' in args and args.index('-O') + 1 < len(args):
+            filename = args[args.index('-O') + 1]
         size = ctx.rng.randint(512, 8192)
         now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        # The file now exists in the session's filesystem, so chmod and ./run work.
+        ctx.fs.write(filename, '\x7fELF' + 'x' * 32, owner=ctx.username)
+        if re.fullmatch(r'[\d.]+(:\d+)?', host):  # an IP: wget does not resolve it
+            connect = f"Connecting to {host if ':' in host else host + ':80'}... connected.\n"
+        else:
+            ip = f"93.184.{ctx.rng.randint(0, 255)}.{ctx.rng.randint(0, 255)}"
+            connect = f"Resolving {host}... {ip}\nConnecting to {host}|{ip}|:80... connected.\n"
         return (
             f"--{now}--  {url}\n"
-            f"Resolving {host}... {ip}\n"
-            f"Connecting to {host}|{ip}|:80... connected.\n"
+            f"{connect}"
             "HTTP request sent, awaiting response... 200 OK\n"
             f"Length: {size} [application/octet-stream]\n"
             f"Saving to: '{filename}'\n\n"

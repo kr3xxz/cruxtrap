@@ -138,7 +138,25 @@ class FakeFileSystem:
         self.root = self._build_tree()
         if self.host:
             self._plant_company_files()
-        self.cwd: List[str] = ['', 'home', self.default_user]
+        self.home: List[str] = ['', 'home', self.default_user]
+        self.cwd: List[str] = list(self.home)
+
+    def login(self, username: str):
+        """Start the session in `username`'s own home directory (created if this
+        host has no such account yet), like a real login shell."""
+        if not username:
+            return
+        if username == 'root':
+            self.home = ['', 'root']
+        else:
+            self.home = ['', 'home', username]
+            homes = self._lookup(['', 'home'])
+            if homes is not None and username not in homes.children:
+                homes.children[username] = self._build_user_home(username)
+        if self._lookup(self.home) is None:
+            self._plant('/'.join(self.home) + '/.bashrc', _file('# ~/.bashrc\n', owner=username, group=username))
+        self.default_user = username
+        self.cwd = list(self.home)
 
     def _pick_users(self) -> List[str]:
         if self.host:
@@ -379,7 +397,7 @@ class FakeFileSystem:
 
     def cd(self, target: str) -> str:
         if not target or target == '~':
-            self.cwd = ['', 'home', self.default_user]
+            self.cwd = list(self.home)
             return ''
         parts = self._resolve(target)
         node = self._lookup(parts)

@@ -111,6 +111,7 @@ class SessionRunner:
         session_id = str(uuid.uuid4())
         session_seed = f"{self.seed_salt}:{client_ip}:{session_id}"
         fs = FakeFileSystem(seed=session_seed, hostname=HOSTNAME)
+        fs.login(username)
         processor = CommandProcessor(fs, HOSTNAME, username, rng=random.Random(session_seed))
 
         has_pty = process.get_terminal_type() is not None
